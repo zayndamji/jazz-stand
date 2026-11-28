@@ -149,6 +149,7 @@ To add a style, implement `Style` from `src/styles/types.ts` in a new file in `s
 | `public/samples/` | One MP3 per instrument, the only audio the site loads |
 | `assets/` | Source samples and their licenses (not shipped) |
 | `scripts/` | Sample, head and measurement tools |
+| `tools/stem-splitter/` | A separate command-line tool that isolates the piano from a recording (Demucs), for transcribing; its own README and Python environment |
 | `examples/` | The made-up example chart |
 | `tunes/` | Your tunes (not in git) |
 

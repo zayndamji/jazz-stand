@@ -1,0 +1,8 @@
+# The tool's own environment and everything it reads or writes: audio is never committed.
+.venv/
+output/
+*.mp3
+*.wav
+*.flac
+*.m4a
+*.mp4
