@@ -23,8 +23,8 @@ the level change per velocity step, fitted against the file's measured levels.
 Right hand: each notated note is matched to an onset of its pitch near where the notation puts it (plus the local
 timing offset to_head2.py took out): the piano model first, then basic-pitch, then an attack carrying the pitch;
 else it keeps the notated time plus the offset. Velocity from the piano model's note at that onset (any octave),
-else estimated from the level at its pitch. Length: where the pitch's level falls 12 dB under its peak (as
-to_head2.py's sound_end), to the next onset of that pitch at most.
+else estimated from the level at its pitch. Length: until its level falls 12 dB under its peak, a damper stops it or
+its pitch is struck again, and at least until the line's next note unless damped (held_end; the right hand).
 Left hand: the piano model's notes no right-hand note took, minus octave doublings over the sounding right-hand
 note, notes from G4 up (right-hand notes the line left out), duplicates and likely bass bleed (under E2, or a short root or fifth on the beat under G2;
 with notes-bass.json, the bass stem's notes, also a lone note under C3 the bass plays at the same time).
@@ -148,24 +148,59 @@ for n in notated:
         n["a"] = float(np.clip((n["lvl"] - beta * n["midi"] - c0) / alpha, 0.1, 0.95)) if n["lvl"] is not None else float(np.median(Y * 0 + [m["a"] for m in fit]))
         n["est"] = True
 
-# length: the level falls 12 dB under its peak, to the next onset of the pitch at most
-def sound_end(t, p):
+# length: how long the note is held. Measured on two records (2026-11-28), a pianist's notes are still sounding when
+# the hand's next note comes in 96 to 99% of cases, and only 6 to 14% show a damper's steep fall first; but the stem's
+# level also carries the room's reverb, so the level's slow tail is not the key held (ending notes only at the pitch's
+# floor held them past the record's 20 dB-down point for 34 to 70% of notes: a pedal wash the maintainer heard). So a
+# note ends where its level falls 12 dB under its peak (its clearly loud part), or a damper stops it (DAMP_DB within
+# 100 ms, staying down), or its pitch is struck again; and, unless a damper stopped it first, it lasts at least until
+# the hand's next note (legato). At most HOLD_MAX seconds.
+DAMP_DB, LOUD_DB, HOLD_MAX = 15.0, 12.0, 4.0
+def held_end(t, p, t_next, t_same):
+    """(end time, why) for a note at t of pitch p; t_next the hand's next onset, t_same the pitch's next one."""
+    k = p - P0
+    if not 0 <= k < SEMI.shape[0]: return None, None
+    i0 = fr(t); cap = min(SEMI.shape[1], i0 + int(HOLD_MAX * SR / HOP))
+    if t_same is not None: cap = min(cap, fr(t_same) - 1)
+    seg = SEMI[k, i0:cap]
+    if len(seg) < 4: return None, None
+    pk = int(np.argmax(seg[:6])); peak = seg[pk]; w = max(1, int(0.1 * SR / HOP))
+    end, why = len(seg), "held"
+    for i in range(pk + 1, len(seg)):
+        if i + 2 * w <= len(seg) and seg[i] - seg[i + w] >= DAMP_DB and seg[i + w:i + 2 * w].max() <= seg[i] - DAMP_DB + 3:
+            end, why = i + w // 2, "damped"; break
+        if seg[i] < peak - LOUD_DB: end, why = i, "faded"; break
+    if why != "damped" and t_next is not None and fr(t_next) - i0 > end: end, why = min(fr(t_next) - i0, len(seg)), "legato"
+    return t + end * HOP / SR, why
+held_why = {}
+rh_on = sorted(n["t"] for n in notated)
+for j, n in enumerate(notated):
+    t_next = next((x for x in rh_on if x > n["t"] + 0.04), None)
+    t_same = next((m["t"] for m in notated[j + 1:] if m["midi"] == n["midi"] and m["t"] > n["t"] + 0.04), None)
+    e, why = held_end(n["t"], n["midi"], t_next, t_same)
+    held_why[why] = held_why.get(why, 0) + 1
+    end_b = beat_of(e) if e else n["b"] + n["len"]
+    n["length"] = float(np.clip(end_b - n["b"], 0.08, 4.0 * B))
+
+# --- left hand ---------------------------------------------------------------------------------------------
+span0, span1 = (-0.15 if SKIP0 else -B - 0.15), B * SOLO_BARS - 0.15
+# the line's note at its loudest, for telling the left hand's notes from it: from its onset until its level falls
+# 12 dB under its peak (to its pitch's next onset at most)
+def loud_end(t, p, t_same):
     k = p - P0
     if not 0 <= k < SEMI.shape[0]: return None
     i0 = fr(t); seg = SEMI[k, i0:min(SEMI.shape[1], i0 + int(1.2 * SR / HOP))]
     if len(seg) < 4: return None
     pk = int(np.argmax(seg[:6])); below = np.where(seg[pk:] < seg[pk] - 12)[0]
-    return t + ((pk + below[0]) if len(below) else len(seg)) * HOP / SR
+    e = t + ((pk + below[0]) if len(below) else len(seg)) * HOP / SR
+    return min(e, time_of(beat_of(t_same) - 0.02)) if t_same is not None else e
+rh_times = []
 for j, n in enumerate(notated):
-    e = sound_end(n["t"], n["midi"])
-    end_b = beat_of(e) if e else n["b"] + n["len"]
     nxt = next((m["b"] for m in notated[j + 1:] if m["midi"] == n["midi"]), None)
+    e = loud_end(n["t"], n["midi"], None)
+    end_b = beat_of(e) if e else n["b"] + n["len"]
     if nxt is not None: end_b = min(end_b, nxt - 0.02)
-    n["length"] = float(np.clip(end_b - n["b"], 0.08, 2.5))
-
-# --- left hand ---------------------------------------------------------------------------------------------
-span0, span1 = (-0.15 if SKIP0 else -B - 0.15), B * SOLO_BARS - 0.15
-rh_times = [(n["t"], n["midi"], time_of(n["b"] + n["length"])) for n in notated]
+    rh_times.append((n["t"], n["midi"], time_of(n["b"] + float(np.clip(end_b - n["b"], 0.08, 2.5)))))
 drop = {"right hand's note": 0, "over the right hand": 0, "G4 or higher": 0, "duplicate": 0, "under E2": 0, "bass bleed": 0,
         "the bass stem's note": 0}
 # Optional: the bass stem's own notes (notes-bass.json in the evidence folder: pt.py on the record's bass stem, cut at
@@ -206,7 +241,10 @@ for k, x in enumerate(pt):
 on_beat = [n["b"] - round(n["b"]) for n in notated if abs(n["b"] - round(n["b"])) < 0.2]
 SHIFT = float(np.median(on_beat))
 for n in notated: n["b"] -= SHIFT
-for x in lh: x["b"] -= SHIFT; x["eb"] = beat_of(x["e"]) - SHIFT
+# the left hand keeps the piano model's own ends (they follow the pedal): its comping chords are often short, and the
+# legato rule above was measured on right-hand lines only
+for x in lh: x["e_held"] = x["e"]
+for x in lh: x["b"] -= SHIFT; x["eb"] = beat_of(x["e_held"]) - SHIFT
 
 # --- write --------------------------------------------------------------------------------------------------
 def place(b):
@@ -254,4 +292,5 @@ print(f"  dynamics: level = {alpha:.1f} dB x velocity {beta:+.2f} dB/semitone; v
       f"(spread {alpha * (np.percentile([n['a'] for n in notated], 95) - np.percentile([n['a'] for n in notated], 5)):.0f} dB)")
 print(f"left hand: {len(lh)} notes ({len(lh) / SOLO_BARS:.1f} a bar), median pitch {int(np.median([x['p'] for x in lh]))}; dropped " +
       ", ".join(f"{v} {k}" for k, v in drop.items()))
+print("right-hand note ends: " + ", ".join(f"{k} {v}" for k, v in sorted(held_why.items(), key=lambda kv: str(kv[0]))))
 print(f"wrote {OUT}: {len(out)} notes, level {level_ref}")
