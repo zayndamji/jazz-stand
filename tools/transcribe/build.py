@@ -20,11 +20,12 @@ Reads tunes/<id>/transcription.json:
     },
     "sheet": [                                       the printed bars in order, as head-text lines
       {"text": "@Intro [Fm7] r/2."},                 a line written as is
-      {"section": "<name>", "bars": [0, 0], "unlabel": true},   a section's bars (0 = its pickup bar), label dropped
+      {"section": "<name>", "bars": [0, 0], "unlabel": true},   a section's bars (0 = its pickup bar), labels dropped
+      {"section": "<name>", "bars": [0, 0], "label": "Intro"},  ... or the first one's label set (the chart's section)
       ...
     ]
   }
-Each section's bars must be printed in one run; from where they land the build knows which printed bars each
+Each section's bars must be printed in one run (several items in a row are one run); from where they land the build knows which printed bars each
 section's performance covers. Then: to_head2.py per section, the sheet stitched into head.txt, make_head_t16.py,
 rh_chords.py on chordal sections, perform.py per section (merged, the reference section's calibration, the tune's
 balance.json "hands" if present), the times sidecar analysis/performance-sources.json, and lh_staff.py.
@@ -64,7 +65,8 @@ for item in cfg["sheet"]:
     a, b = item["bars"]
     for k in range(a, b + 1):
         line = ls[k]
-        if item.get("unlabel") and line.startswith("@"): line = line.split(" ", 1)[1]
+        if (item.get("unlabel") or item.get("label")) and line.startswith("@"): line = line.split(" ", 1)[1]
+        if item.get("label") and k == a: line = f"@{item['label']} {line}"
         out.append(line)
         placed.setdefault(item["section"], []).append((k, len(out)))     # (section bar, printed bar)
 txt = here("head.txt")

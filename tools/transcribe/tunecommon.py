@@ -98,7 +98,8 @@ def spell(midi, chord, layout):
     """(step, alter, octave) for a note, spelled as its degree over the chord (`degrees`: Cb as the b9 of Bb7 or the
     b5 of Fm7b5, F# as the third of D7, Ab as the b13 of C7(#5)) when it is one of the chord's own notes or tensions
     (`spelled_by_chord`); a passing note, or one that would need a double accidental, as a white key natural and a
-    black key flat in a flat key, sharp in a sharp key."""
+    black key flat in a flat key, sharp in a sharp key; in C (or A minor) sharp over a sharp root (F#m7b5), else flat,
+    as lead sheets in C write it (Db over Abmaj7, not C#)."""
     pc = midi % 12
     letter, rpc, _ = root_of(chord)
     iv = (pc - rpc) % 12
@@ -109,7 +110,7 @@ def spell(midi, chord, layout):
             return st, al, (midi - NAT[st] - al) // 12 - 1
     if pc in (0, 2, 4, 5, 7, 9, 11):
         st, al = {0: "C", 2: "D", 4: "E", 5: "F", 7: "G", 9: "A", 11: "B"}[pc], 0
-    elif layout.fifths < 0:
+    elif layout.fifths < 0 or (layout.fifths == 0 and "#" not in chord.split("/")[0][1:2]):
         st, al = {1: "D", 3: "E", 6: "G", 8: "A", 10: "B"}[pc], -1
     else:
         st, al = {1: "C", 3: "D", 6: "F", 8: "G", 10: "A"}[pc], 1

@@ -34,4 +34,4 @@ out = sorted(line + added, key=lambda r: r["t"])
 for r in out:
     if r["be"] - r["b"] > 2: r["be"] = r["b"] + 2
 json.dump(out, open("rh-filled.json", "w"))
-print(len(added), "notes added:", " ".join(f"bar{int(r['b'] // 3) + 1}:{r['b'] % 3 + 1:.2f}:{nm(r['p'])}" for r in added))
+print(len(added), "notes added (beat from the section's first downbeat:pitch):", " ".join(f"{r['b']:.2f}:{nm(r['p'])}" for r in added))

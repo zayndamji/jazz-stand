@@ -4,7 +4,9 @@ layout's bass roots beat by beat. Any meter and form (tunecommon.Layout).
   beats.py STEMDIR LAYOUT.json T_START T_END [SHIFT] [CHORUSES]
 
 STEMDIR holds drums.wav and bass.wav (demucs); T_START is roughly the solo's first downbeat (s), T_END its end; SHIFT
-the downbeat correction downbeat.py finds (root on beat 1); CHORUSES the solo's choruses (default 3). Writes beats.json:
+the downbeat correction downbeat.py finds (root on beat 1); CHORUSES the solo's choruses (default 3). BPM (environment)
+is the tracker's starting tempo, roughly the record's (default 150; a ballad needs its own, or the tracker locks onto
+double time). Writes beats.json:
 pickup (six beats before), beats (the choruses' beats and one more), after (six)."""
 import json, os, sys, numpy as np, librosa
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -17,7 +19,7 @@ sr, hop = 22050, 256
 d, _ = librosa.load(f"{sep}/drums.wav", sr=sr, mono=True)
 b, _ = librosa.load(f"{sep}/bass.wav", sr=sr, mono=True)
 env = librosa.onset.onset_strength(y=d, sr=sr, hop_length=hop) + 0.7 * librosa.onset.onset_strength(y=b, sr=sr, hop_length=hop)
-tempo, beats = librosa.beat.beat_track(onset_envelope=env, sr=sr, hop_length=hop, start_bpm=150, tightness=300, units="time")
+tempo, beats = librosa.beat.beat_track(onset_envelope=env, sr=sr, hop_length=hop, start_bpm=float(os.environ.get("BPM", "150")), tightness=300, units="time")
 beats = np.array(beats)
 print("tracked tempo", np.round(tempo, 1), "beats", len(beats))
 C = librosa.feature.chroma_cqt(y=b, sr=sr, hop_length=hop, fmin=librosa.note_to_hz("E1"), n_octaves=3)
@@ -29,7 +31,8 @@ for k in range(1, F + 1):
     seq += [root_of([s for bb, s in ch if bb <= i][-1])[1] for i in range(B)]
 def chroma_at(t0, t1):
     m = (ct >= t0) & (ct < t1); v = C[:, m].mean(1) if m.any() else np.zeros(12); return v / (v.sum() + 1e-9)
-inside = beats[(beats > t_start - 2) & (beats < t_end + 2)]
+pad = max(2.0, 7 * float(np.median(np.diff(beats))))      # room for six beats either side, at any tempo
+inside = beats[(beats > t_start - pad) & (beats < t_end + pad)]
 best = None
 for k in range(len(inside) - N * CH):
     if abs(inside[k] - t_start) > 1.0: continue

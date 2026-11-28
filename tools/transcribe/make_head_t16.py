@@ -57,6 +57,7 @@ KINDS = {
     "7alt": ("augmented-seventh", [(9, 1, "add")]),
     "m69": ("minor-sixth", [(9, 0, "add")]), "m6/9": ("minor-sixth", [(9, 0, "add")]),
     "13(#11)": ("dominant-13th", [(11, 1, "add")]), "7(#9#11)": ("dominant", [(9, 1, "add"), (11, 1, "add")]),
+    "9sus4": ("dominant-ninth", [(4, 0, "add"), (3, 0, "subtract")]), "7(b9b5)": ("dominant", [(9, -1, "add"), (5, -1, "alter")]),
 }
 # The same qualities typed without parentheses, as the charts write them ("G7b9").
 KINDS.update({q.replace("(", "").replace(")", ""): v for q, v in list(KINDS.items()) if "(" in q})

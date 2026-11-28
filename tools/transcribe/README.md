@@ -28,15 +28,24 @@ A new song
    stem cut at T0 seconds (ffmpeg -ss T0 -t LEN -ac 1 -ar 44100):
    - pt.py piano-solo.wav notes-pt.json T0 ; bp.py piano-solo.wav T0 notes.json (with .venv/bin/python; run
      every script from the section's folder, by its path in tools/transcribe/)
-   - Beat grid. Solo: demucs drums and bass of the record; beats.py STEMS LAYOUT T_START T_END [SHIFT] [CHORUSES],
-     downbeat.py STEMS LAYOUT (rerun beats.py with the winning SHIFT); map the grid into the stem's time if it's offset.
-     Heads: head_beats.py STEMS SOLO/beats.json timemap.json LAYOUT OUTDIR [CHORUSES], then
-     head_grid.py OUTDIR SOLO_EVIDENCE IN_EVIDENCE OUT_EVIDENCE LAYOUT (anchored to the solo's grid, refined onto his
-     playing bar by bar; it writes each head's beats.json).
+   - Beat grid. Solo: the record's drums and bass (STEMS holds drums.wav and bass.wav); BPM=<about the record's tempo>
+     beats.py STEMS LAYOUT T_START T_END [SHIFT] [CHORUSES], then RECORD=<record> downbeat.py STEMS LAYOUT (rerun
+     beats.py with the winning SHIFT). The root-on-beat-1 test fails where the bass holds a note over the downbeat (a
+     ballad's vamp); its chord-tone fit doesn't. Where they disagree, fit the head's written melody to his notes: decisive.
+     Map the grid into the stem's time if it's offset.
+     Heads: head_beats.py STEMS SOLO/beats.json timemap.json LAYOUT OUTDIR [CHORUSES] (IN_LAYOUT, OUT_LAYOUT when a head
+     isn't one chorus of LAYOUT; IN_SHIFT=0 OUT_SHIFT=0 keep the band's pulse unbroken). Where the tracker drifts or the
+     band doesn't play, head_grid.py OUTDIR SOLO_EVIDENCE IN_EVIDENCE OUT_EVIDENCE LAYOUT (anchored to the solo's grid,
+     refined onto his playing bar by bar; it writes each head's beats.json); where the band keeps time through the heads,
+     copy OUTDIR/<head>/beats.json into each head's folder. A ritardando ending: ending_grid.py BEATS.json BEATS_PER_BAR
+     TRUSTED ANCHOR... (the tracked beats to bar TRUSTED + 1, then each bar slowing to its downbeat anchor; the section
+     then builds with "smooth": false).
    - T0=<cut> hands.py notes.json rh.json ; hands.py notes-pt.json rh-pt.json ; merge.py ; flux.py ; rescue.py
-     (RH_LOW, RH_HIGH, LINE_LOW set the soloist's register; defaults suit a jazz pianist's right hand)
+     (RH_LOW, RH_HIGH, LINE_LOW set the soloist's register; defaults suit a jazz pianist's right hand. Where his left
+     hand voices up to E4 or F4 under a sparse right hand, LINE_LOW=67 keeps the voicings' tops out of the line)
 6. tunes/<id>/transcription.json: the piano stem, the sections (evidence folder, layout, corrections file, choruses,
-   label, chordal, smooth) and the sheet order (build.py's docstring has the format).
+   label, chordal, smooth) and the sheet order (build.py's docstring has the format; a sheet item's "label" names the
+   chart's section where a section's bar 0 is printed as the chart's first intro bar).
 7. python3 tools/transcribe/build.py tunes/<id>   (head.txt, head.musicxml, performance.json, the times sidecar)
 8. Review bar by bar: evidence.py LAYOUT FROM TO [MINPITCH] and report.py LAYOUT rh-filled.json FROM TO in the section's
    folder; write whole bars with reasons into its corrections file (bar 0 = pickup bar, starts and lengths in beats from
@@ -56,6 +65,6 @@ Scripts
   make_head_t16.py: head text to MusicXML (t16, chords). rh_chords.py: a chordal section's octaves and voicings.
   perform.py: every note as played into performance.json (NB, SKIP0, SMOOTH, LH_TOP, LH_LOW). lh_staff.py: the left
   hand on a bass staff.
-- beats.py, downbeat.py, head_beats.py, head_grid.py: beat grids. pt.py, bp.py: note models. hands.py, merge.py,
+- beats.py, downbeat.py, head_beats.py, head_grid.py, ending_grid.py: beat grids. pt.py, bp.py: note models. hands.py, merge.py,
   flux.py, rescue.py: the right-hand line. evidence.py, report.py, compare.py, show.py, fix.py, cover.py: review and
   checks. balance.py: the hands' balance against the record.
