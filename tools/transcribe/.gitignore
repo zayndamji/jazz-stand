@@ -1,0 +1,8 @@
+# The tool only: audio, model weights, environments and a tune's evidence never go in git (tunes/<id>/analysis/ holds those).
+*.wav
+*.mp3
+*.mid
+*.pth
+*.npz
+.venv/
+venv/
