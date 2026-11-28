@@ -6,3 +6,4 @@ output/
 *.flac
 *.m4a
 *.mp4
+models/

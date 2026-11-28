@@ -16,8 +16,11 @@ Setup (once; both environments stay between songs, gitignored)
 A new song
 1. Tune folder tunes/<id>/: the record (from sources.txt), chart.json with "transcription": {soloist, instrument,
    record, year}, the head sections "first", the solo "solos", the out-head "last".
-2. Piano stem: tools/stem-splitter/isolate_piano.py RECORD --out tunes/<id>/ (--keep-rest for the band). Align it to
-   the record if it isn't sample-exact (chroma windows, then attack cross-correlation fitted to a line: timemap.json).
+2. Piano stem: tools/stem-splitter/isolate_piano.py RECORD --out tunes/<id>/ --format wav (--keep-rest for the band). A
+   piano trio: --model htdemucs_ft --rhythm roformer (htdemucs_6s can file the bass under guitar and its repair moves
+   it into the piano; the RoFormer's bass and drums are the cleanest for the beat grid). Check the bass stem holds the
+   record's low end in every section before going on. A stem made from the record is sample-exact; another file
+   (a maintainer's own stem) needs aligning: chroma windows, then attack cross-correlation fitted to a line (timemap.json).
 3. Layout charts in the tune folder: the chart reduced to a pickup bar (intro.bars[0]) and one chorus of form sections
    (solo-layout.json; head-layout.json when the head's pickup bar differs).
 4. Measure the record first: chorus length, key, meter, form, chorus starts.

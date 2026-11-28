@@ -1,7 +1,11 @@
-# The versions this was last run with (2026-11-27). Python 3.12.
-torch==2.5.1
-torchaudio==2.5.1
+# The versions this was last run with (2026-11-28). Python 3.12.
+torch==2.15.0
 demucs==4.1.0
 numpy==2.5.5
 soundfile==0.14.0
 lameenc==1.9.0
+# BS-Roformer-SW for --rhythm roformer (its weights download to models/ on first use)
+audio-separator[cpu]==0.48.0
+onnxruntime==1.32.0
+audioread==3.1.0
+librosa==1.0.1
