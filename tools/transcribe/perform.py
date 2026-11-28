@@ -267,6 +267,23 @@ out.sort(key=lambda o: (o["bar"], o["beat"], o["midi"]))
 doc = {"source": "Machine transcription from a piano stem: timing and velocities from the piano model and the attack detector; "
                  "left hand from the piano model.",
        "level": level_ref, "dbPerVelocity": round(K, 3), "span": [FIRST + (1 if SKIP0 else 0), FIRST + SOLO_BARS], "notes": out}
+# The record's bass and drums, when the evidence holds them (bass_line.py's bass-line.json; drum_hits.py's
+# drum-hits.json with DRUMS=1, the tune's choice), both in the record's time: on the same smoothed grid and with the same
+# shift as the piano, so the three keep the record's timing against each other.
+if os.path.exists("bass-line.json"):
+    doc["bass"] = []
+    for x in json.load(open("bass-line.json")):
+        b = beat_of(x["t"]) - SHIFT
+        if not span0 <= b < span1: continue
+        bar, beat = place(b)
+        doc["bass"].append({"bar": bar, "beat": round(beat, 3), "length": round(max(0.05, beat_of(x["e"]) - beat_of(x["t"])), 3), "midi": x["p"], "vel": x["vel"]})
+if os.environ.get("DRUMS") == "1" and os.path.exists("drum-hits.json"):
+    doc["drums"] = []
+    for x in json.load(open("drum-hits.json")):
+        b = beat_of(x["t"]) - SHIFT
+        if not span0 <= b < span1: continue
+        bar, beat = place(b)
+        doc["drums"].append({"bar": bar, "beat": round(beat, 3), "drum": x["drum"], "vel": x["vel"], **({"db": x["db"]} if x.get("db") else {})})
 json.dump(doc, open(OUT, "w"), separators=(",", ":"))
 
 # --- report -------------------------------------------------------------------------------------------------
@@ -293,4 +310,4 @@ print(f"  dynamics: level = {alpha:.1f} dB x velocity {beta:+.2f} dB/semitone; v
 print(f"left hand: {len(lh)} notes ({len(lh) / SOLO_BARS:.1f} a bar), median pitch {int(np.median([x['p'] for x in lh]))}; dropped " +
       ", ".join(f"{v} {k}" for k, v in drop.items()))
 print("right-hand note ends: " + ", ".join(f"{k} {v}" for k, v in sorted(held_why.items(), key=lambda kv: str(kv[0]))))
-print(f"wrote {OUT}: {len(out)} notes, level {level_ref}")
+print(f"wrote {OUT}: {len(out)} notes, level {level_ref}" + "".join(f"; {k} {len(doc[k])}" for k in ("bass", "drums") if k in doc))

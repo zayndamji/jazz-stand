@@ -1,5 +1,5 @@
 import type { Chart } from "../chart/types";
-import type { NoteEvent } from "../styles/types";
+import type { DrumSound, NoteEvent } from "../styles/types";
 import { melodyVelocity } from "./melody";
 import { chartBars, type BarRef, type TimelineBar } from "./timeline";
 
@@ -23,7 +23,46 @@ export interface Performance {
   /** First and last printed measure the performance covers (the solo). */
   span: [number, number];
   notes: PerformedNote[];
+  /**
+   * The record's bass, note by note (transcribed from its bass stem, on the same beat grid as the soloist): with
+   * Band "The record's" it plays in `span` bars in place of the band's bass. Missing: the band's bass plays.
+   */
+  bass?: PartNote[];
+  /** The record's drums, hit by hit, as sounds of the site's kit: like `bass`, in place of the band's drums. */
+  drums?: DrumHit[];
 }
+
+/** A note of the record's bass, timed like a `PerformedNote`. */
+export interface PartNote {
+  /** Printed measure, from 1. */
+  bar: number;
+  /** Onset in beats from the bar's downbeat as played (under 0 ahead of the barline). */
+  beat: number;
+  /** Sounding length in beats. */
+  length: number;
+  /** MIDI note number, concert pitch. */
+  midi: number;
+  /** MIDI velocity, 1 to 127: plays at vel / 127 on the sampler, as the band's own notes do. */
+  vel: number;
+}
+
+/** A hit of the record's drums, timed like a `PerformedNote`. */
+export interface DrumHit {
+  bar: number;
+  beat: number;
+  /** The kit sound that plays it (brush sweeps and strokes, the hi-hat foot, the kick, cymbals...). */
+  drum: DrumSound;
+  /** MIDI velocity, 1 to 127: vel / 127 picks the sample layer and level, as the band's own hits do. */
+  vel: number;
+  /** Level change in dB on top of the velocity (a gain), for a hit softer or louder than the kit's velocity curve reaches. */
+  db?: number;
+}
+
+/** The record's parts a performance can hold, each played on the band's track of the same name. */
+export const RECORD_PARTS = ["bass", "drums"] as const;
+export type RecordPart = (typeof RECORD_PARTS)[number];
+
+const DRUMS: DrumSound[] = ["kick", "rim", "hat", "pedal", "ride", "bell", "snare", "tomHigh", "tomLow", "crash", "brush", "brushTap"];
 
 export interface HandCalibration {
   db?: number;
@@ -79,8 +118,29 @@ export function validatePerformance(p: unknown): string[] {
       (n.hand === "rh" || n.hand === "lh");
     if (!ok && errors.length < 5) errors.push(`note ${i + 1} needs bar, beat, length, midi (21 to 108), vel (1 to 127) and hand ("rh" or "lh")`);
   });
+  const timed = (n: Partial<PartNote>) => Number.isInteger(n?.bar) && Number.isFinite(n?.beat) && Number.isInteger(n?.vel) && n.vel! >= 1 && n.vel! <= 127;
+  if (perf.bass !== undefined) {
+    if (!Array.isArray(perf.bass)) errors.push("bass must be a list");
+    else
+      perf.bass.forEach((n, i) => {
+        const ok = timed(n) && n.length > 0 && Number.isInteger(n.midi) && n.midi >= 21 && n.midi <= 108;
+        if (!ok && errors.length < 8) errors.push(`bass note ${i + 1} needs bar, beat, length, midi (21 to 108) and vel (1 to 127)`);
+      });
+  }
+  if (perf.drums !== undefined) {
+    if (!Array.isArray(perf.drums)) errors.push("drums must be a list");
+    else
+      perf.drums.forEach((n, i) => {
+        const db = n?.db === undefined || (typeof n.db === "number" && Math.abs(n.db) <= 40);
+        if (!(timed(n) && DRUMS.includes(n.drum) && db) && errors.length < 8)
+          errors.push(`drum hit ${i + 1} needs bar, beat, vel (1 to 127), drum (one of ${DRUMS.join(", ")}) and any db within 40`);
+      });
+  }
   return errors;
 }
+
+/** The record's parts a performance holds (bass, drums), in that order. */
+export const recordParts = (perf: Pick<Performance, RecordPart> | null | undefined): RecordPart[] => RECORD_PARTS.filter((p) => !!perf?.[p]?.length);
 
 /** The level a performance's right hand centres on: the head's melody on a middle-length note. */
 export const PERFORMANCE_LEVEL = melodyVelocity(1.5);
@@ -165,6 +225,40 @@ export function performanceEvents(chart: Chart, bars: TimelineBar[], perf: Perfo
         ...(level.gain !== undefined && { gain: level.gain }),
         notes: [note.midi + bar.transpose],
       });
+    }
+  });
+  return events;
+}
+
+/**
+ * The record's bass and drums as note events, like `performanceEvents`: each playing bar for which `plays` is true
+ * takes its printed measure's notes at their own beats; the bass in the bar's key, held past the bar only into the
+ * next printed measure; drum hits as they are (they ring by themselves), a hit's `db` as gain. Velocity vel / 127, the band's own scale.
+ */
+export function partEvents(chart: Chart, bars: TimelineBar[], perf: Pick<Performance, RecordPart>, plays: (bar: TimelineBar) => boolean, part: RecordPart): NoteEvent[] {
+  const sheet = new Map(chartBars(chart).map((b) => [key(b.ref), b.sheetNumber]));
+  const byBar = new Map<number, (PartNote | DrumHit)[]>();
+  for (const n of perf[part] ?? []) byBar.set(n.bar, [...(byBar.get(n.bar) ?? []), n]);
+  const sounding = (bar: TimelineBar | undefined) => !!bar && !!bar.ref && !bar.countIn && !bar.tonic && plays(bar);
+  const numberOf = (bar: TimelineBar) => sheet.get(key(bar.ref!));
+  const events: NoteEvent[] = [];
+  bars.forEach((bar, i) => {
+    if (!sounding(bar)) return;
+    const n = numberOf(bar);
+    const notes = n === undefined ? undefined : byBar.get(n);
+    if (!notes) return;
+    const next = bars[i + 1];
+    const continues = sounding(next) && numberOf(next!) === n! + 1;
+    const time = (beat: number) => Math.max(0, bar.startBeat + beat);
+    for (const note of notes) {
+      const velocity = note.vel / 127;
+      if ("drum" in note) {
+        events.push({ track: "drums", drum: note.drum, time: time(note.beat), duration: 0.5, velocity, ...(note.db ? { gain: 10 ** (note.db / 20) } : {}) });
+        continue;
+      }
+      const length = continues ? note.length : Math.min(note.length, (bar.beats ?? chart.beatsPerBar) - note.beat);
+      if (length <= 0.02) continue;
+      events.push({ track: "bass", time: time(note.beat), duration: length, velocity, notes: [note.midi + bar.transpose] });
     }
   });
   return events;

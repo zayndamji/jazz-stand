@@ -15,7 +15,9 @@ Reads tunes/<id>/transcription.json:
         "choruses": 1,                                           choruses after the pickup bar
         "label": "Head",                                         first section's label for a one-chorus section
         "chordal": true,                                         add the right hand's octaves and voicings (rh_chords.py)
-        "smooth": false                                          the grid is smooth already (head_grid.py's)
+        "smooth": false,                                         the grid is smooth already (head_grid.py's)
+        "bass": "<file in the tune folder>",                     the record's bass: bass_line.py with these bar corrections
+        "drums": true                                            the record's drums (drum_hits.py's drum-hits.json)
       }, ...
     },
     "sheet": [                                       the printed bars in order, as head-text lines
@@ -27,8 +29,9 @@ Reads tunes/<id>/transcription.json:
   }
 Each section's bars must be printed in one run (several items in a row are one run); from where they land the build knows which printed bars each
 section's performance covers. Then: to_head2.py per section, the sheet stitched into head.txt, make_head_t16.py,
-rh_chords.py on chordal sections, perform.py per section (merged, the reference section's calibration, the tune's
-balance.json "hands" if present), the times sidecar analysis/performance-sources.json, and lh_staff.py.
+rh_chords.py on chordal sections, bass_line.py where a section names "bass", perform.py per section (merged, the
+reference section's calibration, the tune's balance.json "hands" if present; the record's bass and drums where the
+section asks for them: "bass", "drums"), the times sidecar analysis/performance-sources.json, and lh_staff.py.
 """
 import json, os, subprocess, sys, tempfile
 
@@ -94,14 +97,21 @@ for name, (first, a, b) in span.items():
     with tempfile.TemporaryDirectory() as tmp:
         p = os.path.join(tmp, "p.json")
         print(f"--- {name}: printed bars {first + a} to {first + b}")
+        if s.get("bass"):
+            run(os.path.join(TX, "bass_line.py"), here(s["layout"]), here(s["bass"]), cwd=here(s["evidence"]),
+                env={"NB": str(b), "SKIP0": "1" if a > 0 else "0"})
         run(os.path.join(TX, "perform.py"), xml, str(first), p, here(s["layout"]), cwd=here(s["evidence"]),
-            env={"NB": str(b), "SKIP0": "1" if a > 0 else "0", "SMOOTH": "1" if s.get("smooth", True) else "0"})
+            env={"NB": str(b), "SKIP0": "1" if a > 0 else "0", "SMOOTH": "1" if s.get("smooth", True) else "0", "DRUMS": "1" if s.get("drums") else "0"})
         parts[name] = json.load(open(p))
 ref = parts[cfg.get("reference", next(iter(parts)))]
 merged = {**ref, "span": [min(p["span"][0] for p in parts.values()), max(p["span"][1] for p in parts.values())],
           "source": cfg.get("source", ref.get("source", "")),
           "notes": sorted((n for p in parts.values() for n in p["notes"]), key=lambda n: (n["bar"], n["beat"], n["midi"]))}
 if os.path.exists(here("balance.json")): merged["hands"] = json.load(open(here("balance.json")))["hands"]
+for part in ("bass", "drums"):                    # the record's parts, from every section that has them
+    merged.pop(part, None)
+    if any(part in p for p in parts.values()):
+        merged[part] = sorted((n for p in parts.values() for n in p.get(part, [])), key=lambda n: (n["bar"], n["beat"]))
 os.makedirs(here("analysis"), exist_ok=True)
 json.dump({"notes": merged["notes"]}, open(here("analysis/performance-sources.json"), "w"), separators=(",", ":"))
 merged["notes"] = [{k: v for k, v in n.items() if k != "t"} for n in merged["notes"]]

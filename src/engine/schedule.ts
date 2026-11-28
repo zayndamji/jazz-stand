@@ -3,7 +3,7 @@ import type { Chart } from "../chart/types";
 import { STYLES } from "../styles";
 import type { Feel, NoteEvent, Style, Track, Variation } from "../styles/types";
 import { fitUnderMelody, melodyEvents, melodySwing, type MelodyMode, type MelodyNote } from "./melody";
-import { inSpan, performanceEvents, type Performance } from "./performance";
+import { inSpan, partEvents, performanceEvents, recordParts, type Performance } from "./performance";
 import { applyTrading, markTrading, type TradeMode } from "./trading";
 import { barAtBeat, barBeats, buildTimeline, keyCycle, loopedChoruses, playOrder, rangeOrder, sameRef, sectionOrder, tonicItem, type BarRange, type BarRef, type PlayItem, type TimelineBar } from "./timeline";
 
@@ -65,9 +65,10 @@ export interface PlaybackOptions {
    * A transcription's performance (see `Performance`): with `timing` "played" its right hand plays the bars it covers
    * in place of the lead sheet's notes, as the soloist played them (`dynamics` "even" puts every note at one level);
    * "written" plays the lead sheet there too. `leftHand` plays the soloist's left hand over those bars, whatever the
-   * melody mode, and the band's piano lays out there.
+   * melody mode, and the band's piano lays out there. `band` plays the record's own bass and drums (`Performance.bass`,
+   * `drums`) over those bars in place of the band's, each part the performance holds.
    */
-  performance?: { data: Performance; timing: "played" | "written"; dynamics: "played" | "even"; leftHand: boolean };
+  performance?: { data: Performance; timing: "played" | "written"; dynamics: "played" | "even"; leftHand: boolean; band?: boolean };
 }
 
 /** One beat on the clock, for the metronome and the playhead. */
@@ -243,6 +244,12 @@ export function buildSchedule(chart: Chart, style: Style, opts: PlaybackOptions)
   const solo = perf ? inSpan(chart, perf.data) : () => false;
   // The band's piano lays out where the soloist's own left hand comps.
   if (perf?.leftHand) events = events.filter((e) => e.track !== "piano" || !solo(barAtBeat(bars, e.time + 0.05)));
+  // The record's own bass and drums take the band's place over the performance's bars, each part it holds.
+  const record = perf?.band ? recordParts(perf.data).filter((p) => band.includes(p)) : [];
+  if (record.length) {
+    events = events.filter((e) => !(record as string[]).includes(e.track) || !solo(barAtBeat(bars, e.time + 0.12)));
+    events = [...events, ...record.flatMap((p) => partEvents(chart, bars, perf!.data, solo, p))].sort((a, b) => a.time - b.time);
+  }
   if (melody) {
     // The head choruses are the first and, when the song ends, the last (as `playOrder` has it). A looped
     // section or range plays the melody on every pass, since looping a section is how the head is learned.

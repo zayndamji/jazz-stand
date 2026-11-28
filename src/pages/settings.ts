@@ -71,6 +71,8 @@ export interface TuneSettings {
   dynamics: Dynamics;
   /** A transcription's left hand comps the solo (the band's piano lays out there). */
   leftHand: boolean;
+  /** A transcription's record's own bass and drums, where it holds them, in place of the band's. */
+  recordBand: boolean;
   mix: Record<Mixable, MixState>;
 }
 
@@ -122,6 +124,7 @@ export function defaultSettings(chart: Chart): TuneSettings {
     timing: "played",
     dynamics: "played",
     leftHand: true,
+    recordBand: true,
     mix: initialMix(),
   };
 }
@@ -184,6 +187,7 @@ export function parseSettings(raw: unknown): Partial<TuneSettings> {
   if (TIMINGS.includes(raw.timing as Timing)) out.timing = raw.timing as Timing;
   if (DYNAMICS.includes(raw.dynamics as Dynamics)) out.dynamics = raw.dynamics as Dynamics;
   if (isBool(raw.leftHand)) out.leftHand = raw.leftHand;
+  if (isBool(raw.recordBand)) out.recordBand = raw.recordBand;
   if (isBool(raw.showScales)) out.showScales = raw.showScales;
   const mix = parseMix(raw.mix);
   if (mix) out.mix = mix;

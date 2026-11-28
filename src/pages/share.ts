@@ -33,6 +33,8 @@ export interface LinkSettings {
   dynamics?: Dynamics;
   /** A transcription's left hand off, the band's piano in its place ("lh=0"). */
   leftHand?: boolean;
+  /** A transcription's record's bass and drums off, the band's in their place ("band=gen"). */
+  recordBand?: boolean;
 }
 
 /** The valid parameters in a hash's query; bad ones are ignored. */
@@ -73,6 +75,8 @@ export function parseLink(hash: string): LinkSettings {
   if (DYNAMICS.includes(dynamics as Dynamics)) out.dynamics = dynamics as Dynamics;
   const lh = params.get("lh");
   if (lh === "0" || lh === "1") out.leftHand = lh === "1";
+  const band = params.get("band");
+  if (band === "gen" || band === "record") out.recordBand = band === "record";
   const step = num("step");
   if (KEY_STEPS.includes(step as KeyStep)) out.keyStep = step as KeyStep;
   const groove = params.get("groove");
@@ -102,10 +106,11 @@ export function withLink(settings: TuneSettings, link: LinkSettings): TuneSettin
     ...(link.timing !== undefined && { timing: link.timing }),
     ...(link.dynamics !== undefined && { dynamics: link.dynamics }),
     ...(link.leftHand !== undefined && { leftHand: link.leftHand }),
+    ...(link.recordBand !== undefined && { recordBand: link.recordBand }),
   };
 }
 
-const LINKED = ["tempo", "transpose", "style", "choruses", "trade", "chords", "melody", "live", "keyStep", "variation", "countIn", "timing", "dynamics", "leftHand"] as const;
+const LINKED = ["tempo", "transpose", "style", "choruses", "trade", "chords", "melody", "live", "keyStep", "variation", "countIn", "timing", "dynamics", "leftHand", "recordBand"] as const;
 
 /**
  * What to remember: the current settings, except that a value that still equals what the
@@ -121,7 +126,7 @@ export function rememberable(current: TuneSettings, stored: TuneSettings, link: 
 export function shareUrl(
   base: string,
   chartId: string,
-  s: { tempo: number; transpose: number; style: string; instrument: string; choruses: Repeat; trade?: TradeMode; chords?: ChordsShown; melody?: MelodyMode; live?: boolean; keyStep?: KeyStep; variation?: Variation; countIn?: CountIn; timing?: Timing; dynamics?: Dynamics; leftHand?: boolean; route?: "tune" | "solo" },
+  s: { tempo: number; transpose: number; style: string; instrument: string; choruses: Repeat; trade?: TradeMode; chords?: ChordsShown; melody?: MelodyMode; live?: boolean; keyStep?: KeyStep; variation?: Variation; countIn?: CountIn; timing?: Timing; dynamics?: Dynamics; leftHand?: boolean; recordBand?: boolean; route?: "tune" | "solo" },
 ): string {
   const params = new URLSearchParams({ bpm: String(s.tempo), key: String(s.transpose), style: s.style });
   if (s.instrument !== "C") params.set("for", s.instrument);
@@ -135,5 +140,6 @@ export function shareUrl(
   if (s.timing === "written") params.set("timing", "written");
   if (s.dynamics === "even") params.set("dynamics", "even");
   if (s.leftHand === false) params.set("lh", "0");
+  if (s.recordBand === false) params.set("band", "gen");
   return `${base}#/${s.route ?? "tune"}/${chartId}?${params}`;
 }

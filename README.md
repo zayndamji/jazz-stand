@@ -15,7 +15,7 @@ The repo is the framework only. Your tunes stay on your machine, out of git, and
 - Transpose the tune, or print it for a B♭, E♭ or F instrument while the band stays in concert pitch.
 - Practice tools: trade fours or eights with the drums, play the melody with the band, hide the chords to learn a tune by heart, move the key every chorus.
 - A mixer with mute, solo and presets such as "Bass and drums".
-- Solo transcriptions, their own section of the library: the head, then a soloist's transcribed solo played as recorded (his timing and dynamics, and a pianist's left hand), then the head again, with the band underneath.
+- Solo transcriptions, their own section of the library: the head, then a soloist's transcribed solo played as recorded (his timing and dynamics, and a pianist's left hand), then the head again, with the band underneath, or the record's own bass and drums.
 - Import MusicXML files and iReal Pro links.
 - Settings are remembered per tune and can be shared as a link.
 - Keyboard shortcuts, and a layout that works on phones and tablets.
@@ -69,6 +69,15 @@ How the solo sounds comes from `tunes/<id>/performance.json`, every note as play
 
 `bar` is the printed lead-sheet measure, `beat` the onset in beats from its downbeat (fractional, below 0 for a note pushed ahead of the barline), `vel` a MIDI velocity and `hand` `"rh"` (the printed line) or `"lh"` (a pianist's left hand, which comps in place of the band's piano). `level` is the velocity that plays at the melody's level and `dbPerVelocity` the level change per step; an optional `hands` calibrates each hand against the record (`scale` widens its dynamics around a `pivot` velocity, `db` moves it). Bars inside `span` play these notes; the rest play the lead sheet. Timing is in beats, so the solo stays with the band at any tempo.
 
+The record's own rhythm section can come along, transcribed onto the same beats, in two optional lists:
+
+```json
+  "bass": [{ "bar": 35, "beat": -0.04, "length": 0.95, "midi": 41, "vel": 96 }],
+  "drums": [{ "bar": 35, "beat": 1.02, "drum": "brushTap", "vel": 60 }]
+```
+
+With Band on "The record's" (the default, shown only when the file has them), each list plays in `span` bars in place of the band's bass or drums; a missing list leaves the band's part. `drum` is one of the kit's sounds (`brush`, a sweep; `brushTap`, a stroke; `pedal`, the hi-hat foot; `kick`, `snare`, `rim`, `hat`, `ride`, `bell`, `crash`, `tomHigh`, `tomLow`), `vel / 127` is the sampler's velocity, the scale the band's own notes use, and an optional `db` moves a hit's level past what the velocity reaches.
+
 You can also import a tune in the library: an uncompressed MusicXML file, or an `irealb://` link (a playlist adds every song). Imported tunes are kept in your browser.
 
 ## Using it
@@ -83,7 +92,7 @@ The player bar at the bottom has Play, the progress line, tempo, Loop, Metronome
 | Practice | Trading, melody, chords shown, speed up, metronome beats, scale names |
 | Mix | Volume, mute and solo per part, ready-made part mixes |
 
-A solo transcription adds a Solo group: what the lead plays (head and solo, solo only, head only, off), timing and dynamics as played or as written and even, the soloist's left hand or the band's piano under the solo, and the speed as a share of the record's tempo. Its choruses are fixed (head, solo, head).
+A solo transcription adds a Solo group: what the lead plays (head and solo, solo only, head only, off), timing and dynamics as played or as written and even, the soloist's left hand or the band's piano under the solo, the record's own bass and drums or the band's (when the transcription has them), and the speed as a share of the record's tempo. Its choruses are fixed (head, solo, head).
 
 Keyboard shortcuts (press `?` on a tune for the full list):
 

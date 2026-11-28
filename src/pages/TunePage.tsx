@@ -12,7 +12,7 @@ import { LeadSheet } from "../components/LeadSheet";
 import { Mixer, TRACKS, type MixState } from "../components/Mixer";
 import { ShortcutHelp } from "../components/ShortcutHelp";
 import { MELODY_LABELS, MELODY_MODES, SOLO_PLAYS, SOLO_PLAYS_LABELS, type MelodyMode, type MelodyNote } from "../engine/melody";
-import type { Performance } from "../engine/performance";
+import { recordParts, type Performance } from "../engine/performance";
 import { bandFor, buildSchedule, chorusesFor, mixesStyles, chorusLayoutChanges, clickLabel, performanceBeats, type ClickMode, type PlaybackOptions, type Repeat, type Schedule } from "../engine/schedule";
 import { chartBars, chorusTranspose, chordAt, fold, itemAtFraction, keyCycle, nextChord, performanceFraction, navOrder, playOrder, rangeBars, rangeOrder, sameRef, stepBar, stepSection, type BarRange, type BarRef, type KeyStep, type PlayItem } from "../engine/timeline";
 import { STYLES, playableStyle, stylesFor } from "../styles";
@@ -138,11 +138,14 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
   const [timing, setTiming] = useState<Timing>(initial.timing);
   const [dynamics, setDynamics] = useState<Dynamics>(initial.dynamics);
   const [leftHand, setLeftHand] = useState(initial.leftHand);
+  const [recordBand, setRecordBand] = useState(initial.recordBand);
   /** The transcription's performance (the solo as played), read when the page opens. */
   const perf = useRef<Performance | null>(null);
   const [perfReady, setPerfReady] = useState(false);
   const hasLeftHand = perfReady && !!perf.current?.notes.some((n) => n.hand === "lh");
-  const perfOpts = () => (perf.current ? { data: perf.current, timing, dynamics, leftHand: leftHand && hasLeftHand } : undefined);
+  // The record's own bass and drums, where the transcription holds them.
+  const recordHas = perfReady ? recordParts(perf.current) : [];
+  const perfOpts = () => (perf.current ? { data: perf.current, timing, dynamics, leftHand: leftHand && hasLeftHand, band: recordBand && recordHas.length > 0 } : undefined);
   const [chordsShown, setChordsShown] = useState<ChordsShown>(initial.chords);
   const [metronome, setMetronome] = useState(false);
   const [showScales, setShowScales] = useState(initial.showScales);
@@ -196,8 +199,8 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
   }, [volume]);
   // Each tune remembers its own settings.
   useEffect(() => {
-    saveSettings(chart, rememberable({ tempo, transpose, style: styleId, choruses: repeat, live, countIn: countInSetting, twoFeel, variation, intro, ending, view, click: clickMode, showScales, speedUp, keyStep, trade, chords: chordsShown, melody, timing, dynamics, leftHand, mix }, stored, linkNow.current));
-  }, [chart, tempo, transpose, styleId, repeat, live, countInSetting, twoFeel, variation, intro, ending, view, clickMode, showScales, speedUp, keyStep, trade, chordsShown, melody, timing, dynamics, leftHand, mix]);
+    saveSettings(chart, rememberable({ tempo, transpose, style: styleId, choruses: repeat, live, countIn: countInSetting, twoFeel, variation, intro, ending, view, click: clickMode, showScales, speedUp, keyStep, trade, chords: chordsShown, melody, timing, dynamics, leftHand, recordBand, mix }, stored, linkNow.current));
+  }, [chart, tempo, transpose, styleId, repeat, live, countInSetting, twoFeel, variation, intro, ending, view, clickMode, showScales, speedUp, keyStep, trade, chordsShown, melody, timing, dynamics, leftHand, recordBand, mix]);
   useEffect(() => {
     // An instrument that came from a link isn't remembered until the player picks one.
     if (linkedInstrument.current === instrumentId) return;
@@ -342,7 +345,7 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
       setCue(null);
       setStatus("playing");
     },
-    [chart, style, mix, repeat, countInBars, intro, ending, keyStep, trade, melody, headAvailable, perfAvailable, timing, dynamics, leftHand, hasLeftHand, transpose, metronome, clickMode, tempo, twoFeel, variation, muted, volume],
+    [chart, style, mix, repeat, countInBars, intro, ending, keyStep, trade, melody, headAvailable, perfAvailable, timing, dynamics, leftHand, hasLeftHand, recordBand, transpose, metronome, clickMode, tempo, twoFeel, variation, muted, volume],
   );
 
 
@@ -361,7 +364,7 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
     if (!playing || !c) return;
     const m = melodyOpts();
     const p = perfOpts();
-    const samePerf = c.opts.performance?.data === p?.data && c.opts.performance?.timing === p?.timing && c.opts.performance?.dynamics === p?.dynamics && c.opts.performance?.leftHand === p?.leftHand;
+    const samePerf = c.opts.performance?.data === p?.data && c.opts.performance?.timing === p?.timing && c.opts.performance?.dynamics === p?.dynamics && c.opts.performance?.leftHand === p?.leftHand && c.opts.performance?.band === p?.band;
     const sameForm = (c.opts.intro !== false) === intro && (c.opts.ending !== false) === ending;
     const sameShape = sameForm && samePerf && c.opts.melody?.mode === m?.mode && c.opts.melody?.measures === m?.measures && c.opts.transpose === transpose && c.opts.keyStep === keyStep && c.opts.trade === trade && c.style === style && c.opts.twoFeel === twoFeel && c.opts.variation === variation && c.repeat === repeat;
     if (sameShape && c.opts.tempo === tempo) return;
@@ -413,7 +416,7 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
     if (!sameShape) return rebuild();
     const id = window.setTimeout(rebuild, 400);
     return () => window.clearTimeout(id);
-  }, [chart, style, transpose, keyStep, trade, melody, measuresReady, perfReady, timing, dynamics, leftHand, tempo, twoFeel, variation, repeat, intro, ending, playing]);
+  }, [chart, style, transpose, keyStep, trade, melody, measuresReady, perfReady, timing, dynamics, leftHand, recordBand, tempo, twoFeel, variation, repeat, intro, ending, playing]);
 
   const schedule = current.current?.schedule ?? null;
   const totalBeats = useMemo(
@@ -747,7 +750,7 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
   }, []);
   /** Copy a link to this tune with the tempo, key, style, instrument and choruses on screen. */
   const copyLink = async () => {
-    const url = shareUrl(window.location.origin + window.location.pathname, chart.id, { tempo, transpose, style: styleId, instrument: instrumentId, choruses: repeat, trade, chords: chordsShown, melody, live, keyStep, variation, countIn: countInSetting, ...(transcription && { timing, dynamics, leftHand, route: "solo" as const }) });
+    const url = shareUrl(window.location.origin + window.location.pathname, chart.id, { tempo, transpose, style: styleId, instrument: instrumentId, choruses: repeat, trade, chords: chordsShown, melody, live, keyStep, variation, countIn: countInSetting, ...(transcription && { timing, dynamics, leftHand, recordBand, route: "solo" as const }) });
     try {
       await navigator.clipboard.writeText(url);
       setCopied("copied");
@@ -783,6 +786,7 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
     setTiming(d.timing);
     setDynamics(d.dynamics);
     setLeftHand(d.leftHand);
+    setRecordBand(d.recordBand);
     setChordsShown(d.chords);
     setMix(d.mix);
     // The link no longer decides what is kept: with it, a value equal to the link's would put the old stored one back.
@@ -1017,6 +1021,19 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
                 <select value={leftHand ? "left" : "band"} title="His left hand is machine-transcribed, not checked note by note" onChange={(e) => setLeftHand(e.target.value === "left")}>
                   <option value="left">{soloistName}'s left hand</option>
                   <option value="band">Band piano</option>
+                </select>
+              </label>
+            )}
+            {recordHas.length > 0 && (
+              <label className="field">
+                <span>Band</span>
+                <select
+                  value={recordBand ? "record" : "generated"}
+                  title={`The record's ${recordHas.join(" and ")}, machine-transcribed, in place of the band's`}
+                  onChange={(e) => setRecordBand(e.target.value === "record")}
+                >
+                  <option value="record">The record's</option>
+                  <option value="generated">Generated</option>
                 </select>
               </label>
             )}

@@ -50,11 +50,20 @@ A new song
    - T0=<cut> hands.py notes.json rh.json ; hands.py notes-pt.json rh-pt.json ; merge.py ; flux.py ; rescue.py
      (RH_LOW, RH_HIGH, LINE_LOW set the soloist's register; defaults suit a jazz pianist's right hand. Where his left
      hand voices up to E4 or F4 under a sparse right hand, LINE_LOW=67 keeps the voicings' tops out of the line)
+   - The record's bass and drums (a trio record; the performance's "bass" and "drums" parts, played in place of the
+     band's): bass_pitch.py BASS.wav T0 T1 (the stem's pitch, bass-f0.npz) and drum_hits.py DRUMS.wav BASS.wav T0 T1
+     (drum-hits.json: onsets as the site's kit sounds, sweeps from the brushes' sustained level) in each section's folder,
+     T0 to T1 the section's span in the record's time. Name a bass corrections file in the section ("bass" in
+     transcription.json): the build runs bass_line.py (one bass line from notes-bass.json, octaves from bass-f0.npz, bars
+     written by hand); "drums": true takes drum-hits.json. perform.py places both parts on the piano's grid with its
+     shift, so the three line up. Listen to the drums before keeping them: the classification is rules on the stem's
+     spectrum, and a part left out plays the site's own band there, which lines up as well once the layout is right.
 6. tunes/<id>/transcription.json: the piano stem, the sections (evidence folder, layout, corrections file, choruses,
    label, chordal, smooth) and the sheet order (build.py's docstring has the format; a sheet item's "label" names the
    chart's section where a section's bar 0 is printed as the chart's first intro bar).
 7. python3 tools/transcribe/build.py tunes/<id>   (head.txt, head.musicxml, performance.json, the times sidecar)
-8. Review bar by bar: review.py tunes/<id> SECTION FROM TO [MINPITCH] (the built line and both models' notes, in the
+8. Review bar by bar (the bass the same way: REPORT=1 bass_line.py LAYOUT CORRECTIONS prints each bar against the chart's
+   roots; write whole bars into its corrections file, [beat, "E2", length, vel?], bar 0 the pickup bar): review.py tunes/<id> SECTION FROM TO [MINPITCH] (the built line and both models' notes, in the
    frame corrections are written in), evidence.py LAYOUT FROM TO [MINPITCH] and report.py LAYOUT rh-filled.json FROM TO
    in the section's folder; log each bar's decision in the section's review.md; write whole bars with reasons into its corrections file (bar 0 = pickup bar, starts and lengths in beats from
    the barline; fix.py helps); rebuild. Rules: both models over one; a note only the piano model hears an octave over
@@ -76,6 +85,6 @@ Scripts
   perform.py: every note as played into performance.json (NB, SKIP0, SMOOTH, LH_TOP, LH_LOW). lh_staff.py: the left
   hand on a bass staff.
 - beats.py, downbeat.py, head_beats.py, head_grid.py, ending_grid.py: beat grids; regrid.py: stored beats again after a
-  grid changes. pt.py, bp.py: note models. hands.py, merge.py,
+  grid changes. bass_pitch.py, bass_line.py, drum_hits.py: the record's bass and drums. pt.py, bp.py: note models. hands.py, merge.py,
   flux.py, rescue.py: the right-hand line. review.py, evidence.py, report.py, compare.py, show.py, fix.py, cover.py: review and
   checks. balance.py: the hands' balance against the record.

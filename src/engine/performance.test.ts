@@ -5,7 +5,7 @@ import { transcriptionForm as chart } from "../fixtures";
 import perfJson from "../fixtures/transcription-perf.json";
 import { STYLES } from "../styles";
 import { parseMelody } from "./melody";
-import { PERFORMANCE_LEVEL, performanceEvents, performedLevel, validatePerformance, type Performance } from "./performance";
+import { PERFORMANCE_LEVEL, partEvents, performanceEvents, performedLevel, recordParts, validatePerformance, type Performance } from "./performance";
 import { buildSchedule, SOLOIST_LIFT, type PlaybackOptions } from "./schedule";
 import { buildTimeline, playOrder } from "./timeline";
 
@@ -174,5 +174,80 @@ describe("hand calibration", () => {
   it("checks the calibration", () => {
     expect(validatePerformance({ ...perf, hands: { lh: { db: 1, scale: 1.2, pivot: 45 } } })).toEqual([]);
     expect(validatePerformance({ ...perf, hands: { lh: { scale: 9 } } })[0]).toMatch(/hands/);
+  });
+});
+
+describe("the record's bass and drums", () => {
+  /** The made-up performance with the record's bass and drums under its two solo bars (3/4). */
+  const withBand: Performance = {
+    ...perf,
+    bass: [
+      { bar: 4, beat: -0.05, length: 0.9, midi: 41, vel: 90 },
+      { bar: 4, beat: 1, length: 2.5, midi: 45, vel: 80 },
+      { bar: 5, beat: 0.02, length: 4, midi: 43, vel: 85 },
+    ],
+    drums: [
+      { bar: 4, beat: 0, drum: "brush", vel: 60 },
+      { bar: 4, beat: 1.03, drum: "brushTap", vel: 55 },
+      { bar: 5, beat: 2, drum: "pedal", vel: 40, db: -6 },
+    ],
+  };
+  const bars = buildTimeline(chart, playOrder(chart, 3), 0, 5);
+  const solo = (b: (typeof bars)[number]) => b.ref?.part === "form" && b.ref.section === 1;
+  const inSolo = (s: ReturnType<typeof buildSchedule>, e: { time: number }) => {
+    const from = barOf(s, 1, 0, 2).startBeat;
+    return e.time >= from - 0.12 && e.time < from + 6 - 0.12;
+  };
+
+  it("are checked and listed", () => {
+    expect(validatePerformance(withBand)).toEqual([]);
+    expect(recordParts(withBand)).toEqual(["bass", "drums"]);
+    expect(recordParts(perf)).toEqual([]);
+    expect(validatePerformance({ ...withBand, drums: [{ bar: 4, beat: 0, drum: "cowbell", vel: 60 }] })[0]).toMatch(/drum hit 1/);
+    expect(validatePerformance({ ...withBand, bass: [{ bar: 4, beat: 0, length: 1, vel: 60 }] })[0]).toMatch(/bass note 1/);
+    expect(validatePerformance({ ...withBand, bass: {} })).toContain("bass must be a list");
+    expect(validatePerformance({ ...withBand, drums: [{ bar: 4, beat: 0, drum: "brush", vel: 60, db: 50 }] })[0]).toMatch(/drum hit 1/);
+  });
+
+  it("play at their own beats, the bass in the bar's key, at vel / 127", () => {
+    const up = buildTimeline(chart, playOrder(chart, 3), 2, 7);
+    const first = up.find(solo)!;
+    const bass = partEvents(chart, up, withBand, solo, "bass");
+    expect(bass.map((e) => e.notes![0])).toEqual([43, 47, 45]);
+    expect(bass[0].time).toBeCloseTo(first.startBeat - 0.05);
+    expect(bass[0].velocity).toBeCloseTo(90 / 127);
+    expect(bass.every((e) => e.track === "bass")).toBe(true);
+    // The last bass note stops at its bar's end: the next bar is the out-head, not measure 6.
+    expect(bass.at(-1)!.duration).toBeCloseTo(3 - 0.02);
+    const drums = partEvents(chart, bars, withBand, solo, "drums");
+    expect(drums.map((e) => e.drum)).toEqual(["brush", "brushTap", "pedal"]);
+    expect(drums[1].time).toBeCloseTo(bars.find(solo)!.startBeat + 1.03);
+    expect(drums[1].gain).toBeUndefined();
+    expect(drums[2].gain).toBeCloseTo(10 ** (-6 / 20));
+  });
+
+  it("take the band's place over the performance's bars with Band on the record's, and only there", () => {
+    const s = buildSchedule(chart, waltz, { ...base, performance: { ...played, data: withBand, band: true } });
+    expect(track(s, "bass").filter((e) => inSolo(s, e)).map((e) => e.notes![0])).toEqual([41, 45, 43]);
+    expect(track(s, "drums").filter((e) => inSolo(s, e)).map((e) => e.drum)).toEqual(["brush", "brushTap", "pedal"]);
+    // The band plays the head choruses around it.
+    expect(track(s, "bass").filter((e) => !inSolo(s, e)).length).toBeGreaterThan(0);
+    expect(track(s, "drums").filter((e) => !inSolo(s, e)).length).toBeGreaterThan(0);
+  });
+
+  it("leave the band's bass and drums alone with Band on generated, or when the performance has none", () => {
+    const generated = buildSchedule(chart, waltz, { ...base, performance: { ...played, data: withBand, band: false } });
+    const plain = buildSchedule(chart, waltz, base);
+    expect(generated.events).toEqual(plain.events);
+    const none = buildSchedule(chart, waltz, { ...base, performance: { ...played, band: true } });
+    expect(none.events).toEqual(plain.events);
+  });
+
+  it("play only the part the performance holds", () => {
+    const bassOnly = { ...withBand, drums: undefined };
+    const s = buildSchedule(chart, waltz, { ...base, performance: { ...played, data: bassOnly, band: true } });
+    const plain = buildSchedule(chart, waltz, base);
+    expect(track(s, "drums")).toEqual(track(plain, "drums"));
+    expect(track(s, "bass").filter((e) => inSolo(s, e))).toHaveLength(3);
   });
 });
