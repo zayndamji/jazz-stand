@@ -67,5 +67,17 @@ export function validateChart(chart: Chart): string[] {
     if (!ok) errors.push(`"soloOrder" must list form sections by index, from 0`);
     else if (chart.soloOrder.some((i) => chart.form[i].play === "head" || chart.form[i].play === "first")) errors.push(`"soloOrder" can't name a section that plays only in the head`);
   }
+  const t = chart.transcription;
+  if (t !== undefined) {
+    if (!t || typeof t !== "object" || typeof t.soloist !== "string" || !t.soloist) errors.push(`"transcription" needs a "soloist"`);
+    else {
+      if (t.instrument !== undefined && typeof t.instrument !== "string") errors.push(`"transcription.instrument" must be text`);
+      if (t.record !== undefined && typeof t.record !== "string") errors.push(`"transcription.record" must be text`);
+      if (t.year !== undefined && !Number.isInteger(t.year)) errors.push(`"transcription.year" must be a whole number`);
+    }
+  }
   return errors;
 }
+
+/** Whether a chart is a solo transcription (its own section of the site). */
+export const isTranscription = (chart: Chart) => !!chart.transcription;

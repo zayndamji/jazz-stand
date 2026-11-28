@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Chart } from "../chart/types";
-import { balladForm, bossaForm, latinForm, swingForm } from "../fixtures";
-import { countLabel, listTunes, readOpened, readView, recordOpened, saveView } from "./tuneList";
+import { balladForm, bossaForm, latinForm, swingForm, transcriptionForm } from "../fixtures";
+import { countLabel, listTunes, readOpened, readView, recordOpened, saveView, sectionOf, tuneHref } from "./tuneList";
 
 const local = new Map<string, string>();
 const session = new Map<string, string>();
@@ -70,3 +70,27 @@ describe("library search", () => {
   });
 });
 const ballad = () => balladForm;
+
+describe("library sections", () => {
+  it("lists transcriptions apart, at their own address", () => {
+    expect(sectionOf(transcriptionForm)).toBe("solos");
+    expect(sectionOf(swingForm)).toBe("tracks");
+    expect(tuneHref(transcriptionForm)).toBe("#/solo/transcription-form");
+    expect(tuneHref(swingForm)).toBe(`#/tune/${swingForm.id}`);
+  });
+
+  it("finds a transcription by its soloist", () => {
+    expect(listTunes([transcriptionForm, swingForm], { query: "test player", style: "", sort: "az" }, {})).toEqual([transcriptionForm]);
+  });
+
+  it("keeps each list's search apart", () => {
+    saveView({ query: "example", style: "", sort: "az" }, "solos");
+    expect(readView("solos").query).toBe("example");
+    expect(readView("tracks").query).toBe("");
+  });
+
+  it("counts solos", () => {
+    expect(countLabel(1, 1, "solo")).toBe("1 solo");
+    expect(countLabel(1, 3, "solo")).toBe("1 of 3 solos");
+  });
+});

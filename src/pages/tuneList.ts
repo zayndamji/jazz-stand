@@ -4,6 +4,12 @@ import { readStored, store } from "./storage";
 
 export type Sort = "az" | "recent";
 
+/** The library's two lists: backing tracks (every tune), and solo transcriptions (charts with `transcription`). */
+export type LibrarySection = "tracks" | "solos";
+export const sectionOf = (chart: Chart): LibrarySection => (chart.transcription ? "solos" : "tracks");
+/** A tune's address: transcriptions under #/solo/, the rest under #/tune/. */
+export const tuneHref = (chart: Chart) => `#/${chart.transcription ? "solo" : "tune"}/${chart.id}`;
+
 export interface LibraryView {
   query: string;
   style: string;
@@ -11,13 +17,15 @@ export interface LibraryView {
 }
 
 const VIEW_KEY = "jazz-stand.library";
+/** Each list keeps its own search, filter and sort. */
+const viewKey = (section: LibrarySection) => (section === "tracks" ? VIEW_KEY : `${VIEW_KEY}.${section}`);
 const OPENED_KEY = "jazz-stand.opened";
 
 /** The search, style filter and sort, kept for the visit so going to a tune and back finds the list as it was. */
-export function readView(): LibraryView {
+export function readView(section: LibrarySection = "tracks"): LibraryView {
   const view: LibraryView = { query: "", style: "", sort: "az" };
   try {
-    const raw = JSON.parse(sessionStorage.getItem(VIEW_KEY) ?? "null");
+    const raw = JSON.parse(sessionStorage.getItem(viewKey(section)) ?? "null");
     if (raw && typeof raw === "object") {
       if (typeof raw.query === "string") view.query = raw.query;
       if (typeof raw.style === "string") view.style = raw.style;
@@ -29,9 +37,9 @@ export function readView(): LibraryView {
   return view;
 }
 
-export function saveView(view: LibraryView) {
+export function saveView(view: LibraryView, section: LibrarySection = "tracks") {
   try {
-    sessionStorage.setItem(VIEW_KEY, JSON.stringify(view));
+    sessionStorage.setItem(viewKey(section), JSON.stringify(view));
   } catch {
     // Private windows may refuse; the list still works.
   }
@@ -60,14 +68,15 @@ export function listTunes(charts: Chart[], view: LibraryView, opened: Record<str
   const q = plain(view.query.trim());
   // A tune counts under every style its sections play (Latin A's and a swing bridge: Latin and Swing).
   // The search reads the title and the style names, without accents ("so danco" finds "Só Danço Samba").
-  const words = (c: Chart) => plain([c.title, ...chartStyles(c).map((s) => s.name)].join(" "));
+  // A transcription is found by its soloist and record too.
+  const words = (c: Chart) => plain([c.title, ...chartStyles(c).map((s) => s.name), c.transcription?.soloist ?? "", c.transcription?.record ?? ""].join(" "));
   const shown = charts.filter((c) => (!view.style || c.style === view.style || chartStyles(c).some((s) => s.id === view.style)) && (!q || words(c).includes(q)));
   const az = (a: Chart, b: Chart) => a.title.localeCompare(b.title);
   return [...shown].sort(view.sort === "recent" ? (a, b) => (opened[b.id] ?? 0) - (opened[a.id] ?? 0) || az(a, b) : az);
 }
 
-/** "11 tunes", or "4 of 11 tunes" when a search or style hides some. */
-export function countLabel(shown: number, total: number): string {
-  const noun = total === 1 ? "tune" : "tunes";
+/** "11 tunes", or "4 of 11 tunes" when a search or style hides some ("2 solos" for transcriptions). */
+export function countLabel(shown: number, total: number, word = "tune"): string {
+  const noun = total === 1 ? word : `${word}s`;
   return shown === total ? `${total} ${noun}` : `${shown} of ${total} ${noun}`;
 }

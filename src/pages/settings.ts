@@ -3,7 +3,7 @@ import type { MixState } from "../components/Mixer";
 import type { View } from "../components/ControlBar";
 import { TEMPO, type Chart } from "../chart/types";
 import { CLICK_MODES, type ClickMode, type Repeat } from "../engine/schedule";
-import { MELODY_MODES, type MelodyMode } from "../engine/melody";
+import { SOLO_PLAYS, type MelodyMode } from "../engine/melody";
 import { TRADE_MODES, type TradeMode } from "../engine/trading";
 import { KEY_STEPS, type KeyStep } from "../engine/timeline";
 import { STYLES, playableStyle } from "../styles";
@@ -26,7 +26,7 @@ export const CHORDS_SHOWN: ChordsShown[] = ["always", "after-first", "hidden"];
 /** What the H key says it did. */
 export const CHORDS_SHOWN_LABELS: Record<ChordsShown, string> = { always: "Chords shown", "after-first": "Chords hidden after chorus 1", hidden: "Chords hidden" };
 
-export const MIXABLES: Mixable[] = ["bass", "guitar", "piano", "drums", "melody", "metronome"];
+export const MIXABLES: Mixable[] = ["bass", "guitar", "piano", "drums", "melody", "left", "metronome"];
 
 export const initialMix = (): Record<Mixable, MixState> => ({
   bass: { level: 1, mute: false, solo: false },
@@ -34,6 +34,7 @@ export const initialMix = (): Record<Mixable, MixState> => ({
   piano: { level: 1, mute: false, solo: false },
   drums: { level: 1, mute: false, solo: false },
   melody: { level: 1, mute: false, solo: false },
+  left: { level: 1, mute: false, solo: false },
   metronome: { level: 1, mute: false, solo: false },
 });
 
@@ -62,10 +63,26 @@ export interface TuneSettings {
   /** Trading with the drums in the solo choruses. */
   trade: TradeMode;
   chords: ChordsShown;
-  /** The head's melody along with the band (tunes with a lead sheet). */
+  /** The head's melody along with the band (tunes with a lead sheet); on a transcription, what the lead plays. */
   melody: MelodyMode;
+  /** A transcription's solo: as played (its performance) or as written (the lead sheet, with the site's feel). */
+  timing: Timing;
+  /** A transcription's solo: each note's own level, or all at one. */
+  dynamics: Dynamics;
+  /** A transcription's left hand comps the solo (the band's piano lays out there). */
+  leftHand: boolean;
   mix: Record<Mixable, MixState>;
 }
+
+export type Timing = "played" | "written";
+export type Dynamics = "played" | "even";
+export const TIMINGS: Timing[] = ["played", "written"];
+export const DYNAMICS: Dynamics[] = ["played", "even"];
+
+/** Speeds a transcription offers, as a share of the record's tempo (the chart's). */
+export const SPEEDS = [100, 90, 80, 75, 70, 60, 50] as const;
+/** The tempo for a share of the record's. */
+export const speedTempo = (chartTempo: number, percent: number) => Math.max(TEMPO.min, Math.round((chartTempo * percent) / 100));
 
 /** Count-in bars, or "auto": two bars when a bar is quick (under 1.5 seconds), else one. */
 export type CountIn = 0 | 1 | 2 | "auto";
@@ -93,14 +110,18 @@ export function defaultSettings(chart: Chart): TuneSettings {
     variation: "varied",
     intro: (chart.intro?.bars.length ?? 0) <= LONG_INTRO_BARS,
     ending: true,
-    view: "chords",
+    view: chart.transcription ? "sheet" : "chords",
     click: "every",
     showScales: false,
     speedUp: 0,
     keyStep: 0,
     trade: chart.trade ?? "off",
     chords: "always",
-    melody: "off",
+    // A transcription plays its head and solo and opens on the lead sheet: the notes are the point.
+    melody: chart.transcription ? "every" : "off",
+    timing: "played",
+    dynamics: "played",
+    leftHand: true,
     mix: initialMix(),
   };
 }
@@ -159,7 +180,10 @@ export function parseSettings(raw: unknown): Partial<TuneSettings> {
   if (KEY_STEPS.includes(raw.keyStep as KeyStep)) out.keyStep = raw.keyStep as KeyStep;
   if (TRADE_MODES.includes(raw.trade as TradeMode)) out.trade = raw.trade as TradeMode;
   if (CHORDS_SHOWN.includes(raw.chords as ChordsShown)) out.chords = raw.chords as ChordsShown;
-  if (MELODY_MODES.includes(raw.melody as MelodyMode)) out.melody = raw.melody as MelodyMode;
+  if (SOLO_PLAYS.includes(raw.melody as MelodyMode)) out.melody = raw.melody as MelodyMode;
+  if (TIMINGS.includes(raw.timing as Timing)) out.timing = raw.timing as Timing;
+  if (DYNAMICS.includes(raw.dynamics as Dynamics)) out.dynamics = raw.dynamics as Dynamics;
+  if (isBool(raw.leftHand)) out.leftHand = raw.leftHand;
   if (isBool(raw.showScales)) out.showScales = raw.showScales;
   const mix = parseMix(raw.mix);
   if (mix) out.mix = mix;

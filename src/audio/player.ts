@@ -30,6 +30,8 @@ const CHANNELS: Record<Mixable, { volume: number; pan: number }> = {
   // The melody sits in the middle, in front of the comping: at -4 dB it measured 1 to 2 dB under the
   // piano in the swing and Latin heads (2026-11-26 audit, A-weighted); -1 puts it about 2 dB over.
   melody: { volume: -1, pan: 0 },
+  // A transcribed pianist's left hand, at the melody's level and place, so the hands' balance is the record's.
+  left: { volume: -1, pan: 0 },
   metronome: { volume: -8, pan: 0 },
 };
 
@@ -37,7 +39,7 @@ const CHANNELS: Record<Mixable, { volume: number; pan: number }> = {
  * Each channel's send to the room, as a gain: 0.25 is the wet share the old 16% wet crossfade gave (its
  * equal-power curve, sin(0.16 x 90 degrees)); the bass sends less, and the click stays dry.
  */
-const ROOM_SEND: Record<Mixable, number> = { bass: 0.1, piano: 0.25, guitar: 0.25, drums: 0.25, melody: 0.25, metronome: 0 };
+const ROOM_SEND: Record<Mixable, number> = { bass: 0.1, piano: 0.25, guitar: 0.25, drums: 0.25, melody: 0.25, left: 0.25, metronome: 0 };
 /** The room's send is high-passed here (Hz): the low end stays dry. */
 const ROOM_HIGHPASS = 220;
 
@@ -99,6 +101,7 @@ export class Player {
   private bass!: SpriteSampler;
   private guitar!: SpriteSampler;
   private melody!: SpriteSampler;
+  private left!: SpriteSampler;
   private drums!: DrumKit;
   private click!: Tone.Synth;
   private notes: Tone.Part<[string, NoteEvent]> | null = null;
@@ -128,7 +131,7 @@ export class Player {
   private muted = false;
   /** The master level (0 to 1) the gain returns to when not muted. */
   private masterLevel = 1;
-  private levels: Record<Mixable, number> = { bass: 1, piano: 1, guitar: 1, drums: 1, melody: 1, metronome: 1 };
+  private levels: Record<Mixable, number> = { bass: 1, piano: 1, guitar: 1, drums: 1, melody: 1, left: 1, metronome: 1 };
 
   metronomeOn = false;
   /** Which beats the metronome clicks; the count-in always clicks every beat. */
@@ -190,6 +193,8 @@ export class Player {
       this.piano = new SpriteSampler({ buffer: piano, regions: sprites.piano.regions, release: 0.9, brightness: { low: 3500, high: 16000 } }).connect(channels.piano);
       // The melody is a second voice on the piano samples (the same buffer): brighter, with a shorter release so a line reads as legato.
       this.melody = new SpriteSampler({ buffer: piano, regions: sprites.piano.regions, release: 0.3, brightness: { low: 5000, high: 16000 } }).connect(channels.melody);
+      // A transcribed left hand: a voice like the melody's, its lengths already the record's.
+      this.left = new SpriteSampler({ buffer: piano, regions: sprites.piano.regions, release: 0.3, brightness: { low: 5000, high: 16000 } }).connect(channels.left);
       this.bass = new SpriteSampler({ buffer: bass, regions: sprites.bass.regions, release: 0.25 }).connect(channels.bass);
       // A small treble lift for presence; each pluck is darker the softer it is (1.8 to 8 kHz by velocity),
       // as a nylon string played softly is, since the samples have one loudness.
@@ -406,6 +411,7 @@ export class Player {
     this.bass?.releaseAll(fade, at);
     this.guitar?.releaseAll(fade, at);
     this.melody?.releaseAll(fade, at);
+    this.left?.releaseAll(fade, at);
     this.drums?.stopAll(fade, at);
   }
 
@@ -417,7 +423,7 @@ export class Player {
     if (e.track === "drums" && e.drum) this.drums.play(e.drum, time, e.velocity, e.gain, cut ?? undefined);
     else if (e.notes) {
       const duration = Tone.Time(ticks(e.duration)).toSeconds();
-      const instrument = e.track === "piano" ? this.piano : e.track === "guitar" ? this.guitar : e.track === "melody" ? this.melody : this.bass;
+      const instrument = e.track === "piano" ? this.piano : e.track === "guitar" ? this.guitar : e.track === "melody" ? this.melody : e.track === "left" ? this.left : this.bass;
       e.notes.forEach((n, i) => {
         // Guitar strum: low string first, a few milliseconds apart, on top of any chord offsets.
         const strum = e.track === "guitar" ? (e.offsets ? 0 : i * 0.008) : 0;

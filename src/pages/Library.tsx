@@ -6,12 +6,26 @@ import { STYLES } from "../styles";
 import { chartStyles } from "../engine/schedule";
 import { keyLabel, styleNames } from "./format";
 import { ImportPanel } from "./ImportPanel";
-import { countLabel, listTunes, readOpened, readView, saveView, type Sort } from "./tuneList";
+import { countLabel, listTunes, readOpened, readView, saveView, sectionOf, tuneHref, type LibrarySection, type Sort } from "./tuneList";
+import type { Chart } from "../chart/types";
 
-/** The list of tunes, searchable by title, filterable by style, sorted A to Z or by when you opened them. */
-export function Library({ missing }: { /** A tune id in the address that matches no tune. */ missing?: string }) {
-  const [view, setView] = useState(readView);
-  useEffect(() => saveView(view), [view]);
+/** "Ann Example, piano · Live at Somewhere (1958)": who plays a transcribed solo and where. */
+const soloWords = (c: Chart) => {
+  const t = c.transcription!;
+  const who = t.instrument ? `${t.soloist}, ${t.instrument}` : t.soloist;
+  const record = t.record ? `${t.record}${t.year ? ` (${t.year})` : ""}` : t.year ? String(t.year) : "";
+  return record ? `${who} · ${record}` : who;
+};
+
+/**
+ * The library: backing tracks (every tune) or solo transcriptions, each a list you can search by title (and
+ * soloist), filter by style, and sort A to Z or by when you opened them.
+ */
+export function Library({ missing, section = "tracks" }: { /** A tune id in the address that matches no tune. */ missing?: string; section?: LibrarySection }) {
+  const solos = section === "solos";
+  const [view, setView] = useState(() => readView(section));
+  useEffect(() => setView(readView(section)), [section]);
+  useEffect(() => saveView(view, section), [view, section]);
   const opened = useMemo(readOpened, []);
   const [importing, setImporting] = useState(false);
   /** The Import button hides while the panel is open (the panel has its own Import and Cancel); focus goes back to it. */
@@ -24,7 +38,8 @@ export function Library({ missing }: { /** A tune id in the address that matches
   }, [importing, refocus]);
   /** Bumped when imported tunes change, so the list reads them again. */
   const [version, setVersion] = useState(0);
-  const charts = useMemo(allCharts, [version]);
+  const everything = useMemo(allCharts, [version]);
+  const charts = useMemo(() => everything.filter((c) => sectionOf(c) === section), [everything, section]);
   const shown = useMemo(() => listTunes(charts, view, opened), [charts, view, opened]);
   const list = useRef<HTMLUListElement>(null);
   /** Up and Down move between the tunes, and Up from the first goes back to the search. */
@@ -44,8 +59,16 @@ export function Library({ missing }: { /** A tune id in the address that matches
     <div className="app library">
       <header className="head">
         <h1>Jazz Stand</h1>
+        <nav className="sections" aria-label="Library">
+          <a href="#/" aria-current={solos ? undefined : "page"}>
+            Backing tracks
+          </a>
+          <a href="#/solos" aria-current={solos ? "page" : undefined}>
+            Solo transcriptions
+          </a>
+        </nav>
         <p className="meta">
-          <span>{countLabel(shown.length, charts.length)}</span>
+          <span>{countLabel(shown.length, charts.length, solos ? "solo" : "tune")}</span>
         </p>
       </header>
       {importing && (
@@ -57,7 +80,7 @@ export function Library({ missing }: { /** A tune id in the address that matches
           onDone={(added) => {
             setImporting(false);
             setVersion((v) => v + 1);
-            if (added.length === 1) window.location.hash = `#/tune/${added[0].id}`;
+            if (added.length === 1) window.location.hash = tuneHref(added[0]);
           }}
         />
       )}
@@ -65,13 +88,13 @@ export function Library({ missing }: { /** A tune id in the address that matches
       <div className="filters">
         <input
           type="search"
-          placeholder="Search tunes"
-          aria-label="Search tunes"
+          placeholder={solos ? "Search solos" : "Search tunes"}
+          aria-label={solos ? "Search solos" : "Search tunes"}
           value={view.query}
           onChange={(e) => setView({ ...view, query: e.target.value })}
           onKeyDown={(e) => {
             // Enter opens the first match; Down goes into the list.
-            if (e.key === "Enter" && shown[0]) window.location.hash = `#/tune/${shown[0].id}`;
+            if (e.key === "Enter" && shown[0]) window.location.hash = tuneHref(shown[0]);
             else if (e.key === "ArrowDown") {
               e.preventDefault();
               list.current?.querySelector<HTMLAnchorElement>("a")?.focus();
@@ -90,7 +113,7 @@ export function Library({ missing }: { /** A tune id in the address that matches
           <option value="az">A to Z</option>
           <option value="recent">Recently opened</option>
         </select>
-        {!importing && (
+        {!importing && !solos && (
           <button type="button" ref={importButton} className="quiet import-button" onClick={() => setImporting(true)}>
             Import
           </button>
@@ -99,10 +122,11 @@ export function Library({ missing }: { /** A tune id in the address that matches
       <ul className="tunes" ref={list} onKeyDown={listKeys}>
         {shown.map((c) => (
           <li key={c.id}>
-            <a href={`#/tune/${c.id}`}>
+            <a href={tuneHref(c)}>
               <span className="tune-title">{c.title}</span>
               <span className="tune-meta">
-                {styleNames(c)} · {keyLabel(keyPitchClass(c.key), isMinorKey(c.key))} · {c.tempo} BPM{hasHead(c.id) && " · Lead sheet"}
+                {c.transcription && `${soloWords(c)} · `}
+                {styleNames(c)} · {keyLabel(keyPitchClass(c.key), isMinorKey(c.key))} · {c.tempo} BPM{!c.transcription && hasHead(c.id) && " · Lead sheet"}
                 {isImported(c) && " · Imported"}
               </span>
             </a>
@@ -122,7 +146,7 @@ export function Library({ missing }: { /** A tune id in the address that matches
             )}
           </li>
         ))}
-        {shown.length === 0 && <li className="empty">No tunes match.</li>}
+        {shown.length === 0 && <li className="empty">{charts.length === 0 ? (solos ? "No solo transcriptions yet." : "No tunes yet.") : solos ? "No solos match." : "No tunes match."}</li>}
       </ul>
     </div>
   );

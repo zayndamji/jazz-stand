@@ -1,10 +1,10 @@
 import { INSTRUMENTS } from "../chart/instruments";
 import type { Repeat } from "../engine/schedule";
-import { MELODY_MODES, type MelodyMode } from "../engine/melody";
+import { SOLO_PLAYS, type MelodyMode } from "../engine/melody";
 import { TRADE_MODES, type TradeMode } from "../engine/trading";
 import { KEY_STEPS, type KeyStep } from "../engine/timeline";
 import type { Variation } from "../styles/types";
-import { CHORDS_SHOWN, REPEATS, validStyle, validTempo, validTranspose, type ChordsShown, type CountIn, type TuneSettings } from "./settings";
+import { CHORDS_SHOWN, DYNAMICS, REPEATS, TIMINGS, validStyle, validTempo, validTranspose, type ChordsShown, type CountIn, type Dynamics, type Timing, type TuneSettings } from "./settings";
 
 /** What a shared link can set for one visit: `#/tune/<id>?bpm=120&key=-2&style=bossa&for=Bb&choruses=4`. */
 export interface LinkSettings {
@@ -27,6 +27,12 @@ export interface LinkSettings {
   /** "groove=steady" for one groove every bar. */
   variation?: Variation;
   countIn?: CountIn;
+  /** A transcription's solo as written ("timing=written"). */
+  timing?: Timing;
+  /** A transcription's solo at one level ("dynamics=even"). */
+  dynamics?: Dynamics;
+  /** A transcription's left hand off, the band's piano in its place ("lh=0"). */
+  leftHand?: boolean;
 }
 
 /** The valid parameters in a hash's query; bad ones are ignored. */
@@ -60,7 +66,13 @@ export function parseLink(hash: string): LinkSettings {
   const chords = params.get("chords");
   if (CHORDS_SHOWN.includes(chords as ChordsShown)) out.chords = chords as ChordsShown;
   const melody = params.get("melody");
-  if (MELODY_MODES.includes(melody as MelodyMode)) out.melody = melody as MelodyMode;
+  if (SOLO_PLAYS.includes(melody as MelodyMode)) out.melody = melody as MelodyMode;
+  const timing = params.get("timing");
+  if (TIMINGS.includes(timing as Timing)) out.timing = timing as Timing;
+  const dynamics = params.get("dynamics");
+  if (DYNAMICS.includes(dynamics as Dynamics)) out.dynamics = dynamics as Dynamics;
+  const lh = params.get("lh");
+  if (lh === "0" || lh === "1") out.leftHand = lh === "1";
   const step = num("step");
   if (KEY_STEPS.includes(step as KeyStep)) out.keyStep = step as KeyStep;
   const groove = params.get("groove");
@@ -87,10 +99,13 @@ export function withLink(settings: TuneSettings, link: LinkSettings): TuneSettin
     ...(link.keyStep !== undefined && { keyStep: link.keyStep }),
     ...(link.variation !== undefined && { variation: link.variation }),
     ...(link.countIn !== undefined && { countIn: link.countIn }),
+    ...(link.timing !== undefined && { timing: link.timing }),
+    ...(link.dynamics !== undefined && { dynamics: link.dynamics }),
+    ...(link.leftHand !== undefined && { leftHand: link.leftHand }),
   };
 }
 
-const LINKED = ["tempo", "transpose", "style", "choruses", "trade", "chords", "melody", "live", "keyStep", "variation", "countIn"] as const;
+const LINKED = ["tempo", "transpose", "style", "choruses", "trade", "chords", "melody", "live", "keyStep", "variation", "countIn", "timing", "dynamics", "leftHand"] as const;
 
 /**
  * What to remember: the current settings, except that a value that still equals what the
@@ -106,7 +121,7 @@ export function rememberable(current: TuneSettings, stored: TuneSettings, link: 
 export function shareUrl(
   base: string,
   chartId: string,
-  s: { tempo: number; transpose: number; style: string; instrument: string; choruses: Repeat; trade?: TradeMode; chords?: ChordsShown; melody?: MelodyMode; live?: boolean; keyStep?: KeyStep; variation?: Variation; countIn?: CountIn },
+  s: { tempo: number; transpose: number; style: string; instrument: string; choruses: Repeat; trade?: TradeMode; chords?: ChordsShown; melody?: MelodyMode; live?: boolean; keyStep?: KeyStep; variation?: Variation; countIn?: CountIn; timing?: Timing; dynamics?: Dynamics; leftHand?: boolean; route?: "tune" | "solo" },
 ): string {
   const params = new URLSearchParams({ bpm: String(s.tempo), key: String(s.transpose), style: s.style });
   if (s.instrument !== "C") params.set("for", s.instrument);
@@ -116,6 +131,9 @@ export function shareUrl(
   if (s.countIn !== undefined && s.countIn !== "auto") params.set("countin", String(s.countIn));
   if (s.trade && s.trade !== "off") params.set("trade", s.trade);
   if (s.chords && s.chords !== "always") params.set("chords", s.chords);
-  if (s.melody && s.melody !== "off") params.set("melody", s.melody);
-  return `${base}#/tune/${chartId}?${params}`;
+  if (s.melody && (s.melody !== "off" || s.route === "solo")) params.set("melody", s.melody);
+  if (s.timing === "written") params.set("timing", "written");
+  if (s.dynamics === "even") params.set("dynamics", "even");
+  if (s.leftHand === false) params.set("lh", "0");
+  return `${base}#/${s.route ?? "tune"}/${chartId}?${params}`;
 }

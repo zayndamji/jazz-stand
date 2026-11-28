@@ -1454,3 +1454,27 @@ kbd {
     padding-right: 8px;
   }
 }
+
+/* The library's two lists: plain links, the one shown in ink with an accent underline. */
+.sections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  margin-top: 12px;
+}
+
+.sections a {
+  padding: 4px 0;
+  color: var(--muted);
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+}
+
+.sections a:hover {
+  color: var(--ink);
+}
+
+.sections a[aria-current="page"] {
+  color: var(--ink);
+  border-bottom-color: var(--accent);
+}

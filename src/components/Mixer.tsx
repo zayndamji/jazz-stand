@@ -15,6 +15,7 @@ export const TRACKS: { id: Mixable; name: string }[] = [
   { id: "piano", name: "Piano" },
   { id: "drums", name: "Drums" },
   { id: "melody", name: "Melody" },
+  { id: "left", name: "Left hand" },
   { id: "metronome", name: "Metronome" },
 ];
 
@@ -27,10 +28,12 @@ interface Props {
   /** Apply a ready-made mix of the band (an id from `presetsFor`). */
   onPreset: (id: string) => void;
   band: Track[];
+  /** Names in place of the usual ones (a transcription's "Right hand" and "Band piano"). */
+  names?: Partial<Record<Mixable, string>>;
 }
 
 /** The master volume, a band preset, then volume, mute and solo for each part that plays (the band) and the metronome. */
-export function Mixer({ volume, onVolume, mix, onChange, onPreset, band }: Props) {
+export function Mixer({ volume, onVolume, mix, onChange, onPreset, band, names = {} }: Props) {
   const preset = currentPreset(mix, band);
   return (
     <div className="mixer">
@@ -55,7 +58,7 @@ export function Mixer({ volume, onVolume, mix, onChange, onPreset, band }: Props
           )}
         </select>
       </label>
-      {TRACKS.filter(({ id }) => id === "metronome" || band.includes(id)).map(({ id, name }) => (
+      {TRACKS.filter(({ id }) => id === "metronome" || band.includes(id)).map(({ id, name: usual }) => ({ id, name: names[id] ?? usual })).map(({ id, name }) => (
         <div className={`strip${effectiveMute(mix, id) ? " muted" : ""}`} key={id}>
           <label htmlFor={`vol-${id}`}>{name}</label>
           <input

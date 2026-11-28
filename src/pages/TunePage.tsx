@@ -5,12 +5,14 @@ import { INSTRUMENTS } from "../chart/instruments";
 import { chordScale } from "../chart/scales";
 import { TEMPO, type Chart } from "../chart/types";
 import { hasHead, loadMelody } from "../charts/heads";
+import { hasPerformance, loadPerformance } from "../charts/performances";
 import { ChordGrid } from "../components/ChordGrid";
 import { ControlBar, type ProgressStep, type View } from "../components/ControlBar";
 import { LeadSheet } from "../components/LeadSheet";
 import { Mixer, TRACKS, type MixState } from "../components/Mixer";
 import { ShortcutHelp } from "../components/ShortcutHelp";
-import { MELODY_LABELS, MELODY_MODES, type MelodyMode, type MelodyNote } from "../engine/melody";
+import { MELODY_LABELS, MELODY_MODES, SOLO_PLAYS, SOLO_PLAYS_LABELS, type MelodyMode, type MelodyNote } from "../engine/melody";
+import type { Performance } from "../engine/performance";
 import { bandFor, buildSchedule, chorusesFor, mixesStyles, chorusLayoutChanges, clickLabel, performanceBeats, type ClickMode, type PlaybackOptions, type Repeat, type Schedule } from "../engine/schedule";
 import { chartBars, chorusTranspose, chordAt, fold, itemAtFraction, keyCycle, nextChord, performanceFraction, navOrder, playOrder, rangeBars, rangeOrder, sameRef, stepBar, stepSection, type BarRange, type BarRef, type KeyStep, type PlayItem } from "../engine/timeline";
 import { STYLES, playableStyle, stylesFor } from "../styles";
@@ -20,7 +22,7 @@ import { TRADE_LABELS, TRADE_MODES, tradeLabel, type TradeMode } from "../engine
 import { shareUrl, rememberable, withLink, type LinkSettings } from "./share";
 import { recordOpened } from "./tuneList";
 import { applyPreset, effectiveMute, PRESETS } from "./mix";
-import { CHORDS_SHOWN, CHORDS_SHOWN_LABELS, clearSettings, countInBarsFor, defaultSettings, loadSettings, raisedTempo, REPEATS, saveSettings, SPEED_UPS, type ChordsShown, type CountIn, type SpeedUp } from "./settings";
+import { CHORDS_SHOWN, CHORDS_SHOWN_LABELS, clearSettings, countInBarsFor, defaultSettings, loadSettings, raisedTempo, REPEATS, saveSettings, SPEED_UPS, SPEEDS, speedTempo, type ChordsShown, type CountIn, type Dynamics, type SpeedUp, type Timing } from "./settings";
 import { leaveAlone, shortcutFor, type ShortcutId } from "./shortcuts";
 import { readStored, store } from "./storage";
 import { useWakeLock } from "./useWakeLock";
@@ -90,6 +92,9 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
   const minor = isMinorKey(chart.key);
   const bars = useMemo(() => chartBars(chart), [chart]);
   const headAvailable = hasHead(chart.id);
+  /** A solo transcription: head, the solo as played, head; its own section of the site. */
+  const transcription = chart.transcription;
+  const perfAvailable = !!transcription && hasPerformance(chart.id);
   const player = useRef<Player | null>(sharedPlayer);
   const current = useRef<{ opts: PlaybackOptions; schedule: Schedule; style: Style; repeat: Repeat } | null>(null);
   const [status, setStatus] = useState<Status>("idle");
@@ -100,9 +105,10 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
   const [transpose, setTranspose] = useState(initial.transpose);
   const [instrumentId, setInstrumentId] = useState(() => link.instrument ?? readInstrument());
   const linkedInstrument = useRef(link.instrument);
-  const [repeat, setRepeat] = useState<Repeat>(initial.choruses);
+  // A transcription is head, solo, head: three choruses, the solo one chorus however long.
+  const [repeat, setRepeat] = useState<Repeat>(transcription ? 3 : initial.choruses);
   /** Live: choruses repeat until the play button is pressed, then the band finishes the chorus and ends. */
-  const [liveSetting, setLive] = useState(initial.live && initial.choruses === "loop");
+  const [liveSetting, setLive] = useState(!transcription && initial.live && initial.choruses === "loop");
   const live = liveSetting && repeat === "loop";
   /** Live, after the press: the band is finishing its chorus. */
   const [finishing, setFinishing] = useState(false);
@@ -125,6 +131,14 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
   const measures = useRef<MelodyNote[][] | null>(null);
   const [measuresReady, setMeasuresReady] = useState(false);
   const melodyOpts = () => (headAvailable && melody !== "off" && measures.current ? { mode: melody, measures: measures.current } : undefined);
+  const [timing, setTiming] = useState<Timing>(initial.timing);
+  const [dynamics, setDynamics] = useState<Dynamics>(initial.dynamics);
+  const [leftHand, setLeftHand] = useState(initial.leftHand);
+  /** The transcription's performance (the solo as played), read when the page opens. */
+  const perf = useRef<Performance | null>(null);
+  const [perfReady, setPerfReady] = useState(false);
+  const hasLeftHand = perfReady && !!perf.current?.notes.some((n) => n.hand === "lh");
+  const perfOpts = () => (perf.current ? { data: perf.current, timing, dynamics, leftHand: leftHand && hasLeftHand } : undefined);
   const [chordsShown, setChordsShown] = useState<ChordsShown>(initial.chords);
   const [metronome, setMetronome] = useState(false);
   const [showScales, setShowScales] = useState(initial.showScales);
@@ -178,8 +192,8 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
   }, [volume]);
   // Each tune remembers its own settings.
   useEffect(() => {
-    saveSettings(chart, rememberable({ tempo, transpose, style: styleId, choruses: repeat, live, countIn: countInSetting, twoFeel, variation, intro, ending, view, click: clickMode, showScales, speedUp, keyStep, trade, chords: chordsShown, melody, mix }, stored, linkNow.current));
-  }, [chart, tempo, transpose, styleId, repeat, live, countInSetting, twoFeel, variation, intro, ending, view, clickMode, showScales, speedUp, keyStep, trade, chordsShown, melody, mix]);
+    saveSettings(chart, rememberable({ tempo, transpose, style: styleId, choruses: repeat, live, countIn: countInSetting, twoFeel, variation, intro, ending, view, click: clickMode, showScales, speedUp, keyStep, trade, chords: chordsShown, melody, timing, dynamics, leftHand, mix }, stored, linkNow.current));
+  }, [chart, tempo, transpose, styleId, repeat, live, countInSetting, twoFeel, variation, intro, ending, view, clickMode, showScales, speedUp, keyStep, trade, chordsShown, melody, timing, dynamics, leftHand, mix]);
   useEffect(() => {
     // An instrument that came from a link isn't remembered until the player picks one.
     if (linkedInstrument.current === instrumentId) return;
@@ -255,10 +269,25 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
     };
   }, [chart.id, headAvailable, melody]);
 
+  // A transcription's performance loads with the page (the left hand plays whatever the melody does).
+  useEffect(() => {
+    if (!perfAvailable) return;
+    let wanted = true;
+    loadPerformance(chart.id).then((p) => {
+      if (!wanted) return;
+      if (!p) setError("Couldn't read this solo as played, so it plays as written.");
+      perf.current = p;
+      setPerfReady(true);
+    });
+    return () => {
+      wanted = false;
+    };
+  }, [chart.id, perfAvailable]);
+
   /** Bumped by each start and by a cancel, so a start still waiting on the sounds knows it was replaced. */
   const startTicket = useRef(0);
   const start = useCallback(
-    async (opts: Omit<PlaybackOptions, "choruses" | "transpose" | "tempo" | "twoFeel" | "variation" | "countInBars" | "intro" | "ending" | "keyStep" | "trade" | "melody">, choruses: Repeat = repeat, entry: Entry = "top") => {
+    async (opts: Omit<PlaybackOptions, "choruses" | "transpose" | "tempo" | "twoFeel" | "variation" | "countInBars" | "intro" | "ending" | "keyStep" | "trade" | "melody" | "performance">, choruses: Repeat = repeat, entry: Entry = "top") => {
       const p = getPlayer();
       // While playing the sounds are in, so a jump or a swap doesn't flash "Loading" or disable Play.
       const swap = entry !== "top" && p.playing;
@@ -277,6 +306,7 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
         return;
       }
       if (headAvailable && melody !== "off") measures.current = await loadMelody(chart.id);
+      if (perfAvailable) perf.current = await loadPerformance(chart.id);
       // The page was left while the sounds loaded, or Home or Play cancelled this start: there is nothing to play along with.
       if (!alive.current) return;
       if (ticket !== startTicket.current) return;
@@ -286,7 +316,7 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
       });
       const bars = (shortCountIn.current ? Math.min(1, countInBars) : countInBars) as 0 | 1 | 2;
       shortCountIn.current = false;
-      const full: PlaybackOptions = { ...opts, countInBars: opts.countIn ? bars : 0, intro, ending, keyStep, trade, melody: melodyOpts(), choruses, transpose, tempo, twoFeel, variation };
+      const full: PlaybackOptions = { ...opts, countInBars: opts.countIn ? bars : 0, intro, ending, keyStep, trade, melody: melodyOpts(), performance: perfOpts(), choruses, transpose, tempo, twoFeel, variation };
       const schedule = buildSchedule(chart, style, full);
       current.current = { opts: full, schedule, style, repeat };
       p.metronomeOn = metronome;
@@ -308,7 +338,7 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
       setCue(null);
       setStatus("playing");
     },
-    [chart, style, mix, repeat, countInBars, intro, ending, keyStep, trade, melody, headAvailable, transpose, metronome, clickMode, tempo, twoFeel, variation, muted, volume],
+    [chart, style, mix, repeat, countInBars, intro, ending, keyStep, trade, melody, headAvailable, perfAvailable, timing, dynamics, leftHand, hasLeftHand, transpose, metronome, clickMode, tempo, twoFeel, variation, muted, volume],
   );
 
 
@@ -326,8 +356,10 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
     const c = current.current;
     if (!playing || !c) return;
     const m = melodyOpts();
+    const p = perfOpts();
+    const samePerf = c.opts.performance?.data === p?.data && c.opts.performance?.timing === p?.timing && c.opts.performance?.dynamics === p?.dynamics && c.opts.performance?.leftHand === p?.leftHand;
     const sameForm = (c.opts.intro !== false) === intro && (c.opts.ending !== false) === ending;
-    const sameShape = sameForm && c.opts.melody?.mode === m?.mode && c.opts.melody?.measures === m?.measures && c.opts.transpose === transpose && c.opts.keyStep === keyStep && c.opts.trade === trade && c.style === style && c.opts.twoFeel === twoFeel && c.opts.variation === variation && c.repeat === repeat;
+    const sameShape = sameForm && samePerf && c.opts.melody?.mode === m?.mode && c.opts.melody?.measures === m?.measures && c.opts.transpose === transpose && c.opts.keyStep === keyStep && c.opts.trade === trade && c.style === style && c.opts.twoFeel === twoFeel && c.opts.variation === variation && c.repeat === repeat;
     if (sameShape && c.opts.tempo === tempo) return;
     const rebuild = () => {
       const now = current.current;
@@ -369,7 +401,7 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
       }
       // A different key step changes how many choruses a loop lays out, so the loop starts over from this bar.
       if (now.schedule.loop && now.opts.keyStep !== keyStep && keyCycle(now.opts.keyStep ?? 0) !== keyCycle(keyStep) && restart(now.opts.choruses)) return;
-      const opts = { ...now.opts, choruses, transpose, keyStep, trade, melody: melodyOpts(), tempo, twoFeel, variation };
+      const opts = { ...now.opts, choruses, transpose, keyStep, trade, melody: melodyOpts(), performance: perfOpts(), tempo, twoFeel, variation };
       const schedule = buildSchedule(chart, style, opts);
       current.current = { opts, schedule, style, repeat };
       player.current.swapTo(schedule);
@@ -377,7 +409,7 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
     if (!sameShape) return rebuild();
     const id = window.setTimeout(rebuild, 400);
     return () => window.clearTimeout(id);
-  }, [chart, style, transpose, keyStep, trade, melody, measuresReady, tempo, twoFeel, variation, repeat, intro, ending, playing]);
+  }, [chart, style, transpose, keyStep, trade, melody, measuresReady, perfReady, timing, dynamics, leftHand, tempo, twoFeel, variation, repeat, intro, ending, playing]);
 
   const schedule = current.current?.schedule ?? null;
   const totalBeats = useMemo(
@@ -711,7 +743,7 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
   }, []);
   /** Copy a link to this tune with the tempo, key, style, instrument and choruses on screen. */
   const copyLink = async () => {
-    const url = shareUrl(window.location.origin + window.location.pathname, chart.id, { tempo, transpose, style: styleId, instrument: instrumentId, choruses: repeat, trade, chords: chordsShown, melody, live, keyStep, variation, countIn: countInSetting });
+    const url = shareUrl(window.location.origin + window.location.pathname, chart.id, { tempo, transpose, style: styleId, instrument: instrumentId, choruses: repeat, trade, chords: chordsShown, melody, live, keyStep, variation, countIn: countInSetting, ...(transcription && { timing, dynamics, leftHand, route: "solo" as const }) });
     try {
       await navigator.clipboard.writeText(url);
       setCopied("copied");
@@ -744,6 +776,9 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
     setKeyStep(d.keyStep);
     setTrade(d.trade);
     setMelody(d.melody);
+    setTiming(d.timing);
+    setDynamics(d.dynamics);
+    setLeftHand(d.leftHand);
     setChordsShown(d.chords);
     setMix(d.mix);
     // The link no longer decides what is kept: with it, a value equal to the link's would put the old stored one back.
@@ -913,7 +948,7 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
   const loopLabel = loopSection !== null ? `Loop ${sectionName(chart, loopSection)}` : rangeLabel;
 
   /** The band's parts the mixer keeps silent (muted, or left out by a solo), named for the header. */
-  const silenced = TRACKS.filter((t) => t.id !== "metronome" && t.id !== "melody" && bandFor(chart, style).includes(t.id as never) && effectiveMute(mix, t.id)).map((t) => t.name.toLowerCase());
+  const silenced = TRACKS.filter((t) => t.id !== "metronome" && t.id !== "melody" && t.id !== "left" && bandFor(chart, style).includes(t.id as never) && effectiveMute(mix, t.id)).map((t) => t.name.toLowerCase());
   const listWords = (names: string[]) => {
     const text = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
     return text.charAt(0).toUpperCase() + text.slice(1);
@@ -930,8 +965,73 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
     </div>
   );
 
+  /** The soloist's surname, for "Example's left hand". */
+  const soloistName = transcription?.soloist.split(" ").at(-1) ?? "";
+  const speed = SPEEDS.find((p) => speedTempo(chart.tempo, p) === tempo);
+  const playsSolo = melody === "every" || melody === "solos";
+
   const settings = (
     <div className="settings">
+      {transcription &&
+        group(
+          "solo",
+          "Solo",
+          <>
+            <label className="field">
+              <span>Plays</span>
+              <select value={melody} onChange={(e) => setMelody(e.target.value as MelodyMode)}>
+                {SOLO_PLAYS.map((m) => (
+                  <option key={m} value={m}>
+                    {SOLO_PLAYS_LABELS[m]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>Timing</span>
+              <select value={perfReady && perf.current ? timing : "written"} disabled={!perfReady || !perf.current || !playsSolo} title={!playsSolo ? "The solo isn't playing" : undefined} onChange={(e) => setTiming(e.target.value as Timing)}>
+                <option value="played">As played</option>
+                <option value="written">As written</option>
+              </select>
+            </label>
+            <label className="field">
+              <span>Dynamics</span>
+              <select
+                value={perfReady && perf.current && timing === "played" ? dynamics : "even"}
+                disabled={!perfReady || !perf.current || timing !== "played"}
+                title={timing !== "played" ? "Dynamics follow the solo as played" : undefined}
+                onChange={(e) => setDynamics(e.target.value as Dynamics)}
+              >
+                <option value="played">As played</option>
+                <option value="even">Even</option>
+              </select>
+            </label>
+            {hasLeftHand && (
+              <label className="field">
+                <span>Comping</span>
+                <select value={leftHand ? "left" : "band"} title="His left hand is machine-transcribed, not checked note by note" onChange={(e) => setLeftHand(e.target.value === "left")}>
+                  <option value="left">{soloistName}'s left hand</option>
+                  <option value="band">Band piano</option>
+                </select>
+              </label>
+            )}
+            <label className="field">
+              <span>Speed</span>
+              <select value={speed ?? "custom"} onChange={(e) => setTempo(speedTempo(chart.tempo, Number(e.target.value)))}>
+                {SPEEDS.map((p) => (
+                  <option key={p} value={p}>
+                    {p}% ({speedTempo(chart.tempo, p)} BPM)
+                  </option>
+                ))}
+                {speed === undefined && (
+                  <option value="custom" disabled>
+                    Custom ({tempo} BPM)
+                  </option>
+                )}
+              </select>
+            </label>
+          </>,
+        )}
       {group(
         "band",
         "Band",
@@ -979,16 +1079,18 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
               </button>
             </div>
           </div>
-          <label className="field">
-            <span>Key each chorus</span>
-            <select value={keyStep} onChange={(e) => setKeyStep(Number(e.target.value) as KeyStep)}>
-              <option value={0}>Same key</option>
-              <option value={5}>Up a fourth</option>
-              <option value={1}>Up a half step</option>
-              <option value={-1}>Down a half step</option>
-              <option value={2}>Up a whole step</option>
-            </select>
-          </label>
+          {!transcription && (
+            <label className="field">
+              <span>Key each chorus</span>
+              <select value={keyStep} onChange={(e) => setKeyStep(Number(e.target.value) as KeyStep)}>
+                <option value={0}>Same key</option>
+                <option value={5}>Up a fourth</option>
+                <option value={1}>Up a half step</option>
+                <option value={-1}>Down a half step</option>
+                <option value={2}>Up a whole step</option>
+              </select>
+            </label>
+          )}
           <label className="field">
             <span>
               Instrument <span className="field-note">all tunes</span>
@@ -1007,24 +1109,26 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
         "form",
         "Form",
         <>
-          <label className="field">
-            <span>Choruses</span>
-            <select
-              value={live ? "live" : String(repeat)}
-              onChange={(e) => {
-                const v = e.target.value;
-                setLive(v === "live");
-                setRepeat(v === "loop" || v === "live" ? "loop" : Number(v));
-              }}
-            >
-              {REPEATS.map((r) => (
-                <option key={String(r)} value={String(r)}>
-                  {r === "loop" ? "Until stopped" : r}
-                </option>
-              ))}
-              <option value="live">Until I end it</option>
-            </select>
-          </label>
+          {!transcription && (
+            <label className="field">
+              <span>Choruses</span>
+              <select
+                value={live ? "live" : String(repeat)}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setLive(v === "live");
+                  setRepeat(v === "loop" || v === "live" ? "loop" : Number(v));
+                }}
+              >
+                {REPEATS.map((r) => (
+                  <option key={String(r)} value={String(r)}>
+                    {r === "loop" ? "Until stopped" : r}
+                  </option>
+                ))}
+                <option value="live">Until I end it</option>
+              </select>
+            </label>
+          )}
           <label className="field">
             <span>Count-in</span>
             <select value={String(countInSetting)} onChange={(e) => setCountInBars(e.target.value === "auto" ? "auto" : (Number(e.target.value) as 0 | 1 | 2))}>
@@ -1052,17 +1156,19 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
         "practice",
         "Practice",
         <>
-          <label className="field">
-            <span>Trade</span>
-            <select value={trade} disabled={!soloChoruses} title={soloChoruses ? undefined : "Trading needs a solo chorus: choose 3 or more choruses, or loop a section"} onChange={(e) => setTrade(e.target.value as TradeMode)}>
-              {TRADE_MODES.map((m) => (
-                <option key={m} value={m}>
-                  {TRADE_LABELS[m]}
-                </option>
-              ))}
-            </select>
-          </label>
-          {headAvailable && (
+          {!transcription && (
+            <label className="field">
+              <span>Trade</span>
+              <select value={trade} disabled={!soloChoruses} title={soloChoruses ? undefined : "Trading needs a solo chorus: choose 3 or more choruses, or loop a section"} onChange={(e) => setTrade(e.target.value as TradeMode)}>
+                {TRADE_MODES.map((m) => (
+                  <option key={m} value={m}>
+                    {TRADE_LABELS[m]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {headAvailable && !transcription && (
             <label className="field">
               <span>Melody</span>
               <select value={melody} onChange={(e) => setMelody(e.target.value as MelodyMode)}>
@@ -1117,7 +1223,15 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
       {group(
         "mix",
         "Mix",
-        <Mixer volume={volume} onVolume={setVolume} mix={mix} onChange={changeMix} onPreset={changePreset} band={melody !== "off" && headAvailable ? [...bandFor(chart, style), "melody"] : bandFor(chart, style)} />,
+        <Mixer
+          volume={volume}
+          onVolume={setVolume}
+          mix={mix}
+          onChange={changeMix}
+          onPreset={changePreset}
+          band={[...bandFor(chart, style), ...(melody !== "off" && headAvailable ? (["melody"] as const) : []), ...(transcription && leftHand && hasLeftHand ? (["left"] as const) : [])]}
+          names={transcription ? { melody: transcription.instrument === "piano" ? "Right hand" : "Solo", piano: "Band piano" } : undefined}
+        />,
       )}
       <div className="quiet-row">
         <button
@@ -1149,11 +1263,17 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
         Skip to player
       </a>
       <header className="head">
-        <a className="back" href="#/">
-          All tunes
+        <a className="back" href={transcription ? "#/solos" : "#/"}>
+          {transcription ? "All solos" : "All tunes"}
         </a>
         <h1>{chart.title}</h1>
         <p className="meta">
+          {transcription && (
+            <span>
+              {transcription.soloist} solo{transcription.record && `, ${transcription.record}`}
+              {transcription.year && ` (${transcription.year})`}
+            </span>
+          )}
           <span>{sectionStyles ? styleNames(chart) : style.name}</span>
           <span>
             {keyWords(concertKeyPc, minor)}

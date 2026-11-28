@@ -3,6 +3,7 @@ import type { Chart } from "../chart/types";
 import { STYLES } from "../styles";
 import type { Feel, NoteEvent, Style, Track, Variation } from "../styles/types";
 import { fitUnderMelody, melodyEvents, melodySwing, type MelodyMode, type MelodyNote } from "./melody";
+import { inSpan, performanceEvents, type Performance } from "./performance";
 import { applyTrading, markTrading, type TradeMode } from "./trading";
 import { buildTimeline, keyCycle, loopedChoruses, playOrder, rangeOrder, sameRef, sectionOrder, tonicItem, type BarRange, type BarRef, type PlayItem, type TimelineBar } from "./timeline";
 
@@ -60,6 +61,13 @@ export interface PlaybackOptions {
   variation?: Variation;
   /** Play the head's melody along with the band: the mode and the printed measures' notes (see `parseMelody`). */
   melody?: { mode: MelodyMode; measures: MelodyNote[][] };
+  /**
+   * A transcription's performance (see `Performance`): with `timing` "played" its right hand plays the bars it covers
+   * in place of the lead sheet's notes, as the soloist played them (`dynamics` "even" puts every note at one level);
+   * "written" plays the lead sheet there too. `leftHand` plays the soloist's left hand over those bars, whatever the
+   * melody mode, and the band's piano lays out there.
+   */
+  performance?: { data: Performance; timing: "played" | "written"; dynamics: "played" | "even"; leftHand: boolean };
 }
 
 /** One beat on the clock, for the metronome and the playhead. */
@@ -227,18 +235,44 @@ export function buildSchedule(chart: Chart, style: Style, opts: PlaybackOptions)
   const played = playStyles(bars, style, feel, beatsPerBar, chart.band).filter((e) => band.includes(e.track));
   let events = restInBreaks(applyTrading(played, bars, beatsPerBar, opts.trade ?? "off", 7, band.includes("drums"), { style: style.id, bpm: tempo }), bars, beatsPerBar);
   const melody = opts.melody && opts.melody.mode !== "off" ? opts.melody : null;
+  const perf = opts.performance ?? null;
+  const solo = perf ? inSpan(chart, perf.data) : () => false;
+  // The band's piano lays out where the soloist's own left hand comps.
+  if (perf?.leftHand) events = events.filter((e) => e.track !== "piano" || !solo(barAt(bars, e.time + 0.05)));
   if (melody) {
     // The head choruses are the first and, when the song ends, the last (as `playOrder` has it). A looped
     // section or range plays the melody on every pass, since looping a section is how the head is learned.
-    // The intro and ending count as head.
+    // The intro and ending count as head. With a performance, the head is everything outside it.
     // The held tonic that ends a song without an ending has no melody of its own.
-    const isHead = (b: TimelineBar) => !b.tonic && (b.ref?.part !== "form" || b.chorus === 1 || (opts.choruses !== "loop" && b.chorus === lastChorus));
-    const tune = melodyEvents(chart, bars, melody.measures, (b) => !b.tonic && (melody.mode === "every" || sectionLoop || isHead(b)), { swing: (b) => melodySwing(b.style ?? style.id, tempo), bpm: tempo });
+    const isHead = (b: TimelineBar) => (perf ? !solo(b) : !b.tonic && (b.ref?.part !== "form" || b.chorus === 1 || (opts.choruses !== "loop" && b.chorus === lastChorus)));
+    const mode = melody.mode;
+    const plays = (b: TimelineBar) => !b.tonic && (mode === "every" || sectionLoop || (mode === "solos" ? !isHead(b) && (!!perf || b.ref?.part === "form") : isHead(b)));
+    const played = perf?.timing === "played";
+    const written = melodyEvents(chart, bars, melody.measures, (b) => plays(b) && !(played && solo(b)), { swing: (b) => melodySwing(b.style ?? style.id, tempo), bpm: tempo });
+    const performed = played ? performanceEvents(chart, bars, perf!.data, (b) => plays(b) && solo(b), { hands: ["rh"], dynamics: perf!.dynamics }) : [];
+    const tune = [...written, ...performed];
     // The comping steps under the melody wherever both sound.
     events = [...fitUnderMelody(events, tune), ...tune].sort((a, b) => a.time - b.time);
   }
+  if (perf?.leftHand) {
+    const left = performanceEvents(chart, bars, perf.data, solo, { hands: ["lh"], dynamics: perf.dynamics });
+    events = [...events, ...left].sort((a, b) => a.time - b.time);
+  }
   events = holdFinalChord(events, bars, totalBeats, tempo);
-  return { bars, events, beats, totalBeats, beatsPerBar, loop, passes, cycle, mix: mixFor(chart, style), band: melody ? [...band, "melody"] : band };
+  const parts: Track[] = [...band, ...(melody ? (["melody"] as const) : []), ...(perf?.leftHand ? (["left"] as const) : [])];
+  return { bars, events, beats, totalBeats, beatsPerBar, loop, passes, cycle, mix: mixFor(chart, style), band: parts };
+}
+
+/** The bar playing at a beat (the last bar for a beat past the end). */
+function barAt(bars: TimelineBar[], beat: number): TimelineBar {
+  let lo = 0;
+  let hi = bars.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (bars[mid].startBeat <= beat) lo = mid;
+    else hi = mid - 1;
+  }
+  return bars[lo];
 }
 
 /**
@@ -359,8 +393,13 @@ export function chorusLayoutChanges(chart: Chart, from: number, to: number, at: 
 export function mixFor(chart: Chart, style: Style): Partial<Record<Track, number>> {
   const mix = { ...(style.mix ?? {}) };
   if (style.id === chart.style) for (const [track, db] of Object.entries(chart.mix ?? {}) as [Track, number][]) mix[track] = (mix[track] ?? 0) + db;
+  // A transcription is about the soloist: both hands sit well in front of the band, their own dynamics kept.
+  if (chart.transcription) for (const track of ["melody", "left"] as const) mix[track] = (mix[track] ?? 0) + SOLOIST_LIFT;
   return mix;
 }
+
+/** dB a transcription's soloist (the lead and the left hand) is raised over the band, on top of the melody's own level. */
+export const SOLOIST_LIFT = 5;
 
 /** The styles a chart plays in its own style: the chart's, then those its sections name (`Section.style`) and its `soloStyle`, each once. */
 export function chartStyles(chart: Chart): Style[] {

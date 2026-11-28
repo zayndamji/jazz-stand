@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { swingForm } from "../fixtures";
+import { swingForm, transcriptionForm } from "../fixtures";
 import { defaultSettings } from "./settings";
 import { parseLink, rememberable, shareUrl, withLink } from "./share";
 
@@ -77,5 +77,23 @@ describe("shared links, the rest of the form", () => {
   it("leaves the defaults out", () => {
     const url = shareUrl("http://x/", "t", { ...s, live: false, keyStep: 0, variation: "varied", countIn: "auto" });
     expect(url).not.toMatch(/step=|groove=|countin=|choruses=live/);
+  });
+});
+
+describe("transcription links", () => {
+  it("reads timing, dynamics and the left hand", () => {
+    expect(parseLink("#/solo/x?timing=written&dynamics=even&lh=0&melody=solos")).toEqual({ timing: "written", dynamics: "even", leftHand: false, melody: "solos" });
+    expect(parseLink("#/solo/x?timing=fast&lh=yes")).toEqual({});
+  });
+
+  it("writes them under #/solo/, leaving out what is the default", () => {
+    const base = { tempo: 150, transpose: 0, style: "waltz", instrument: "C", choruses: 3 as const, melody: "off" as const, route: "solo" as const };
+    const url = shareUrl("https://x/", transcriptionForm.id, { ...base, timing: "written", dynamics: "played", leftHand: false });
+    expect(url).toMatch(/^https:\/\/x\/#\/solo\/transcription-form\?/);
+    const params = new URLSearchParams(url.split("?")[1]);
+    expect(params.get("timing")).toBe("written");
+    expect(params.get("dynamics")).toBeNull();
+    expect(params.get("lh")).toBe("0");
+    expect(params.get("melody")).toBe("off");
   });
 });

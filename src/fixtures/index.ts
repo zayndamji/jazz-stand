@@ -4,6 +4,7 @@ import bossa from "./bossa-form.json";
 import five from "./five-form.json";
 import latin from "./latin-form.json";
 import swing from "./swing-form.json";
+import transcription from "./transcription-form.json";
 import waltz from "./waltz-form.json";
 
 /**
@@ -16,4 +17,6 @@ export const balladForm = ballad as Chart;
 export const waltzForm = waltz as Chart;
 export const fiveForm = five as Chart;
 export const latinForm = latin as Chart;
-export const FIXTURES: Chart[] = [bossaForm, swingForm, balladForm, waltzForm, fiveForm, latinForm];
+/** A made-up solo transcription: head, a two-bar solo with its performance (transcription-perf.json), head. */
+export const transcriptionForm = transcription as Chart;
+export const FIXTURES: Chart[] = [bossaForm, swingForm, balladForm, waltzForm, fiveForm, latinForm, transcriptionForm];

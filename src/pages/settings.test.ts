@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { bossaForm, swingForm } from "../fixtures";
+import { bossaForm, swingForm, transcriptionForm } from "../fixtures";
 import { TEMPO } from "../chart/types";
-import { clearSettings, countInBarsFor, defaultSettings, loadSettings, parseSettings, raisedTempo, saveSettings, tuneKey } from "./settings";
+import { clearSettings, countInBarsFor, defaultSettings, loadSettings, parseSettings, raisedTempo, saveSettings, speedTempo, tuneKey } from "./settings";
 
 const data = new Map<string, string>();
 beforeEach(() => {
@@ -116,5 +116,22 @@ describe("count-in", () => {
     const long = { ...swingForm, intro: { label: "Intro", bars: Array(16).fill("C") } };
     expect(defaultSettings(long).intro).toBe(false);
     expect(defaultSettings({ ...long, intro: { label: "Intro", bars: Array(4).fill("C") } }).intro).toBe(true);
+  });
+});
+
+describe("transcription settings", () => {
+  it("open on the lead sheet with the head and solo playing as played", () => {
+    expect(defaultSettings(transcriptionForm)).toMatchObject({ view: "sheet", melody: "every", timing: "played", dynamics: "played", leftHand: true, choruses: 3 });
+    expect(defaultSettings(swingForm)).toMatchObject({ view: "chords", melody: "off" });
+  });
+
+  it("remembers timing, dynamics, the left hand and solo-only", () => {
+    expect(parseSettings({ timing: "written", dynamics: "even", leftHand: false, melody: "solos" })).toEqual({ timing: "written", dynamics: "even", leftHand: false, melody: "solos" });
+    expect(parseSettings({ timing: 1, dynamics: "loud", leftHand: "no" })).toEqual({});
+  });
+
+  it("offers speeds as shares of the record's tempo", () => {
+    expect(speedTempo(152, 75)).toBe(114);
+    expect(speedTempo(60, 50)).toBe(TEMPO.min);
   });
 });

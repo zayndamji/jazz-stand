@@ -1,0 +1,15 @@
+{
+  "id": "transcription-form",
+  "title": "Transcription form",
+  "key": "F",
+  "tempo": 150,
+  "beatsPerBar": 3,
+  "style": "waltz",
+  "transcription": { "soloist": "Test Player", "instrument": "piano", "record": "Made Up", "year": 2026 },
+  "intro": { "label": "Intro", "bars": ["C7"] },
+  "form": [
+    { "label": "A", "play": "head", "bars": ["Fmaj7", "Gm7 C7 /"] },
+    { "label": "A", "play": "solos", "bars": ["Fmaj7", "Gm7 C7 /"] }
+  ],
+  "ending": [{ "label": "End", "bars": ["F6"] }]
+}

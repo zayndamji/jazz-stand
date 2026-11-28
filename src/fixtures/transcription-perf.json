@@ -1,0 +1,13 @@
+{
+  "source": "Made up for the tests.",
+  "level": 70,
+  "dbPerVelocity": 0.35,
+  "span": [4, 5],
+  "notes": [
+    { "bar": 4, "beat": -0.1, "length": 0.5, "midi": 72, "vel": 70, "hand": "rh" },
+    { "bar": 4, "beat": 0.62, "length": 0.4, "midi": 74, "vel": 90, "hand": "rh" },
+    { "bar": 4, "beat": 0.02, "length": 2.0, "midi": 57, "vel": 50, "hand": "lh" },
+    { "bar": 5, "beat": 0, "length": 4.5, "midi": 76, "vel": 40, "hand": "rh" },
+    { "bar": 5, "beat": 1.0, "length": 1.0, "midi": 58, "vel": 45, "hand": "lh" }
+  ]
+}

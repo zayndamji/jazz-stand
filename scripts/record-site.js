@@ -13,7 +13,7 @@
   const hook = window.__jazzStand;
   if (!hook?.player?.schedule) return "Start playback on a tune page under npm run dev first.";
   const { Tone, preMute, player } = hook;
-  const tune = location.hash.match(/#\/tune\/([a-z0-9-]+)/)?.[1];
+  const tune = location.hash.match(/#\/(?:tune|solo)\/([a-z0-9-]+)/)?.[1];
   if (!tune) return "Open a tune page first.";
   const transport = Tone.getTransport();
   const ctx = Tone.getContext().rawContext;

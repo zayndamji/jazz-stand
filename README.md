@@ -15,6 +15,7 @@ The repo is the framework only. Your tunes stay on your machine, out of git, and
 - Transpose the tune, or print it for a B♭, E♭ or F instrument while the band stays in concert pitch.
 - Practice tools: trade fours or eights with the drums, play the melody with the band, hide the chords to learn a tune by heart, move the key every chorus.
 - A mixer with mute, solo and presets such as "Bass and drums".
+- Solo transcriptions, their own section of the library: the head, then a soloist's transcribed solo played as recorded (his timing and dynamics, and a pianist's left hand), then the head again, with the band underneath.
 - Import MusicXML files and iReal Pro links.
 - Settings are remembered per tune and can be shared as a link.
 - Keyboard shortcuts, and a layout that works on phones and tablets.
@@ -55,6 +56,19 @@ Each tune is a folder in `tunes/<id>/` (gitignored). The folder name is the tune
 - Lead sheet: save `tunes/<id>/head.musicxml` from MuseScore, or type the melody as `head.txt` and run `python3 scripts/make_head.py tunes/<id>/head.txt` (the format is in the script's help).
 - `npm test` checks every chart's chords and style. The full shape, with optional fields such as `twoFeel`, `band`, `comp` and `mix`, is `Chart` in [`src/chart/types.ts`](src/chart/types.ts).
 
+### Adding a solo transcription
+
+A transcription is a tune folder whose chart has a `transcription` field (`{ "soloist": "Ann Example", "instrument": "piano", "record": "...", "year": 1958 }`); the library lists it under Solo transcriptions at `#/solo/<id>`. Its chart has the head sections with `"play": "head"` and the solo choruses with `"play": "solos"` (the whole solo plays as one middle chorus), and its `head.musicxml` holds the head and the transcribed solo as they should be read.
+
+How the solo sounds comes from `tunes/<id>/performance.json`, every note as played:
+
+```json
+{ "level": 81.7, "dbPerVelocity": 0.356, "span": [34, 130],
+  "notes": [{ "bar": 35, "beat": 0.023, "length": 0.62, "midi": 74, "vel": 85, "hand": "rh" }] }
+```
+
+`bar` is the printed lead-sheet measure, `beat` the onset in beats from its downbeat (fractional, below 0 for a note pushed ahead of the barline), `vel` a MIDI velocity and `hand` `"rh"` (the printed line) or `"lh"` (a pianist's left hand, which comps in place of the band's piano). `level` is the velocity that plays at the melody's level and `dbPerVelocity` the level change per step. Bars inside `span` play these notes; the rest play the lead sheet. Timing is in beats, so the solo stays with the band at any tempo.
+
 You can also import a tune in the library: an uncompressed MusicXML file, or an `irealb://` link (a playlist adds every song). Imported tunes are kept in your browser.
 
 ## Using it
@@ -68,6 +82,8 @@ The player bar at the bottom has Play, the progress line, tempo, Loop, Metronome
 | Form | Choruses (a number, until stopped, or until you end it), count-in (auto, none, one or two bars), intro and ending |
 | Practice | Trading, melody, chords shown, speed up, metronome beats, scale names |
 | Mix | Volume, mute and solo per part, ready-made part mixes |
+
+A solo transcription adds a Solo group: what the lead plays (head and solo, solo only, head only, off), timing and dynamics as played or as written and even, the soloist's left hand or the band's piano under the solo, and the speed as a share of the record's tempo. Its choruses are fixed (head, solo, head).
 
 Keyboard shortcuts (press `?` on a tune for the full list):
 
@@ -114,6 +130,7 @@ To add a style, implement `Style` from `src/styles/types.ts` in a new file in `s
 - The piano plays rootless voicings and the guitar real guitar grips over its thumb, each voice-led from the last and sharing the tensions the next chord asks for.
 - The player schedules everything on the Tone.js clock in beats, so tempo, key and style changes apply while playing.
 - The lead sheet is MusicXML rendered by OpenSheetMusicDisplay and transposed with the chart.
+- A transcription's solo plays from its performance file, note by note at the beats and velocities it was played with, through the same piano samples; the record itself is never played or shipped.
 - There is no server. Everything, including the audio, runs in the browser.
 
 ## Project layout

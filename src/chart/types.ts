@@ -53,12 +53,27 @@ export interface Chart {
    * Serenade's solos on C A B, the vamp first. The head choruses keep the form order.
    */
   soloOrder?: number[];
+  /**
+   * Set for a solo transcription (listed under Solo transcriptions, not Backing tracks): who plays the solo and on
+   * which record. Its lead sheet holds the head and the transcribed solo; tunes/<id>/performance.json holds the solo as
+   * played (`Performance`).
+   */
+  transcription?: Transcription;
   /** Played once before the first chorus. */
   intro?: Section;
   /** The repeating form, in playing order. */
   form: Section[];
   /** Played after the last chorus, in order (a tag, then the final bar). */
   ending?: Section[];
+}
+
+export interface Transcription {
+  soloist: string;
+  /** "piano", "tenor sax", ... */
+  instrument?: string;
+  /** The album or session. */
+  record?: string;
+  year?: number;
 }
 
 export interface Section {

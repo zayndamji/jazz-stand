@@ -7,10 +7,16 @@ import type { NoteEvent } from "../styles/types";
 import { chartBars, type BarRef, type TimelineBar } from "./timeline";
 import { GUITAR_RANGE, hasMinorNinth, VOICING_LOW, voicingOptions } from "./voicing";
 
-/** When the band's lead line plays: never, in the head choruses (and the intro and ending), or in every chorus. */
-export type MelodyMode = "off" | "head" | "every";
+/**
+ * When the band's lead line plays: never, in the head choruses (and the intro and ending), in every chorus, or only in
+ * the solo (a transcription's performed bars; elsewhere the choruses between the heads).
+ */
+export type MelodyMode = "off" | "head" | "every" | "solos";
 export const MELODY_MODES: MelodyMode[] = ["off", "head", "every"];
-export const MELODY_LABELS: Record<MelodyMode, string> = { off: "Off", head: "Head choruses", every: "Every chorus" };
+export const MELODY_LABELS: Record<MelodyMode, string> = { off: "Off", head: "Head choruses", every: "Every chorus", solos: "Solo choruses" };
+/** What a transcription's lead plays, in the order its menu lists them. */
+export const SOLO_PLAYS: MelodyMode[] = ["every", "solos", "head", "off"];
+export const SOLO_PLAYS_LABELS: Record<MelodyMode, string> = { every: "Head and solo", solos: "Solo only", head: "Head only", off: "Off" };
 
 /** One melody note of a printed measure, in concert pitch. Times are beats (quarter notes) from the start of the measure. */
 export interface MelodyNote {

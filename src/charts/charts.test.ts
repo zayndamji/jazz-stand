@@ -3,6 +3,9 @@ import { STYLES, playsMeter } from "../styles";
 import { CHARTS, CHART_FILES, validateChart } from ".";
 import { FIXTURES } from "../fixtures";
 import { buildSchedule } from "../engine/schedule";
+import { chartBars } from "../engine/timeline";
+import { validatePerformance, type Performance } from "../engine/performance";
+import perfFiles from "./performance-files";
 
 describe("charts", () => {
   it("has the example chart", () => {
@@ -36,5 +39,24 @@ describe("charts", () => {
 
   it("has unique ids", () => {
     expect(new Set(CHARTS.map((c) => c.id)).size).toBe(CHARTS.length);
+  });
+});
+
+describe("transcriptions", () => {
+  it("need a soloist", () => {
+    const chart = { ...CHARTS[0], transcription: { soloist: "" } };
+    expect(validateChart(chart)).toContain(`"transcription" needs a "soloist"`);
+    expect(validateChart({ ...CHARTS[0], transcription: { soloist: "A", year: 1958.5 } })).toContain(`"transcription.year" must be a whole number`);
+  });
+
+  // Every tunes/<id>/performance.json: valid, next to a transcription chart, inside its printed bars.
+  it.each(Object.entries(perfFiles))("%s performance is valid", (id, perf) => {
+    expect(validatePerformance(perf)).toEqual([]);
+    const chart = CHART_FILES[id];
+    expect(chart?.transcription, "a transcription chart next to it").toBeDefined();
+    const printed = Math.max(...chartBars(chart).map((b) => b.sheetNumber));
+    const p = perf as Performance;
+    expect(p.span[1]).toBeLessThanOrEqual(printed);
+    for (const n of p.notes) expect(n.bar >= p.span[0] && n.bar <= p.span[1], `note in bar ${n.bar}`).toBe(true);
   });
 });
