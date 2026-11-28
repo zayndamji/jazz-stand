@@ -454,7 +454,8 @@ export function applyTrading(events: NoteEvent[], bars: TimelineBar[], beatsPerB
   });
   // The styles play each note a few ms off the grid, so a run (and the bar after it) starts just before its downbeat.
   const EARLY = 0.06;
-  const within = (r: TimelineBar[], t: number) => t >= r[0].startBeat - EARLY && t < r[r.length - 1].startBeat + beatsPerBar - EARLY;
+  const endOf = (r: TimelineBar[]) => r[r.length - 1].startBeat + (r[r.length - 1].beats ?? beatsPerBar);
+  const within = (r: TimelineBar[], t: number) => t >= r[0].startBeat - EARLY && t < endOf(r) - EARLY;
   const inRun = (t: number) => runs.some((r) => within(r, t));
   const kept: NoteEvent[] = [];
   const levels = new Map<TimelineBar[], number>();
@@ -479,7 +480,7 @@ export function applyTrading(events: NoteEvent[], bars: TimelineBar[], beatsPerB
       // In a tune whose sections play in different styles, the solo takes the style of the bars it plays over.
       const runFeel = feel && first.style ? { ...feel, style: first.style } : feel;
       kept.push(...drumSolo(run.map((b) => b.startBeat), beatsPerBar, random, runFeel, gain));
-      const after = first.startBeat + run.length * beatsPerBar;
+      const after = endOf(run);
       if (bars.some((b) => b.startBeat === after && b.trade === "you")) {
         // The crash back, a touch off the grid like the band's downbeat, softer behind brushes and bossa.
         const grid = gridFor(feel && first.style ? { ...feel, style: first.style } : feel, beatsPerBar);

@@ -18,22 +18,21 @@ sys.path.insert(0, __import__("os").path.dirname(__import__("os").path.abspath(_
 from tunecommon import Sheet, spell as spell_note
 XML, PERF, CHART = sys.argv[1], sys.argv[2], sys.argv[3]
 perf = json.load(open(PERF)); SHEET = Sheet(CHART)
-BEATS, DIV = SHEET.beats, None
+DIV = None
 xml = open(XML).read()
 if "<staves>" in xml: raise SystemExit("already a grand staff: rebuild head.musicxml first")
 DIV = int(re.search(r"<divisions>(\d+)</divisions>", xml).group(1))
 E = DIV // 2                      # an eighth in divisions
-BAR = BEATS * DIV
 
 chord_at = SHEET.chord_at                       # printed bar (from 1), beat -> chord symbol
 spell = lambda p, chord: spell_note(p, chord, SHEET)
 
-def slot(beat):
-    """The eighth (0 to 5) a played onset reads as."""
+def slot(beat, beats):
+    """The eighth (0 to 2 x beats - 1) a played onset reads as, in a bar of so many beats."""
     if beat < 0: return 0
     b = int(beat); f = beat - b
     e = 2 * b if f < 0.3 else 2 * b + 1 if f < 0.83 else 2 * b + 2
-    return min(e, 2 * BEATS - 1)
+    return min(e, 2 * beats - 1)
 
 TYPES = {1: ("eighth", False), 2: ("quarter", False), 3: ("quarter", True), 4: ("half", False), 6: ("half", True)}
 def pieces(start, length):
@@ -65,11 +64,12 @@ for n in perf["notes"]:
 stats = {"bars": 0, "chords": 0, "notes": 0}
 def staff2(bar):
     notes = lh.get(bar)
+    BEATS = SHEET.bar_beats(bar)                # a bar in its own meter ("2/4") has its own length
     if not notes:
-        return f'<note><rest measure="yes"/><duration>{BAR}</duration><voice>5</voice><staff>2</staff></note>'
+        return f'<note><rest measure="yes"/><duration>{BEATS * DIV}</duration><voice>5</voice><staff>2</staff></note>'
     groups = {}
     for n in notes:
-        s = slot(n["beat"]); end = min(2 * BEATS, max(s + 1, round(2 * (n["beat"] + n["length"]))))
+        s = slot(n["beat"], BEATS); end = min(2 * BEATS, max(s + 1, round(2 * (n["beat"] + n["length"]))))
         g = groups.setdefault(s, {"pitches": set(), "end": s + 1})
         g["pitches"].add(n["midi"]); g["end"] = max(g["end"], end)
     starts = sorted(groups)
@@ -93,7 +93,7 @@ def add(m):
     num, attrs, body = int(m.group(1)), m.group(2), m.group(3)
     if num == 1:
         body = body.replace("<clef>", '<staves>2</staves><clef number="1">', 1).replace("</clef>", '</clef><clef number="2"><sign>F</sign><line>4</line></clef>', 1)
-    return f'<measure number="{num}"{attrs}>{body}<backup><duration>{BAR}</duration></backup>{staff2(num)}</measure>'
+    return f'<measure number="{num}"{attrs}>{body}<backup><duration>{SHEET.bar_beats(num) * DIV}</duration></backup>{staff2(num)}</measure>'
 xml = re.sub(r'<measure number="(\d+)"([^>]*)>(.*?)</measure>', add, xml, flags=re.S)
 xml = xml.replace("<part-name>Melody</part-name>", "<part-name>Piano</part-name>")
 open(XML, "w").write(xml)

@@ -88,7 +88,7 @@ for m in range(FIRST, FIRST + SOLO_BARS + 1):
 # SKIP0: the pickup bar belongs to the section before (an out-head's bar 0 is the solo's last bar): leave it out.
 SKIP0 = __import__("os").environ.get("SKIP0") == "1"
 if SKIP0: notated = [n for n in notated if n["bar"] != FIRST]
-for n in notated: n["nb"] = B * (n["bar"] - FIRST - 1) + n["pos"]     # notated beat on the record's grid
+for n in notated: n["nb"] = LAY.downbeat(n["bar"] - FIRST) + n["pos"]     # notated beat on the record's grid
 
 # --- evidence ------------------------------------------------------------------------------------------
 pt = json.load(open("notes-pt.json")); bp = json.load(open("notes.json")); att = json.load(open("attacks.json"))
@@ -183,7 +183,7 @@ for j, n in enumerate(notated):
     n["length"] = float(np.clip(end_b - n["b"], 0.08, 4.0 * B))
 
 # --- left hand ---------------------------------------------------------------------------------------------
-span0, span1 = (-0.15 if SKIP0 else -B - 0.15), B * SOLO_BARS - 0.15
+span0, span1 = (-0.15 if SKIP0 else LAY.downbeat(0) - 0.15), LAY.downbeat(SOLO_BARS + 1) - 0.15
 # the line's note at its loudest, for telling the left hand's notes from it: from its onset until its level falls
 # 12 dB under its peak (to its pitch's next onset at most)
 def loud_end(t, p, t_same):
@@ -214,7 +214,7 @@ def in_chord(x, n=2):
 bled = []
 def chord_root(b):
     """Pitch class of the chord sounding at beat b of the section (beat 0 = bar 1)."""
-    bar = int(np.floor(b / B)); return root_of(LAY.chord_at(bar + 1, b - B * bar))[1]
+    bar, beat = LAY.locate(b); return root_of(LAY.chord_at(bar, beat))[1]
 lh = []
 for k, x in enumerate(pt):
     if k in used["pt"] or not span0 <= x["b"] < span1: continue
@@ -249,7 +249,7 @@ for x in lh: x["b"] -= SHIFT; x["eb"] = beat_of(x["e_held"]) - SHIFT
 # --- write --------------------------------------------------------------------------------------------------
 def place(b):
     """Printed measure and beat in it; a note up to 0.15 beat before a barline belongs to the next bar."""
-    bar = int(np.floor((b + 0.15) / B)); return FIRST + 1 + bar, b - B * bar
+    bar, _ = LAY.locate(b + 0.15); return FIRST + bar, b - LAY.downbeat(bar)
 # The velocity that plays at the head's level: his line's energy average, so the solo is as loud as the head overall
 # and his dynamics spread around it.
 K = float(alpha) / 127
@@ -257,7 +257,7 @@ vels = np.array([127 * n["a"] for n in notated])
 level_ref = round(float((10 / K) * np.log10(np.mean(10 ** (K * vels / 10)))), 1)
 out = []
 for n in notated:
-    out.append({"bar": n["bar"], "beat": round(n["b"] - B * (n["bar"] - FIRST - 1), 3), "length": round(n["length"], 3),
+    out.append({"bar": n["bar"], "beat": round(n["b"] - LAY.downbeat(n["bar"] - FIRST), 3), "length": round(n["length"], 3),
                 "midi": n["midi"], "vel": int(np.clip(round(127 * n["a"]), 1, 127)), "hand": "rh", "t": round(n["t"], 4)})
 for x in lh:
     bar, beat = place(x["b"])

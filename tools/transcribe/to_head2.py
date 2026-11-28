@@ -45,6 +45,11 @@ for r in rh:
     r["be"] = sound_end(r)
 NB = int(os.environ.get("NB", str(lay.form_len)))   # bars after the pickup bar: the choruses transcribed
 bar_chords = lay.chords                          # [(beat, symbol)] for bar 0 (pickup) .. NB
+# beats from the pickup bar's first beat: each bar by its own length (a "2/4" bar is two beats)
+P = lay.bar_beats(0)
+start = lambda bar: lay.downbeat(bar) + P        # bar's first beat
+blen = lay.bar_beats
+END = start(NB + 1)
 # 1. notes into beats (a note up to 0.17 beat early belongs to the next beat), each beat on the grid that fits
 # best: notes go to distinct slots in order (no two notes on one slot), cost = distance to the slot plus a
 # small price for the busier grids. A swung eighth's "and" is expected at 0.6 of the beat.
@@ -55,9 +60,9 @@ GRIDS = [("e", [0, .5], [0, .64], 0.0), ("t", [0, 1/3, 2/3], [0, 1/3, 2/3], 0.07
          ("z", EIGHT, EIGHT, 0.3), ("w", TWELVE, TWELVE, 0.4)]   # 32nds and 32nd triplets: a ballad's runs, eight or twelve to a beat
 beats = {}
 for r in rh:
-    b = r["b"] + B                      # beat 0 = the pickup bar's first beat
+    b = r["b"] + P                      # beat 0 = the pickup bar's first beat
     i = int(np.floor(b + 0.17)); f = max(0.0, b - i)
-    if 0 <= i < B * (NB + 1): beats.setdefault(i, []).append({**r, "f": f})
+    if 0 <= i < END: beats.setdefault(i, []).append({**r, "f": f})
 events, grid_of, dropped = [], {}, 0
 for i, ns in sorted(beats.items()):
     ns = sorted(ns, key=lambda n: n["f"])
@@ -71,7 +76,7 @@ for i, ns in sorted(beats.items()):
             if best is None or cost < best[0]: best = (cost, slots, pick)
     _, slots, pick = best
     grid_of[i] = slots
-    for n, k in zip(ns, pick): events.append([i + slots[k], n["p"], n["a"], n["be"] + B])
+    for n, k in zip(ns, pick): events.append([i + slots[k], n["p"], n["a"], n["be"] + P])
 events.sort()
 NAMEPC = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
 def midi(name):
@@ -80,12 +85,12 @@ def midi(name):
     return 12 * (int(rest) + 1) + NAMEPC[st] + al
 fixed_end = {}
 for bar_s, spec in corr["bars"].items():
-    bar = int(bar_s); b0 = B * bar
-    events = [e for e in events if not b0 <= e[0] < b0 + B]
+    bar = int(bar_s); b0 = start(bar)
+    events = [e for e in events if not b0 <= e[0] < b0 + blen(bar)]
     for st, name, ln in spec["notes"]:
         en = round((st + ln) * 24) / 24; st = round(st * 24) / 24; ln = en - st   # onto the notation's 24ths (triplets written to 4 decimals, 32nds as eighths of a beat)
         e = [b0 + st, midi(name), 1.0, b0 + st + ln]; events.append(e); fixed_end[round(b0 + st, 4)] = b0 + st + ln
-    for i in range(b0, b0 + B):
+    for i in range(b0, b0 + blen(bar)):
         sts = [round(e[0] - i, 4) for e in events if i <= e[0] < i + 1]
         six = [k / 6 for k in range(6)]
         grid_of[i] = TWELVE if any(min(abs(x - k / 12) for k in (1, 5, 7, 11)) < 1e-3 for x in sts) else EIGHT if any(min(abs(x - k / 8) for k in (1, 3, 5, 7)) < 1e-3 for x in sts) else six if any(min(abs(x - k / 6) for k in (1, 5)) < 1e-3 for x in sts) else [0, 1/3, 2/3] if any(abs(x - 1/3) < 1e-3 or abs(x - 2/3) < 1e-3 for x in sts) else [0, .25, .5, .75] if any(abs(x - .25) < 1e-3 or abs(x - .75) < 1e-3 for x in sts) else [0, .5]
@@ -93,7 +98,7 @@ events.sort()
 # 2. durations: to the next note, or a rest when the note ends half a beat or more before it
 segs = []                                # (start, end, pitch or None)
 for k, (st, p, a, be) in enumerate(events):
-    nxt = events[k + 1][0] if k + 1 < len(events) else B * (NB + 1)
+    nxt = events[k + 1][0] if k + 1 < len(events) else END
     end = nxt
     if round(st, 4) in fixed_end:
         segs.append((st, min(fixed_end[round(st, 4)], nxt), p)); continue
@@ -106,7 +111,7 @@ full, t = [], 0.0
 for st, en, p in segs:
     if st > t + 1e-6: full.append((t, st, None))
     full.append((st, en, p)); t = en
-if t < B * (NB + 1) - 1e-6: full.append((t, B * (NB + 1), None))
+if t < END - 1e-6: full.append((t, END, None))
 # 3. spelling: by the chord and the key; an accidental is written where it differs from the key or from the same
 # letter and octave earlier in the bar
 KEY = lay.signature()
@@ -138,11 +143,11 @@ for c in range(NB // lay.form_len):
         labels[c * lay.form_len + n] = "@" + label.replace(" ", "")
     labels[c * lay.form_len + 1] = "@" + (os.environ.get("LABEL", lay.section_starts[0][1]) if NB == lay.form_len else f"Ch{c + 1}")
 for bar in range(NB + 1):
-    b0 = B * bar; chords = dict(bar_chords(bar)); toks = []; state = {}
+    b0 = start(bar); bl = blen(bar); chords = dict(bar_chords(bar)); toks = []; state = {}
     # pieces of segments inside this bar, split at beat lines, then whole beats merged while one chord holds
     pieces = []
     for st, en, p in full:
-        s, e = max(st, b0), min(en, b0 + B)
+        s, e = max(st, b0), min(en, b0 + bl)
         if e <= s + 1e-9: continue
         cuts = sorted({s, e} | {float(x) for x in range(int(np.ceil(s)), int(np.floor(e)) + 1) if s < x < e})
         for a, c in zip(cuts, cuts[1:]): pieces.append([a, c, p, st, en])
@@ -170,7 +175,8 @@ for bar in range(NB + 1):
             last_piece = j == len(ds) - 1
             parts.append(f"{stp}{oc}{mark if j == 0 else ''}/{d}" + ("~" if (not last_piece or tie_out) else ""))
         toks.append(lab + " ".join(parts))
-    lines.append((labels.get(bar, "") + " " + " ".join(toks)).strip())
+    meter = f"{bl}/4 " if bl != B else ""             # a bar in its own meter says so, as on the site
+    lines.append((labels.get(bar, "") + " " + meter + " ".join(toks)).strip())
 head = ["# Written by tools/transcribe/to_head2.py from the evidence and the corrections file; never edit by hand.",
         "# Build with tools/transcribe/make_head_t16.py (it uses t16, six to a beat).",
         f"key: {lay.key}", f"time: {B}/4", "per-line: 4"]

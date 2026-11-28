@@ -155,10 +155,12 @@ export function ChordGrid({ chart, shift, keyPc, active, activeBeat = null, cued
                   const ref: BarRef = { part, section: index, bar };
                   const parsed = parseBar(text, chart.beatsPerBar);
                   const tokens = barTokens(text);
-                  const starts = tokenBeats(tokens.length, chart.beatsPerBar);
+                  // A bar in its own meter ("2/4 G7") is that many beats long, and says so.
+                  const length = parsed.beats ?? chart.beatsPerBar;
+                  const starts = tokenBeats(tokens.length, length);
                   // Tokens that don't fall on beats (three in a 4/4 bar) share the bar evenly instead.
                   const offBeat = starts.some((b) => !Number.isInteger(b));
-                  const columns = offBeat ? tokens.length : chart.beatsPerBar;
+                  const columns = offBeat ? tokens.length : length;
                   // Slashes already show the beats; the grid places chords that have none between them.
                   const onBeats = tokens.length > 1 && !tokens.includes(BEAT);
                   const isActive = sameRef(active, ref);
@@ -180,9 +182,10 @@ export function ChordGrid({ chart, shift, keyPc, active, activeBeat = null, cued
                       key={bar}
                       style={{ "--beats": columns } as CSSProperties}
                       {...press(ref)}
-                      aria-label={`${barName(numbered, introBars)}${hideChords ? "" : `: ${parsed.repeat ? "same chord" : parsed.chords.map((c) => c.symbol).join(", ")}`}. Play from here.`}
+                      aria-label={`${barName(numbered, introBars)}${parsed.beats !== undefined ? `, ${parsed.beats}/4` : ""}${hideChords ? "" : `: ${parsed.repeat ? "same chord" : parsed.chords.map((c) => c.symbol).join(", ")}`}. Play from here.`}
                     >
                       {i === 0 && number !== null && <span className="bar-number">{number}</span>}
+                      {parsed.beats !== undefined && <span className="bar-meter">{parsed.beats}/4</span>}
                       {parsed.repeat ? (
                         <svg className="simile" viewBox="0 0 24 24" aria-hidden="true">
                           <line x1="5" y1="20" x2="19" y2="4" />

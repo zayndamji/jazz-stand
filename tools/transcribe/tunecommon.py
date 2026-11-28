@@ -2,9 +2,20 @@
 chords per bar slot, and note spelling from the chord and the key.
 
 A layout chart is the tune's chart reduced to one pickup bar (`intro.bars[0]`) and one chorus of form sections, in the
-site's chart format (`beatsPerBar`, bars of chords and "/" slots, `key`).
+site's chart format (`beatsPerBar`, bars of chords and "/" slots, `key`). A bar may name its own meter as its first
+token, as on the site ("2/4 G7": two beats in a 4/4 tune); every script places bars by their own lengths
+(`Layout.downbeat`, `Layout.locate`), so a section's beat grid runs on unbroken through it.
 """
-import json
+import json, re
+
+METER = re.compile(r"^([1-7])/4$")
+
+
+def meter_of(text):
+    """(beats, chord text) of a bar: its own meter's beats when its first token names one ("2/4 G7"), else None."""
+    toks = text.split()
+    m = METER.match(toks[0]) if toks else None
+    return (int(m.group(1)), " ".join(toks[1:])) if m else (None, text)
 
 NAT = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
 LETTERS = "CDEFGAB"
@@ -30,8 +41,30 @@ class Layout:
         self.section_starts = starts
 
     def bar_text(self, k):
-        """Chord text of section bar k: 0 is the pickup bar, 1 the form's first bar, wrapping each chorus."""
+        """Chord text of section bar k (with its own meter, if any): 0 is the pickup bar, 1 the form's first bar,
+        wrapping each chorus."""
         return self.pickup if k <= 0 else self.form[(k - 1) % self.form_len]
+
+    def bar_beats(self, k):
+        """Beats in section bar k: its own meter, else the chart's."""
+        return meter_of(self.bar_text(k))[0] or self.beats
+
+    def downbeat(self, k):
+        """Beats from bar 1's downbeat (the section's beat 0) to section bar k's: -bar_beats(0) for the pickup bar.
+        In one meter, beats x (k - 1)."""
+        if k <= 0: return -self.bar_beats(0)
+        if not hasattr(self, "_starts"):
+            self._starts = [0]
+            for j in range(1, self.form_len + 1): self._starts.append(self._starts[-1] + self.bar_beats(j))
+        c, r = divmod(k - 1, self.form_len)
+        return c * self._starts[-1] + self._starts[r]
+
+    def locate(self, b):
+        """(section bar, beat in it) of section beat b (beat 0 = bar 1's downbeat); before the pickup bar is bar 0."""
+        if b < 0: return 0, b + self.bar_beats(0)
+        k = 1
+        while self.downbeat(k + 1) <= b: k += 1
+        return k, b - self.downbeat(k)
 
     def chords(self, k):
         """[(beat, symbol)] of section bar k, as the site lays a bar out."""
@@ -48,7 +81,10 @@ class Layout:
 
 def bar_chords(text, beats):
     """[(beat, symbol)] for a bar's text in the site's format: one chord for the bar, one token per beat ("/" holds
-    the chord before), two chords split the bar (3+2 in 5/4), or "%" for the bar before (callers pass real text)."""
+    the chord before), two chords split the bar (3+2 in 5/4), or "%" for the bar before (callers pass real text). A bar
+    in its own meter ("2/4 G7") places its chords in its own beats."""
+    own, text = meter_of(text)
+    beats = own or beats
     toks = text.split()
     if len(toks) == 1: return [(0, toks[0])]
     if len(toks) == beats: return [(i, t) for i, t in enumerate(toks) if t != "/"]
@@ -138,3 +174,11 @@ class Sheet:
     def chord_at(self, bar, beat):
         """The chord sounding at a beat of a printed bar (from 1)."""
         return [s for b, s in bar_chords(self.bars[bar - 1], self.beats) if b <= beat + 1e-6][-1]
+
+    def bar_beats(self, bar):
+        """Beats in a printed bar (from 1): its own meter, else the chart's."""
+        return meter_of(self.bars[bar - 1])[0] or self.beats
+
+    def start(self, bar):
+        """Beats from printed bar 1's downbeat to this printed bar's (from 1), each bar by its own length."""
+        return sum(self.bar_beats(b) for b in range(1, bar))

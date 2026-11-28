@@ -392,6 +392,18 @@ input:disabled {
   font-variant-numeric: tabular-nums;
 }
 
+/* A bar in its own meter ("2/4" in a 4/4 tune), marked at its top right as a printed chart does. */
+.bar-meter {
+  position: absolute;
+  top: 3px;
+  right: 6px;
+  font-size: 10px;
+  line-height: 1;
+  font-weight: 600;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .chord {
   font-family: var(--music-font);
   display: flex;

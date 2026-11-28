@@ -190,7 +190,7 @@ export function melodyEvents(chart: Chart, bars: TimelineBar[], measures: Melody
     const warp = swingWarp(notes, typeof feel.swing === "function" ? feel.swing(bar) : (feel.swing ?? 0.5));
     let last: { start: number; time: number } | undefined;
     for (const note of notes) {
-      const length = continues ? note.length : Math.min(note.length, chart.beatsPerBar - note.start);
+      const length = continues ? note.length : Math.min(note.length, (bar.beats ?? chart.beatsPerBar) - note.start);
       if (length <= 0) continue;
       const start = warp(note.start);
       const played = warp(note.start + length) - start;

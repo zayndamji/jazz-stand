@@ -16,7 +16,6 @@ import numpy as np
 sys.path.insert(0, __import__("os").path.dirname(__import__("os").path.abspath(__file__)))
 from tunecommon import Sheet, spell as spell_note
 XML, FIRST, NB, SHEET = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), Sheet(sys.argv[4])
-BEATS = SHEET.beats
 STEP = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
 g = json.load(open("beats.json")); B = np.array(g["pickup"] + g["beats"] + g["after"]); OFF = len(g["pickup"])
 beat_of = lambda t: float(np.interp(t, B, np.arange(len(B))) - OFF)
@@ -53,7 +52,7 @@ def fix(m):
         nxt = notes[k + 1].group(0) if k + 1 < len(notes) else ""
         if "<chord/>" in nxt: continue
         midi = 12 * (int(p.group(3)) + 1) + STEP[p.group(1)] + int(p.group(2) or 0)
-        nb = BEATS * (num - FIRST - 1) + start
+        nb = SHEET.start(num) - SHEET.start(FIRST + 1) + start      # the section's beat (0 = its bar 1's downbeat)
         exp = nb + local_offset(nb)
         cand = [x for x in pt if x["p"] == midi and abs(x["b"] - exp) < 0.25]
         if not cand: continue
@@ -62,7 +61,7 @@ def fix(m):
                            and (x["p"] == midi + 12 or 65 <= x["p"] < midi)
                            and (any(abs(y["t"] - x["t"]) < 0.06 and y["p"] == x["p"] for y in bp) or x["a"] >= 0.8 * main["a"])})
         for q in partners:
-            st, al, oc = spell_note(q, SHEET.chord_at(num, min(start, BEATS - 0.01)), SHEET)
+            st, al, oc = spell_note(q, SHEET.chord_at(num, min(start, SHEET.bar_beats(num) - 0.01)), SHEET)
             c = re.sub(r"<pitch>.*?</pitch>", f"<pitch><step>{st}</step>{f'<alter>{al}</alter>' if al else ''}<octave>{oc}</octave></pitch>", n, flags=re.S)
             c = re.sub(r'<tie type="(start|stop)"/>', "", c)
             c = re.sub(r"<notations>.*?</notations>", "", c, flags=re.S)

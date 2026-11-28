@@ -907,7 +907,8 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
     const spellFor = (t: number) => spellingPc((chartKeyPc + fold(t + instrument.offset) + 12) % 12, minor);
     const symbol = transposeSymbol(slot.chord.symbol, fold(instrument.offset), spellFor(nowBar.transpose));
     const loopAt = position.schedule.loop;
-    const next = nextChord(position.schedule.bars, nowBar.index, position.beat, 2, loopAt ? loopAt.start / chart.beatsPerBar : null);
+    const loopBar = loopAt ? position.schedule.bars.findIndex((b) => b.startBeat >= loopAt.start) : -1;
+    const next = nextChord(position.schedule.bars, nowBar.index, position.beat, 2, loopBar >= 0 ? loopBar : null);
     const nextSymbol = next ? transposeSymbol(next.chord.symbol, fold(instrument.offset), spellFor(next.transpose)) : null;
     // The next chord picks the scale for a dominant that resolves to minor (Phrygian dominant).
     const scale = chordScale(parseChord(symbol), symbol.match(/^[A-G][#b]?/)![0], spellFor(nowBar.transpose), nextSymbol ? parseChord(nextSymbol) : null);

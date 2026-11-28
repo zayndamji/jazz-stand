@@ -1,11 +1,11 @@
-import { isMinorKey, keyPitchClass, spellingPc } from "../chart/chords";
+import { barLength, isMinorKey, keyPitchClass, spellingPc } from "../chart/chords";
 import type { Chart } from "../chart/types";
 import { STYLES } from "../styles";
 import type { Feel, NoteEvent, Style, Track, Variation } from "../styles/types";
 import { fitUnderMelody, melodyEvents, melodySwing, type MelodyMode, type MelodyNote } from "./melody";
 import { inSpan, performanceEvents, type Performance } from "./performance";
 import { applyTrading, markTrading, type TradeMode } from "./trading";
-import { buildTimeline, keyCycle, loopedChoruses, playOrder, rangeOrder, sameRef, sectionOrder, tonicItem, type BarRange, type BarRef, type PlayItem, type TimelineBar } from "./timeline";
+import { barAtBeat, barBeats, buildTimeline, keyCycle, loopedChoruses, playOrder, rangeOrder, sameRef, sectionOrder, tonicItem, type BarRange, type BarRef, type PlayItem, type TimelineBar } from "./timeline";
 
 export type Repeat = number | "loop";
 
@@ -203,7 +203,9 @@ export function buildSchedule(chart: Chart, style: Style, opts: PlaybackOptions)
     final: false,
   }));
   for (const bar of countIn) bar.transpose = full[startAt]?.transpose ?? opts.transpose;
-  const music = full.slice(startAt).map((b, i) => ({ ...b, index: i + countInBars, startBeat: (i + countInBars) * beatsPerBar }));
+  // Bars keep their own lengths (a "2/4" bar is two beats): each starts where the one before it ends.
+  const from = full[startAt]?.startBeat ?? 0;
+  const music = full.slice(startAt).map((b, i) => ({ ...b, index: i + countInBars, startBeat: countInBars * beatsPerBar + b.startBeat - from }));
   // A section's own style plays only when the tune plays in its own style; then every bar says which it plays in,
   // the count-in taking the first bar's (a pickup into the first bar belongs to that style).
   for (const b of music) b.style = own && b.style && STYLES[b.style] ? b.style : style.id;
@@ -211,7 +213,7 @@ export function buildSchedule(chart: Chart, style: Style, opts: PlaybackOptions)
   const bars = [...countIn, ...music];
 
   const beats: BeatMark[] = bars.flatMap((bar) =>
-    Array.from({ length: beatsPerBar }, (_, beat) => ({
+    Array.from({ length: barBeats(bar, beatsPerBar) }, (_, beat) => ({
       time: bar.startBeat + beat,
       bar: bar.index,
       beat,
@@ -219,13 +221,15 @@ export function buildSchedule(chart: Chart, style: Style, opts: PlaybackOptions)
       click: !bar.countIn || countInClick(beatsPerBar, bar.index, countInBars, beat),
     })),
   );
-  const totalBeats = bars.length * beatsPerBar;
-  const loop = loopFrom >= 0 ? { start: (loopFrom - startAt + countInBars) * beatsPerBar, end: totalBeats } : null;
+  const last = bars.at(-1);
+  const totalBeats = last ? last.startBeat + barBeats(last, beatsPerBar) : 0;
+  const loopBar = loopFrom - startAt + countInBars;
+  const loop = loopFrom >= 0 ? { start: bars[loopBar]?.startBeat ?? totalBeats, end: totalBeats } : null;
   // Where one pass of a loop ends and the next begins: every repeating copy's first beat (the Transport reaches the first one on its way in and on every wrap).
   const passes: number[] = [];
   if (loop) {
-    const unit = (totalBeats - loop.start) / cycle;
-    for (let i = 0; i < cycle; i++) passes.push(loop.start + i * unit);
+    const unit = (bars.length - loopBar) / cycle;
+    for (let i = 0; i < cycle; i++) passes.push(bars[loopBar + i * unit]?.startBeat ?? loop.start);
   }
 
   const band = bandFor(chart, style);
@@ -238,7 +242,7 @@ export function buildSchedule(chart: Chart, style: Style, opts: PlaybackOptions)
   const perf = opts.performance ?? null;
   const solo = perf ? inSpan(chart, perf.data) : () => false;
   // The band's piano lays out where the soloist's own left hand comps.
-  if (perf?.leftHand) events = events.filter((e) => e.track !== "piano" || !solo(barAt(bars, e.time + 0.05)));
+  if (perf?.leftHand) events = events.filter((e) => e.track !== "piano" || !solo(barAtBeat(bars, e.time + 0.05)));
   if (melody) {
     // The head choruses are the first and, when the song ends, the last (as `playOrder` has it). A looped
     // section or range plays the melody on every pass, since looping a section is how the head is learned.
@@ -261,18 +265,6 @@ export function buildSchedule(chart: Chart, style: Style, opts: PlaybackOptions)
   events = holdFinalChord(events, bars, totalBeats, tempo);
   const parts: Track[] = [...band, ...(melody ? (["melody"] as const) : []), ...(perf?.leftHand ? (["left"] as const) : [])];
   return { bars, events, beats, totalBeats, beatsPerBar, loop, passes, cycle, mix: mixFor(chart, style), band: parts };
-}
-
-/** The bar playing at a beat (the last bar for a beat past the end). */
-function barAt(bars: TimelineBar[], beat: number): TimelineBar {
-  let lo = 0;
-  let hi = bars.length - 1;
-  while (lo < hi) {
-    const mid = (lo + hi + 1) >> 1;
-    if (bars[mid].startBeat <= beat) lo = mid;
-    else hi = mid - 1;
-  }
-  return bars[lo];
 }
 
 /**
@@ -310,7 +302,8 @@ export function ritardFor(schedule: Pick<Schedule, "bars" | "loop" | "beatsPerBa
   const depth = ritardDepth(bpm);
   if (schedule.loop || !last?.final || depth <= 0) return null;
   const music = schedule.bars.find((b) => !b.countIn)?.startBeat ?? last.startBeat;
-  const from = Math.max(music, last.startBeat - (bpm >= 160 ? 2 : 1) * schedule.beatsPerBar);
+  const back = schedule.bars.at(bpm >= 160 ? -3 : -2) ?? last;
+  const from = Math.max(music, back.startBeat);
   return from < last.startBeat ? { from, to: last.startBeat, factor: 1 - depth } : null;
 }
 
@@ -365,8 +358,12 @@ export function holdFinalChord(events: NoteEvent[], bars: TimelineBar[], totalBe
  * every chorus, the ending (or the held tonic bar without one), and two beats for the last chord. For the readout's duration.
  */
 export function performanceBeats(chart: Chart, opts: { choruses: number; countInBars: number; intro?: boolean; ending?: boolean }): number {
-  const bars = playOrder(chart, opts.choruses, opts.intro !== false, opts.ending !== false, true).length;
-  return (opts.countInBars + bars) * chart.beatsPerBar + 2;
+  const sectionOf = (i: PlayItem) => (i.ref.part === "intro" ? chart.intro : i.ref.part === "ending" ? chart.ending?.[i.ref.section] : chart.form[i.ref.section]);
+  const beats = playOrder(chart, opts.choruses, opts.intro !== false, opts.ending !== false, true).reduce(
+    (sum, i) => sum + (i.tonic ? chart.beatsPerBar : barLength(sectionOf(i)?.bars[i.ref.bar] ?? "", chart.beatsPerBar)),
+    0,
+  );
+  return opts.countInBars * chart.beatsPerBar + beats + 2;
 }
 
 /**
@@ -429,7 +426,7 @@ export function bandFor(chart: Chart, style: Style): Track[] {
  */
 export function restInBreaks(events: NoteEvent[], bars: TimelineBar[], beatsPerBar: number): NoteEvent[] {
   if (!bars.some((b) => b.rest)) return events;
-  const barAt = (time: number) => bars[Math.min(bars.length - 1, Math.max(0, Math.floor(time / beatsPerBar + 0.03)))];
+  const barAt = (time: number) => barAtBeat(bars, time + 0.03 * beatsPerBar);
   const starts = bars.filter((b, i) => b.rest && !bars[i - 1]?.rest).map((b) => b.startBeat);
   const out: NoteEvent[] = [];
   for (const e of events) {
@@ -456,8 +453,8 @@ const STYLE_OVERLAP = 0.02;
 export function playStyles(bars: TimelineBar[], style: Style, feel: Feel, beatsPerBar: number, band?: Track[]): NoteEvent[] {
   const idOf = (b: TimelineBar) => b.style ?? style.id;
   const ids = [...new Set(bars.map(idOf))];
-  if (ids.length === 1 && ids[0] === style.id) return style.generate(bars, 7, feel);
-  const barAt = (time: number) => bars[Math.min(bars.length - 1, Math.max(0, Math.floor(time / beatsPerBar + 0.03)))];
+  if (ids.length === 1 && ids[0] === style.id) return inOwnMeters(style, bars, feel, beatsPerBar);
+  const barAt = (time: number) => barAtBeat(bars, time + 0.03 * beatsPerBar);
   // Where the style changes after each bar: the first beat of the next bar in another style.
   const change: number[] = [];
   for (let i = bars.length - 1; i >= 0; i--) change[i] = i + 1 < bars.length && idOf(bars[i + 1]) !== idOf(bars[i]) ? bars[i + 1].startBeat : (change[i + 1] ?? Infinity);
@@ -465,7 +462,7 @@ export function playStyles(bars: TimelineBar[], style: Style, feel: Feel, beatsP
   for (const id of ids) {
     const s = STYLES[id] ?? style;
     const parts = band ?? s.band;
-    for (const e of s.generate(bars, 7, feel)) {
+    for (const e of inOwnMeters(s, bars, feel, beatsPerBar)) {
       const bar = barAt(e.time);
       if (idOf(bar) !== id || !parts.includes(e.track)) continue;
       const stop = change[bar.index] + STYLE_OVERLAP;
@@ -473,6 +470,36 @@ export function playStyles(bars: TimelineBar[], style: Style, feel: Feel, beatsP
       const db = (s.mix?.[e.track] ?? 0) - (style.mix?.[e.track] ?? 0);
       out.push(db || duration !== e.duration ? { ...e, duration, ...(db ? { gain: (e.gain ?? 1) * 10 ** (db / 20) } : {}) } : e);
     }
+  }
+  return out.sort((a, b) => a.time - b.time);
+}
+
+/** A note played this much ahead of a barline belongs to the bar after it (`playStyles`, `inOwnMeters`). */
+const EARLY = 0.12;
+
+/**
+ * A style's notes over bars that may name their own meter ("2/4 G7"): the styles write every bar in the chart's
+ * meter, so they play a timeline whose bars all have that length, and each note then moves to its bar's real
+ * start. A shorter bar plays the start of its usual bar: what starts past its end (less the `EARLY` a note may
+ * anticipate the next bar by) goes, and a note held past its end stops there (drums ring on). A longer bar plays
+ * its usual bar and rests for the beats after. With every bar in the chart's meter the style plays as it is.
+ */
+export function inOwnMeters(style: Style, bars: TimelineBar[], feel: Feel, beatsPerBar: number): NoteEvent[] {
+  if (!bars.some((b) => b.beats !== undefined && b.beats !== beatsPerBar)) return style.generate(bars, 7, feel);
+  const padded = bars.map((b, i) => ({ ...b, startBeat: i * beatsPerBar, beats: undefined }));
+  const out: NoteEvent[] = [];
+  for (const e of style.generate(padded, 7, feel)) {
+    const i = Math.min(bars.length - 1, Math.max(0, Math.floor((e.time + EARLY) / beatsPerBar)));
+    const offset = e.time - i * beatsPerBar;
+    const length = barBeats(bars[i], beatsPerBar);
+    if (offset >= length - EARLY && offset > 0) continue;
+    const time = bars[i].startBeat + offset;
+    // Where the note would stop: held into a later bar, it stops at that bar's real point, or at the end of a short bar.
+    const end = e.time + e.duration;
+    const j = Math.min(bars.length - 1, Math.max(i, Math.floor(end / beatsPerBar)));
+    const stop = bars[j].startBeat + Math.min(end - j * beatsPerBar, barBeats(bars[j], beatsPerBar));
+    const duration = e.track === "drums" ? e.duration : Math.max(0.05, stop - time);
+    out.push({ ...e, time, duration });
   }
   return out.sort((a, b) => a.time - b.time);
 }

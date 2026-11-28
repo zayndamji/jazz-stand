@@ -83,7 +83,9 @@ export interface Section {
    * One string per bar. Chords are separated by spaces and split the bar
    * evenly ("Em7/A A7" is two beats each). "/" holds the chord before it for
    * one slot ("Am7 / / Fmaj7" changes on beat 4). "%" alone repeats the
-   * previous chord without a new attack.
+   * previous chord without a new attack. A bar of another length starts with its
+   * meter ("2/4 G7": two beats in a 4/4 tune, as a record's extra half bar); the
+   * band plays the start of its usual bar there.
    */
   bars: string[];
   /** Times the section is played in a row (a tag played twice). Default 1. */
@@ -123,4 +125,6 @@ export interface ChordSlot {
 export interface ParsedBar {
   chords: ChordSlot[];
   repeat: boolean;
+  /** The bar's own length in beats when it names a meter ("2/4 G7"); left out in the chart's meter. */
+  beats?: number;
 }

@@ -22,7 +22,8 @@ A new song
    record's low end in every section before going on. A stem made from the record is sample-exact; another file
    (a maintainer's own stem) needs aligning: chroma windows, then attack cross-correlation fitted to a line (timemap.json).
 3. Layout charts in the tune folder: the chart reduced to a pickup bar (intro.bars[0]) and one chorus of form sections
-   (solo-layout.json; head-layout.json when the head's pickup bar differs).
+   (solo-layout.json; head-layout.json when the head's pickup bar differs). A bar of another length starts with its
+   meter, as in the chart ("2/4 G7": a record's extra half bar); every script places bars by their own lengths.
 4. Measure the record first: chorus length, key, meter, form, chorus starts.
 5. Per section (solo, in-head, out-head) an evidence folder tunes/<id>/analysis/<section>/, holding piano-solo.wav, the piano
    stem cut at T0 seconds (ffmpeg -ss T0 -t LEN -ac 1 -ar 44100):
@@ -42,6 +43,10 @@ A new song
      copy OUTDIR/<head>/beats.json into each head's folder. A ritardando ending: ending_grid.py BEATS.json BEATS_PER_BAR
      TRUSTED ANCHOR... (the tracked beats to bar TRUSTED + 1, then each bar slowing to its downbeat anchor; the section
      then builds with "smooth": false).
+   - A grid whose bars change later (a bar found to be 2/4, an ending re-anchored): write the new beats.json, then
+     regrid.py in the section's folder works every stored beat out again from its time (the line's files, attacks.json).
+     Corrections already reviewed keep their notes at the same beats of the record: re-label them by beat, through the
+     time where the grid itself moved. ending_grid.py takes LAYOUT=<layout chart> when a bar has its own meter.
    - T0=<cut> hands.py notes.json rh.json ; hands.py notes-pt.json rh-pt.json ; merge.py ; flux.py ; rescue.py
      (RH_LOW, RH_HIGH, LINE_LOW set the soloist's register; defaults suit a jazz pianist's right hand. Where his left
      hand voices up to E4 or F4 under a sparse right hand, LINE_LOW=67 keeps the voicings' tops out of the line)
@@ -70,6 +75,7 @@ Scripts
   make_head_t16.py: head text to MusicXML (t16, 32, t32, chords). rh_chords.py: a chordal section's octaves and voicings.
   perform.py: every note as played into performance.json (NB, SKIP0, SMOOTH, LH_TOP, LH_LOW). lh_staff.py: the left
   hand on a bass staff.
-- beats.py, downbeat.py, head_beats.py, head_grid.py, ending_grid.py: beat grids. pt.py, bp.py: note models. hands.py, merge.py,
+- beats.py, downbeat.py, head_beats.py, head_grid.py, ending_grid.py: beat grids; regrid.py: stored beats again after a
+  grid changes. pt.py, bp.py: note models. hands.py, merge.py,
   flux.py, rescue.py: the right-hand line. review.py, evidence.py, report.py, compare.py, show.py, fix.py, cover.py: review and
   checks. balance.py: the hands' balance against the record.

@@ -49,7 +49,7 @@ Each tune is a folder in `tunes/<id>/` (gitignored). The folder name is the tune
 }
 ```
 
-- Bars: chords split the bar evenly (`"Em7/A A7"`), a `/` holds the chord for a beat (`"Am7 / / Fmaj7"` changes on beat 4), and `"%"` repeats the last bar.
+- Bars: chords split the bar evenly (`"Em7/A A7"`), a `/` holds the chord for a beat (`"Am7 / / Fmaj7"` changes on beat 4), and `"%"` repeats the last bar. A bar of another length starts with its meter: `"2/4 G7"` is two beats in a 4/4 tune (a record's extra half bar). The band plays the start of its usual bar there, and the chart marks it; in a typed head, start that bar's line with `2/4` too.
 - Chord symbols take the usual spellings: `Bø7`, `C°7`, `C-^7`, `G7(b9,b13)`, `G7alt`, `D7sus2`.
 - Sections: a section can name its own style, for tunes that change feel (`{ "label": "B", "style": "swing", "bars": [...] }` in a Latin tune), `"break": true` stops the band for a solo break, and `"play"` keeps a section to the head choruses (`"head"`), the solos (`"solos"`), the first chorus (`"first"`, an interlude into the solos) or the last (`"last"`, an out-head played differently from the in-head). At the top level, `"soloStyle"` plays the solo choruses in another style and `"soloOrder"` reorders their sections.
 - Key: store every tune in its original concert key (a B♭ part in D is a tune in C). Write minor keys with an `m` (`"Em"`).

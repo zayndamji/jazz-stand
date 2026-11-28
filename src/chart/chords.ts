@@ -170,24 +170,40 @@ export function minorKeyTensions(c: ParsedChord, next: ParsedChord | null | unde
 /** Holds the chord before it for one slot, as lead sheets write "Am7 / / Fmaj7". */
 export const BEAT = "/";
 
+/** A bar's own meter, written as its first token ("2/4 G7"): a bar of another length inside the chart's meter. */
+const METER = /^([1-7])\/4$/;
+
+/** The beats of a bar that names its own meter ("2/4 G7" is two), else undefined: the chart's meter. */
+export function barMeter(text: string): number | undefined {
+  const first = text.trim().split(/\s+/)[0] ?? "";
+  const m = METER.exec(first);
+  return m ? Number(m[1]) : undefined;
+}
+
+/** How many beats a bar lasts: its own meter when it names one, else the chart's. */
+export const barLength = (text: string, beatsPerBar: number) => barMeter(text) ?? beatsPerBar;
+
 /**
- * Parse one bar string from a chart ("D", "Em7/A A7", "Am7 / / Fmaj7", "%").
+ * Parse one bar string from a chart ("D", "Em7/A A7", "Am7 / / Fmaj7", "%", "2/4 G7").
  * Tokens split the bar evenly; a "/" token takes a slot without a new chord.
  * In 3/4 a bar has three beat slots, so two tokens are two beats then one (the
  * jazz waltz convention: "Dm7 G7" is Dm7 on 1 and G7 on 3). In 5/4 two tokens are
  * three beats then two, the 3+2 the meter is felt in ("Ebm Bbm7" changes on beat 4).
+ * A bar that starts with its own meter ("2/4 G7", a bar of two beats in a 4/4 tune) lasts that many beats
+ * (`beats`), its chords placed in it the same way.
  */
 export function parseBar(text: string, beatsPerBar: number): ParsedBar {
+  const own = barMeter(text);
   const tokens = barTokens(text);
   if (tokens.length === 0 || (tokens.length === 1 && tokens[0] === "%")) {
-    return { chords: [], repeat: true };
+    return { chords: [], repeat: true, ...(own !== undefined && { beats: own }) };
   }
-  const beats = tokenBeats(tokens.length, beatsPerBar);
+  const beats = tokenBeats(tokens.length, own ?? beatsPerBar);
   const chords: ChordSlot[] = [];
   tokens.forEach((symbol, i) => {
     if (symbol !== BEAT) chords.push({ symbol, beat: beats[i] });
   });
-  return { chords, repeat: false };
+  return { chords, repeat: false, ...(own !== undefined && { beats: own }) };
 }
 
 /** The beat (from 0) each of a bar's tokens starts on: evenly, except two tokens in 3/4 (2+1) and 5/4 (3+2). */
@@ -197,9 +213,10 @@ export function tokenBeats(count: number, beatsPerBar: number): number[] {
   return Array.from({ length: count }, (_, i) => (split ? i * split : i * step));
 }
 
-/** The tokens of a bar string, chords and "/" placeholders, in order. */
+/** The tokens of a bar string, chords and "/" placeholders, in order (a bar's own meter, "2/4", is not one). */
 export function barTokens(text: string): string[] {
-  return text.trim().split(/\s+/).filter(Boolean);
+  const tokens = text.trim().split(/\s+/).filter(Boolean);
+  return tokens.length && METER.test(tokens[0]) ? tokens.slice(1) : tokens;
 }
 
 export function prefersFlats(keyPc: number): boolean {

@@ -1,5 +1,5 @@
 import { isMinorKey, keyPitchClass, parseBar, parseChord, spellingPc, transposeSymbol, type ParsedChord } from "../chart/chords";
-import type { Chart, Section } from "../chart/types";
+import type { Chart, ParsedBar, Section } from "../chart/types";
 
 /** Where a bar sits on the chart, so the grid can light it up. */
 export interface BarRef {
@@ -43,6 +43,8 @@ export interface TimelineBar {
   /** Bar number from the start of playback, from 0 (count-in bars come first). */
   index: number;
   startBeat: number;
+  /** The bar's length in beats when it names its own meter ("2/4 G7"); left out in the chart's meter (`barBeats`). */
+  beats?: number;
   /** null for count-in bars. */
   ref: BarRef | null;
   /** 0 for count-in, intro and ending; 1 and up for each time through the form. */
@@ -76,6 +78,21 @@ export interface TimelineBar {
   style?: string;
   /** In a break (`Section.break`): the band rests. */
   rest?: boolean;
+}
+
+/** How many beats a playing bar lasts: its own meter (`TimelineBar.beats`), else the chart's. */
+export const barBeats = (bar: Pick<TimelineBar, "beats">, beatsPerBar: number) => bar.beats ?? beatsPerBar;
+
+/** The bar playing at a beat, by binary search on the bars' starts (the first bar for a beat before it, the last past the end). */
+export function barAtBeat<T extends Pick<TimelineBar, "startBeat">>(bars: T[], beat: number): T {
+  let lo = 0;
+  let hi = bars.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (bars[mid].startBeat <= beat) lo = mid;
+    else hi = mid - 1;
+  }
+  return bars[lo];
 }
 
 /** What to play, before chords are filled in. */
@@ -238,7 +255,8 @@ export function loopedChoruses(chart: Chart, first: number, count: number, withI
  * the intro is in the first chorus's key and the ending in the last one's.
  */
 export function buildTimeline(chart: Chart, items: PlayItem[], transpose: number, keyPc: number, step = 0): TimelineBar[] {
-  const beats = chart.beatsPerBar;
+  const meter = chart.beatsPerBar;
+  let start = 0;
   let previous: ParsedChord | null = null;
   // Contrast is against the first section played in the same chorus (solo choruses may start elsewhere).
   const firstLabel = new Map<number, string>();
@@ -250,7 +268,8 @@ export function buildTimeline(chart: Chart, items: PlayItem[], transpose: number
     const chorusOf = item.ref.part === "form" ? item.chorus : item.ref.part === "ending" ? lastChorus : 1;
     const barTranspose = chorusTranspose(transpose, step, chorusOf);
     const barKeyPc = step === 0 ? keyPc : spellingPc((chartPc + barTranspose + 120) % 12, minor);
-    const parsed = item.tonic ? { repeat: false, chords: [{ beat: 0, symbol: tonicChord(chart) }] } : parseBar(barText(chart, item.ref), beats);
+    const parsed: ParsedBar = item.tonic ? { repeat: false, chords: [{ beat: 0, symbol: tonicChord(chart) }] } : parseBar(barText(chart, item.ref), meter);
+    const beats = parsed.beats ?? meter;
     const chords: TimelineChord[] = [];
     if (parsed.repeat) {
       if (previous) chords.push({ beat: 0, length: beats, chord: previous, attack: false });
@@ -265,7 +284,9 @@ export function buildTimeline(chart: Chart, items: PlayItem[], transpose: number
     const section = sectionOf(chart, item.ref);
     const label = section?.label ?? "";
     const contrast = item.ref.part === "form" && label !== (firstLabel.get(item.chorus) ?? chart.form[0].label);
-    const bar: TimelineBar = { transpose: barTranspose, index, startBeat: index * beats, ref: item.ref, chorus: item.chorus, label, contrast, chords, countIn: false, final: !!item.tonic };
+    const bar: TimelineBar = { transpose: barTranspose, index, startBeat: start, ref: item.ref, chorus: item.chorus, label, contrast, chords, countIn: false, final: !!item.tonic };
+    start += beats;
+    if (beats !== meter) bar.beats = beats;
     if (item.tonic) bar.tonic = true;
     if (section?.style) bar.style = section.style;
     if (section?.break && !item.tonic) bar.rest = true;

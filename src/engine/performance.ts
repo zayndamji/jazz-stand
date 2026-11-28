@@ -152,7 +152,7 @@ export function performanceEvents(chart: Chart, bars: TimelineBar[], perf: Perfo
     const next = bars[i + 1];
     const continues = sounding(next) && numberOf(next!) === n! + 1;
     for (const note of notes) {
-      const length = continues ? note.length : Math.min(note.length, chart.beatsPerBar - note.beat);
+      const length = continues ? note.length : Math.min(note.length, (bar.beats ?? chart.beatsPerBar) - note.beat);
       if (length <= 0.02) continue;
       // Even dynamics still keep the hands' balance.
       const level = even ? { velocity: evenLevel(perf, note.hand) } : performedLevel(note.vel, perf, note.hand);

@@ -1,4 +1,4 @@
-import { BEAT, barTokens, parseBar, parseChord } from "../chart/chords";
+import { BEAT, barMeter, barTokens, parseBar, parseChord } from "../chart/chords";
 import { TEMPO, type Chart } from "../chart/types";
 
 /**
@@ -38,6 +38,8 @@ export function validateChart(chart: Chart): string[] {
       const bar = parseBar(text, chart.beatsPerBar);
       if (bar.repeat && first) errors.push(`section ${section.label} bar ${i + 1}: "%" with no chord before it`);
       const tokens = barTokens(text);
+      if (/^\d+\/\d+$/.test(text.trim().split(/\s+/)[0] ?? "") && barMeter(text) === undefined) errors.push(`section ${section.label} bar ${i + 1}: a bar's own meter must be 1/4 to 7/4`);
+      if (barMeter(text) !== undefined && !tokens.length) errors.push(`section ${section.label} bar ${i + 1}: a meter with no chord`);
       if (tokens[0] === BEAT && first) errors.push(`section ${section.label} bar ${i + 1}: "/" with no chord before it`);
       if (chart.beatsPerBar === 3 && tokens.length > 3) errors.push(`section ${section.label} bar ${i + 1}: a 3/4 bar has at most three chords or slashes`);
       if (chart.beatsPerBar === 5 && (tokens.length === 3 || tokens.length === 4 || tokens.length > 5)) errors.push(`section ${section.label} bar ${i + 1}: a 5/4 bar has one, two (3+2) or five chords or slashes`);
