@@ -3,12 +3,15 @@ Every script takes the tune's meter, form and key from its charts (tunecommon.py
 A tune's evidence lives in its own gitignored folder, tunes/<id>/analysis/<section>/; audio and model weights never go in git.
 Site format: the main README, "Adding a solo transcription".
 
-Setup (once a session; delete after, the disk is nearly full)
+Setup (once; both environments stay between songs, gitignored)
 - Stem splitter: tools/stem-splitter (its README; committed, its own venv). Demucs runs on CPU on this Mac (MPS fails).
-- Note models: a venv in the session scratchpad with torch, librosa, demucs; piano_transcription_inference and
-  basic-pitch installed with --no-deps, plus torchlibrosa mido audioread matplotlib onnxruntime pretty_midi mir_eval
-  resampy (basic-pitch's own deps fail to build on Python 3.12). The piano model's weights (172 MB):
-  https://zenodo.org/record/4034264/files/CRNN_note_F1%3D0.9677_pedal_F1%3D0.9186.pth?download=1 ; pt.py takes the path.
+- Note models: their own venv here (.venv), Python 3.12, versions pinned in requirements.txt; piano_transcription_inference
+  and basic-pitch go in with --no-deps (basic-pitch's own deps fail to build on Python 3.12; it runs on onnxruntime):
+    python3.12 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt
+    .venv/bin/python -m pip install --no-deps piano_transcription_inference==0.0.6 basic-pitch==0.4.0
+  The piano model's weights (172 MB) go in weights/piano.pth, where pt.py looks by default:
+    mkdir -p weights && curl -L -o weights/piano.pth "https://zenodo.org/record/4034264/files/CRNN_note_F1%3D0.9677_pedal_F1%3D0.9186.pth?download=1"
+  Run the scripts that need the models or librosa with tools/transcribe/.venv/bin/python.
 
 A new song
 1. Tune folder tunes/<id>/: the record (from sources.txt), chart.json with "transcription": {soloist, instrument,
@@ -20,7 +23,7 @@ A new song
 4. Measure the record first: chorus length, key, meter, form, chorus starts.
 5. Per section (solo, in-head, out-head) an evidence folder tunes/<id>/analysis/<section>/, holding piano-solo.wav, the piano
    stem cut at T0 seconds (ffmpeg -ss T0 -t LEN -ac 1 -ar 44100):
-   - python3 tools/transcribe/pt.py piano-solo.wav WEIGHTS notes-pt.json T0 ; bp.py piano-solo.wav T0 notes.json (venv; run
+   - pt.py piano-solo.wav notes-pt.json T0 ; bp.py piano-solo.wav T0 notes.json (with .venv/bin/python; run
      every script from the section's folder, by its path in tools/transcribe/)
    - Beat grid. Solo: demucs drums and bass of the record; beats.py STEMS LAYOUT T_START T_END [SHIFT] [CHORUSES],
      downbeat.py STEMS LAYOUT (rerun beats.py with the winning SHIFT); map the grid into the stem's time if it's offset.
@@ -42,7 +45,7 @@ A new song
    then python3 tools/transcribe/balance.py tunes/<id> balance-full --write, rebuild, record again and run without --write: dynamics near x1.00,
    the left hand near 0 dB against the right. Delete the takes.
 10. Checks: the site plays, the lead sheet renders; per-bar timing (no run of bars all ahead or all behind); the
-    numbers in the tune's notes.md. Delete audio cuts, stems, the venv and the weights.
+    numbers in the tune's notes.md. Delete audio cuts and stems (the venvs and the weights stay).
 
 Scripts
 - tunecommon.py: Layout (a layout chart), Sheet (chart.json's printed bars), bar_chords, spell (by chord and key).
