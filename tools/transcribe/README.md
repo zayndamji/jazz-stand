@@ -27,7 +27,9 @@ A new song
 5. Per section (solo, in-head, out-head) an evidence folder tunes/<id>/analysis/<section>/, holding piano-solo.wav, the piano
    stem cut at T0 seconds (ffmpeg -ss T0 -t LEN -ac 1 -ar 44100):
    - pt.py piano-solo.wav notes-pt.json T0 ; bp.py piano-solo.wav T0 notes.json (with .venv/bin/python; run
-     every script from the section's folder, by its path in tools/transcribe/)
+     every script from the section's folder, by its path in tools/transcribe/). With a bass on the record, also the
+     bass stem cut at the same T0: pt.py bass-cut.wav notes-bass.json T0 (perform.py then drops the left hand's low
+     notes the bass plays at the same time: bleed).
    - Beat grid. Solo: the record's drums and bass (STEMS holds drums.wav and bass.wav); BPM=<about the record's tempo>
      beats.py STEMS LAYOUT T_START T_END [SHIFT] [CHORUSES], then RECORD=<record> downbeat.py STEMS LAYOUT (rerun
      beats.py with the winning SHIFT). The root-on-beat-1 test fails where the bass holds a note over the downbeat (a
@@ -50,7 +52,9 @@ A new song
 8. Review bar by bar: evidence.py LAYOUT FROM TO [MINPITCH] and report.py LAYOUT rh-filled.json FROM TO in the section's
    folder; write whole bars with reasons into its corrections file (bar 0 = pickup bar, starts and lengths in beats from
    the barline; fix.py helps); rebuild. Rules: both models over one; a note only the piano model hears an octave over
-   one both hear is its doubling; then the line's continuity; then the written melody.
+   one both hear is its doubling; then the line's continuity; then the written melody. Notes above C7 only the piano
+   model can hear (basic-pitch stops there). Starts snap to 24ths of a beat: eighths, sixteenths, triplets,
+   sextuplets, 32nds (k/8) and a ballad's fastest runs as 32nd triplets (k/12, twelve to a beat).
 9. Hand balance against the record (pianists): on the dev server, the tune open, Mute on, More > Mix: Solo on "Right
    hand" and "Left hand", Timing and Dynamics "As played"; Home, Play, then in the page
    window.RECORD_SECONDS = <length + 10>; window.RECORD_NAME = 'balance-full'; eval(await (await fetch('/scripts/record-site.js')).text())
@@ -62,7 +66,7 @@ A new song
 Scripts
 - tunecommon.py: Layout (a layout chart), Sheet (chart.json's printed bars), bar_chords, spell (by chord and key).
 - build.py: the whole build from transcription.json. to_head2.py: a section's line into head-text bars (NB, LABEL).
-  make_head_t16.py: head text to MusicXML (t16, chords). rh_chords.py: a chordal section's octaves and voicings.
+  make_head_t16.py: head text to MusicXML (t16, 32, t32, chords). rh_chords.py: a chordal section's octaves and voicings.
   perform.py: every note as played into performance.json (NB, SKIP0, SMOOTH, LH_TOP, LH_LOW). lh_staff.py: the left
   hand on a bass staff.
 - beats.py, downbeat.py, head_beats.py, head_grid.py, ending_grid.py: beat grids. pt.py, bp.py: note models. hands.py, merge.py,

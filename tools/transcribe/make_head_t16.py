@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Local copy of scripts/make_head.py with chords ("A4+C5+E5/4") and sixteenth triplets ("t16", six to a beat) for transcriptions.
+"""Local copy of scripts/make_head.py with chords ("A4+C5+E5/4"), sixteenth triplets ("t16", six to a beat), 32nds ("32",
+eight to a beat) and 32nd triplets ("t32", twelve to a beat: a ballad's fastest runs) for transcriptions.
 
 Turn a head (melody) typed in a short text format into MusicXML for the site.
 
@@ -30,9 +31,9 @@ import re
 import sys
 from pathlib import Path
 
-DIV = 12  # divisions per quarter note: allows eighths, sixteenths and both triplets
+DIV = 12  # divisions per quarter note: allows eighths, sixteenths and both triplets (24 when the head has 32nds)
 DUR = {"1": (48, "whole"), "2": (24, "half"), "4": (12, "quarter"), "8": (6, "eighth"), "16": (3, "16th"),
-       "t4": (8, "quarter"), "t8": (4, "eighth"), "t16": (2, "16th")}
+       "t4": (8, "quarter"), "t8": (4, "eighth"), "t16": (2, "16th"), "t32": (1, "32nd")}
 STEPS = "CDEFGAB"
 STEP_PC = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
 FIFTHS = {"Cb": -7, "Gb": -6, "Db": -5, "Ab": -4, "Eb": -3, "Bb": -2, "F": -1, "C": 0, "G": 1, "D": 2, "A": 3,
@@ -57,7 +58,7 @@ KINDS = {
     "7alt": ("augmented-seventh", [(9, 1, "add")]),
     "m69": ("minor-sixth", [(9, 0, "add")]), "m6/9": ("minor-sixth", [(9, 0, "add")]),
     "13(#11)": ("dominant-13th", [(11, 1, "add")]), "7(#9#11)": ("dominant", [(9, 1, "add"), (11, 1, "add")]),
-    "9sus4": ("dominant-ninth", [(4, 0, "add"), (3, 0, "subtract")]), "7(b9b5)": ("dominant", [(9, -1, "add"), (5, -1, "alter")]),
+    "9sus4": ("dominant-ninth", [(4, 0, "add"), (3, 0, "subtract")]), "7(b9b5)": ("dominant", [(9, -1, "add"), (5, -1, "add")]),   # the b5 added, not altered: the lead sheet shows "(alt b5)" for an altered degree
 }
 # The same qualities typed without parentheses, as the charts write them ("G7b9").
 KINDS.update({q.replace("(", "").replace(")", ""): v for q, v in list(KINDS.items()) if "(" in q})
@@ -122,7 +123,11 @@ def voice(text, num, v, stem, interval, in_alters, out_alters, tied):
     Accidentals last to the end of the bar within the voice; mark them again ("!s") in the
     other voice. `tied` carries each voice's open tie into the next bar."""
     notes, total, read, shown = [], 0, {}, {}
-    group, filled = 0, 0  # open triplet bracket: its length and how much is filled, in divisions
+    group, group_end, last_t = 0, 0, None  # an open triplet bracket, where it must end (divisions), its last note
+    def close(i):
+        """End the open bracket on note i (already written)."""
+        n = notes[i]
+        notes[i] = n.replace("</notations>", '<tuplet type="stop"/></notations>') if "<notations>" in n else n.replace("</note>", '<notations><tuplet type="stop"/></notations></note>')
     toks = []
     for tok in re.findall(r"\[[^\]]+\]|\S+", text):
         # A chord: "A4+C5+E5+G5/2." is four notes struck together (MusicXML <chord/>), lowest first.
@@ -139,7 +144,7 @@ def voice(text, num, v, stem, interval, in_alters, out_alters, tied):
             continue
         tie = tok.endswith("~")
         tok = tok.rstrip("~")
-        m = re.fullmatch(r"(r|[A-G]\d)(?:!([nsbx]))?/(t16|t4|t8|16|8|4|2|1)(\.?)", tok)
+        m = re.fullmatch(r"(r|[A-G]\d)(?:!([nsbx]))?/(t32|t16|t4|t8|32|16|8|4|2|1)(\.?)", tok)
         if not m:
             raise SystemExit(f"bar {num}: can't read {tok!r}")
         pitch, mark, d, dot = m.groups()
@@ -174,14 +179,18 @@ def voice(text, num, v, stem, interval, in_alters, out_alters, tied):
         notations = []
         if d.startswith("t") and not member:
             x += "<time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>"
-            # A bracket holds three of its first note's value, so quarter and eighth triplets can mix.
+            # One bracket per beat's run of triplet notes (sixteenth, eighth and 32nd triplets mixed), to the beat line
+            # or the first note that isn't one; a quarter-triplet bracket spans its two beats.
             if not group:
-                group, filled = 3 * dur, 0
+                start = total - dur
+                group, group_end = 1, start + (3 * dur if d == "t4" else DIV - start % DIV)
                 notations.append('<tuplet type="start" bracket="yes"/>')
-            filled += dur
-            if filled >= group:
+            last_t = len(notes)
+            if total >= group_end:
                 notations.append('<tuplet type="stop"/>')
                 group = 0
+        elif not member and group:
+            close(last_t); group = 0
         if pitch != "r" and tied[v]:
             notations.append('<tied type="stop"/>')
         if tie and pitch != "r":
@@ -191,10 +200,22 @@ def voice(text, num, v, stem, interval, in_alters, out_alters, tied):
         notes.append(x + "</note>")
         if pitch != "r":
             tied[v] = tie
+    if group:
+        close(last_t)
     return notes, total
 
 
+def use_32nds():
+    """Double the divisions so 32nds fit (a ballad's fast runs); only for heads that have them, so other heads'
+    MusicXML stays as it was."""
+    global DIV
+    DIV = 24
+    for k, (d, t) in list(DUR.items()): DUR[k] = (2 * d, t)
+    DUR["32"] = (3, "32nd")
+
+
 def build(src: Path) -> str:
+    if re.search(r"/32\b", src.read_text()): use_32nds()
     title = src.parent.name if src.name == "head.txt" else src.stem.replace(".head", "")
     key, interval, per_line, beats, bars = "C", None, 4, 4, []
     for raw in src.read_text().splitlines():

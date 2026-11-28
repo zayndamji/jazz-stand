@@ -26,7 +26,8 @@ else it keeps the notated time plus the offset. Velocity from the piano model's 
 else estimated from the level at its pitch. Length: where the pitch's level falls 12 dB under its peak (as
 to_head2.py's sound_end), to the next onset of that pitch at most.
 Left hand: the piano model's notes no right-hand note took, minus octave doublings over the sounding right-hand
-note, notes from G4 up (right-hand notes the line left out), duplicates and likely bass bleed (under E2, or a short root or fifth on the beat under G2).
+note, notes from G4 up (right-hand notes the line left out), duplicates and likely bass bleed (under E2, or a short root or fifth on the beat under G2;
+with notes-bass.json, the bass stem's notes, also a lone note under C3 the bass plays at the same time).
 The beat grid is smoothed first (a local line through nine beats): tracked beats sit on 11.6 ms frames (SMOOTH=0 skips it).
 """
 import json, os, re, sys
@@ -165,7 +166,17 @@ for j, n in enumerate(notated):
 # --- left hand ---------------------------------------------------------------------------------------------
 span0, span1 = (-0.15 if SKIP0 else -B - 0.15), B * SOLO_BARS - 0.15
 rh_times = [(n["t"], n["midi"], time_of(n["b"] + n["length"])) for n in notated]
-drop = {"right hand's note": 0, "over the right hand": 0, "G4 or higher": 0, "duplicate": 0, "under E2": 0, "bass bleed": 0}
+drop = {"right hand's note": 0, "over the right hand": 0, "G4 or higher": 0, "duplicate": 0, "under E2": 0, "bass bleed": 0,
+        "the bass stem's note": 0}
+# Optional: the bass stem's own notes (notes-bass.json in the evidence folder: pt.py on the record's bass stem, cut at
+# the same T0). A low left-hand note the bass plays at the same time, in any octave, is bleed (an acoustic bass's
+# tremolo or walking line leaking into the piano stem); a note struck in a chord with other piano notes stays.
+BASS = json.load(open("notes-bass.json")) if os.path.exists("notes-bass.json") else []
+def bass_note(x):
+    return any(abs(y["t"] - x["t"]) < 0.06 and (y["p"] - x["p"]) % 12 == 0 for y in BASS)
+def in_chord(x, n=2):
+    return sum(1 for y in pt if y is not x and abs(y["t"] - x["t"]) < 0.04 and y["p"] != x["p"]) >= n
+bled = []
 def chord_root(b):
     """Pitch class of the chord sounding at beat b of the section (beat 0 = bar 1)."""
     bar = int(np.floor(b / B)); return root_of(LAY.chord_at(bar + 1, b - B * bar))[1]
@@ -182,6 +193,9 @@ for k, x in enumerate(pt):
     r = chord_root(x["b"])
     on_beat = abs(x["b"] - round(x["b"])) < 0.15
     if x["p"] < LH_LOW + 3 and dur < 0.12 and on_beat and r is not None and (x["p"] - r) % 12 in (0, 7): drop["bass bleed"] += 1; continue
+    if BASS and x["p"] < 48 and bass_note(x) and not in_chord(x): drop["the bass stem's note"] += 1; bled.append(x); continue
+    if bled and any(abs(y["t"] - x["t"]) < 0.02 and x["p"] - y["p"] in (12, 24) for y in bled[-3:]) and not in_chord(x, 3):
+        drop["the bass stem's note"] += 1; continue           # the bleed's own octave, struck with it
     if any(abs(x["t"] - y["t"]) < 0.08 and y["p"] == x["p"] for y in lh): drop["duplicate"] += 1; continue
     lh.append(x)
 

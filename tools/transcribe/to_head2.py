@@ -1,7 +1,7 @@
 """Quantize the right-hand line to the tune's beat grid and write it in make_head's text format. Any meter and key:
 both come from the layout chart (tunecommon.Layout), with the form's length and section labels.
 Each beat takes its own grid: eighths (the default, swung offbeats snap to the and), triplets (a note on
-the first third, or three notes), or sixteenths (four notes). Notes run to the next note unless a real
+the first third, or three notes), sixteenths (four notes), sextuplets (six), 32nds (eight) or 32nd triplets (twelve: a ballad's runs). Notes run to the next note unless a real
 gap (half a beat or more) leaves a rest. Spelling follows the chord and the key (tunecommon.spell).
 NB (environment): bars after the pickup bar, a whole number of choruses; LABEL names the first section when NB is
 one chorus (a head), else each chorus starts "Ch1", "Ch2"...
@@ -50,7 +50,9 @@ bar_chords = lay.chords                          # [(beat, symbol)] for bar 0 (p
 # small price for the busier grids. A swung eighth's "and" is expected at 0.6 of the beat.
 from itertools import combinations
 SIX = [k / 6 for k in range(6)]
-GRIDS = [("e", [0, .5], [0, .64], 0.0), ("t", [0, 1/3, 2/3], [0, 1/3, 2/3], 0.07), ("s", [0, .25, .5, .75], [0, .25, .5, .75], 0.12), ("x", SIX, SIX, 0.2)]
+EIGHT = [k / 8 for k in range(8)]; TWELVE = [k / 12 for k in range(12)]
+GRIDS = [("e", [0, .5], [0, .64], 0.0), ("t", [0, 1/3, 2/3], [0, 1/3, 2/3], 0.07), ("s", [0, .25, .5, .75], [0, .25, .5, .75], 0.12), ("x", SIX, SIX, 0.2),
+         ("z", EIGHT, EIGHT, 0.3), ("w", TWELVE, TWELVE, 0.4)]   # 32nds and 32nd triplets: a ballad's runs, eight or twelve to a beat
 beats = {}
 for r in rh:
     b = r["b"] + B                      # beat 0 = the pickup bar's first beat
@@ -59,7 +61,7 @@ for r in rh:
 events, grid_of, dropped = [], {}, 0
 for i, ns in sorted(beats.items()):
     ns = sorted(ns, key=lambda n: n["f"])
-    while len(ns) > 6:                   # more than six to a beat: drop the weakest
+    while len(ns) > 12:                  # more than twelve to a beat: drop the weakest
         ns.remove(min(ns, key=lambda n: n["a"])); dropped += 1
     best = None
     for name, slots, targets, price in GRIDS:
@@ -81,12 +83,12 @@ for bar_s, spec in corr["bars"].items():
     bar = int(bar_s); b0 = B * bar
     events = [e for e in events if not b0 <= e[0] < b0 + B]
     for st, name, ln in spec["notes"]:
-        en = round((st + ln) * 12) / 12; st = round(st * 12) / 12; ln = en - st   # onto the notation's twelfths (triplets written to 4 decimals)
+        en = round((st + ln) * 24) / 24; st = round(st * 24) / 24; ln = en - st   # onto the notation's 24ths (triplets written to 4 decimals, 32nds as eighths of a beat)
         e = [b0 + st, midi(name), 1.0, b0 + st + ln]; events.append(e); fixed_end[round(b0 + st, 4)] = b0 + st + ln
     for i in range(b0, b0 + B):
         sts = [round(e[0] - i, 4) for e in events if i <= e[0] < i + 1]
         six = [k / 6 for k in range(6)]
-        grid_of[i] = six if any(min(abs(x - k / 6) for k in (1, 5)) < 1e-3 for x in sts) else [0, 1/3, 2/3] if any(abs(x - 1/3) < 1e-3 or abs(x - 2/3) < 1e-3 for x in sts) else [0, .25, .5, .75] if any(abs(x - .25) < 1e-3 or abs(x - .75) < 1e-3 for x in sts) else [0, .5]
+        grid_of[i] = TWELVE if any(min(abs(x - k / 12) for k in (1, 5, 7, 11)) < 1e-3 for x in sts) else EIGHT if any(min(abs(x - k / 8) for k in (1, 3, 5, 7)) < 1e-3 for x in sts) else six if any(min(abs(x - k / 6) for k in (1, 5)) < 1e-3 for x in sts) else [0, 1/3, 2/3] if any(abs(x - 1/3) < 1e-3 or abs(x - 2/3) < 1e-3 for x in sts) else [0, .25, .5, .75] if any(abs(x - .25) < 1e-3 or abs(x - .75) < 1e-3 for x in sts) else [0, .5]
 events.sort()
 # 2. durations: to the next note, or a rest when the note ends half a beat or more before it
 segs = []                                # (start, end, pitch or None)
@@ -96,7 +98,7 @@ for k, (st, p, a, be) in enumerate(events):
     if round(st, 4) in fixed_end:
         segs.append((st, min(fixed_end[round(st, 4)], nxt), p)); continue
     if nxt - be >= 0.5:                  # a real gap: end on the eighth grid after the note's own end
-        end = max(st + (1/3 if grid_of.get(int(st)) == [0, 1/3, 2/3] else .25 if grid_of.get(int(st)) == [0, .25, .5, .75] else .5), np.ceil(be * 2) / 2)
+        end = max(st + (1/3 if grid_of.get(int(st)) == [0, 1/3, 2/3] else .25 if grid_of.get(int(st)) == [0, .25, .5, .75] else .125 if grid_of.get(int(st)) == EIGHT else 1/12 if grid_of.get(int(st)) == TWELVE else .5), np.ceil(be * 2) / 2)
         end = min(end, nxt)
     segs.append((st, end, p))
 # fill rests
@@ -111,8 +113,14 @@ KEY = lay.signature()
 spell = lambda p, chord: spell_note(p, chord, lay)
 def dur_tokens(length, grid):
     """Tokens for a piece inside one beat or whole beats."""
-    L = round(length * 12)
-    table = {36: ["2."], 24: ["2"], 12: ["4"], 18: ["4."], 6: ["8"], 9: ["8."], 3: ["16"], 4: ["t8"], 8: ["t8", "t8"], 2: ["t16"], 10: ["t8", "t8", "t16"]}
+    L24 = round(length * 24)
+    if L24 % 2:                           # a 32nd grid: odd multiples of a 32nd
+        odd = {3: ["32"], 9: ["16."], 15: ["8", "32"], 21: ["8.", "32"]}
+        if L24 in odd: return odd[L24]
+        raise SystemExit(f"length {length}")
+    L = L24 // 2
+    table = {36: ["2."], 24: ["2"], 12: ["4"], 18: ["4."], 6: ["8"], 9: ["8."], 3: ["16"], 4: ["t8"], 8: ["t8", "t8"], 2: ["t16"], 10: ["t8", "t8", "t16"],
+             1: ["t32"], 5: ["t8", "t32"], 7: ["t8", "t16", "t32"], 11: ["t8", "t8", "t16", "t32"]}
     if L in table: return table[L]
     if L == 30: return ["2", "8"]
     if L == 33: return ["2", "8."]
@@ -170,6 +178,6 @@ if composed:
     head.insert(-3, f"# Bars {NB + 1} to {NB + len(composed)} are written by hand ({sys.argv[5].split('/')[-1]}), not transcribed.")
 open(out, "w").write("\n".join(head + lines + composed) + "\n")
 dev = [abs((e[0] % 1) - 0) for e in events]
-print(len(events), "notes written;", sum(1 for x in full if x[2] is None), "rests;", dropped, "dropped (over six in a beat)")
+print(len(events), "notes written;", sum(1 for x in full if x[2] is None), "rests;", dropped, "dropped (over twelve in a beat)")
 from collections import Counter
-print("beat grids:", Counter(("e" if g == [0, .5] else "t" if len(g) == 3 else "s" if len(g) == 4 else "x") for g in grid_of.values()))
+print("beat grids:", Counter({2: "e", 3: "t", 4: "s", 6: "x", 8: "z", 12: "w"}[len(g)] for g in grid_of.values()))
