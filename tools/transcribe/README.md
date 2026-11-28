@@ -49,8 +49,9 @@ A new song
    label, chordal, smooth) and the sheet order (build.py's docstring has the format; a sheet item's "label" names the
    chart's section where a section's bar 0 is printed as the chart's first intro bar).
 7. python3 tools/transcribe/build.py tunes/<id>   (head.txt, head.musicxml, performance.json, the times sidecar)
-8. Review bar by bar: evidence.py LAYOUT FROM TO [MINPITCH] and report.py LAYOUT rh-filled.json FROM TO in the section's
-   folder; write whole bars with reasons into its corrections file (bar 0 = pickup bar, starts and lengths in beats from
+8. Review bar by bar: review.py tunes/<id> SECTION FROM TO [MINPITCH] (the built line and both models' notes, in the
+   frame corrections are written in), evidence.py LAYOUT FROM TO [MINPITCH] and report.py LAYOUT rh-filled.json FROM TO
+   in the section's folder; log each bar's decision in the section's review.md; write whole bars with reasons into its corrections file (bar 0 = pickup bar, starts and lengths in beats from
    the barline; fix.py helps); rebuild. Rules: both models over one; a note only the piano model hears an octave over
    one both hear is its doubling; then the line's continuity; then the written melody. Notes above C7 only the piano
    model can hear (basic-pitch stops there). Starts snap to 24ths of a beat: eighths, sixteenths, triplets,
@@ -70,5 +71,5 @@ Scripts
   perform.py: every note as played into performance.json (NB, SKIP0, SMOOTH, LH_TOP, LH_LOW). lh_staff.py: the left
   hand on a bass staff.
 - beats.py, downbeat.py, head_beats.py, head_grid.py, ending_grid.py: beat grids. pt.py, bp.py: note models. hands.py, merge.py,
-  flux.py, rescue.py: the right-hand line. evidence.py, report.py, compare.py, show.py, fix.py, cover.py: review and
+  flux.py, rescue.py: the right-hand line. review.py, evidence.py, report.py, compare.py, show.py, fix.py, cover.py: review and
   checks. balance.py: the hands' balance against the record.
