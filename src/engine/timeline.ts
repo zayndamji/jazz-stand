@@ -146,24 +146,25 @@ function barText(chart: Chart, ref: BarRef): string {
   return sectionOf(chart, ref)?.bars[ref.bar] ?? "%";
 }
 
-/** True when a form section plays in a head chorus (`head`) or a solo chorus. */
-export const playsIn = (section: Section, head: boolean, first = head) =>
-  !section.play || (section.play === "first" ? first : (section.play === "head") === head);
+/** True when a form section plays in a head chorus (`head`) or a solo chorus; `first` and `last` say which head it is. */
+export const playsIn = (section: Section, head: boolean, first = head, last = false) =>
+  !section.play || (section.play === "first" ? first : section.play === "last" ? last : (section.play === "head") === head);
 
 /**
  * The form bars of one chorus, in playing order: the sections that play in it (`playsIn`), in form order; a solo
  * chorus of a chart with `soloOrder` plays those sections in that order instead (Autumn Serenade's solos on C A B).
  */
-function chorusBars(chart: Chart, bars: ChartBar[], head: boolean, first: boolean): ChartBar[] {
+function chorusBars(chart: Chart, bars: ChartBar[], head: boolean, first: boolean, last = false): ChartBar[] {
   const form = bars.filter((b) => b.ref.part === "form");
   if (!head && chart.soloOrder?.length) return chart.soloOrder.flatMap((s) => form.filter((b) => b.ref.section === s));
-  return form.filter((b) => playsIn(chart.form[b.ref.section], head, first));
+  return form.filter((b) => playsIn(chart.form[b.ref.section], head, first, last));
 }
 
 /**
  * The order bars are played in: intro, the form a number of times, ending.
  * The first chorus is the head, and so is the last when the song ends; the
- * choruses between are solos (it matters only for sections marked `play`).
+ * choruses between are solos (it matters only for sections marked `play`; "first" and "last" sections play only
+ * in the first and the last head).
  * The intro and the ending can be left out; the last chorus is still a head chorus
  * unless `headLast` says otherwise (the choruses repeating until stopped).
  * A song that ends (`headLast`) with no ending bars closes on a held tonic chord (`tonicItem`).
@@ -174,7 +175,8 @@ export function playOrder(chart: Chart, choruses: number, withIntro = true, with
   if (withIntro) bars.filter((b) => b.ref.part === "intro").forEach((b) => items.push({ ref: b.ref, chorus: 0 }));
   for (let c = 1; c <= choruses; c++) {
     const head = c === 1 || (headLast && c === choruses);
-    chorusBars(chart, bars, head, c === 1).forEach((b) => items.push({ ref: b.ref, chorus: c }));
+    // The out-head ("last" sections) is the last chorus of a song that ends, when it isn't also the first.
+    chorusBars(chart, bars, head, c === 1, headLast && c === choruses && c > 1).forEach((b) => items.push({ ref: b.ref, chorus: c }));
   }
   if (withEnding) {
     chart.ending?.forEach((section, i) => {

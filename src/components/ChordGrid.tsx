@@ -145,7 +145,7 @@ export function ChordGrid({ chart, shift, keyPc, active, activeBeat = null, cued
               <div className="row" key={r}>
                 <div className="gutter">
                   {r === 0 && !above && <span className="gutter-label">{tag}</span>}
-                  {r === 0 && section.play && <span className="section-role">{section.play === "head" ? "head" : section.play === "first" ? "first head" : "solos"}</span>}
+                  {r === 0 && section.play && <span className="section-role">{section.play === "head" ? "head" : section.play === "first" ? "first head" : section.play === "last" ? "last head" : "solos"}</span>}
                   {r === 0 && section.break && <span className="section-role">break</span>}
                   {r === 0 && sectionStyles && !section.break && <span className="section-role">{styleName(section.style ?? chart.style)}</span>}
                   {r === 0 && sectionStyles && soloStyleOf(section) && <span className="section-role">{styleName(soloStyleOf(section)!)} solos</span>}

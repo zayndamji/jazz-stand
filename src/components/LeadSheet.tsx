@@ -143,7 +143,9 @@ export function LeadSheet({ chartId, shift, bar, cue, loopBars, hideChords = fal
         if (!staves[0]) return { left: 0, top: 0, width: 0, height: 0 };
         const p = staves[0].PositionAndShape.AbsolutePosition;
         const s = staves[0].PositionAndShape.Size;
-        return { left: p.x * unit, top: (p.y - 6) * unit, width: s.width * unit, height: 12 * unit };
+        // A grand staff (a transcribed pianist's left hand on a second staff): the box covers every staff.
+        const last = staves.filter(Boolean).at(-1)!.PositionAndShape.AbsolutePosition;
+        return { left: p.x * unit, top: (p.y - 6) * unit, width: s.width * unit, height: (last.y - p.y + 12) * unit };
       }),
     );
   };

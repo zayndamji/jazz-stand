@@ -242,11 +242,11 @@ export function buildSchedule(chart: Chart, style: Style, opts: PlaybackOptions)
   if (melody) {
     // The head choruses are the first and, when the song ends, the last (as `playOrder` has it). A looped
     // section or range plays the melody on every pass, since looping a section is how the head is learned.
-    // The intro and ending count as head. With a performance, the head is everything outside it.
+    // The intro and ending count as head. In a transcription, the solo is its "solos" sections.
     // The held tonic that ends a song without an ending has no melody of its own.
-    const isHead = (b: TimelineBar) => (perf ? !solo(b) : !b.tonic && (b.ref?.part !== "form" || b.chorus === 1 || (opts.choruses !== "loop" && b.chorus === lastChorus)));
+    const isHead = (b: TimelineBar) => (perf ? !(b.ref?.part === "form" && chart.form[b.ref.section].play === "solos") : !b.tonic && (b.ref?.part !== "form" || b.chorus === 1 || (opts.choruses !== "loop" && b.chorus === lastChorus)));
     const mode = melody.mode;
-    const plays = (b: TimelineBar) => !b.tonic && (mode === "every" || sectionLoop || (mode === "solos" ? !isHead(b) && (!!perf || b.ref?.part === "form") : isHead(b)));
+    const plays = (b: TimelineBar) => !b.tonic && (mode === "every" || sectionLoop || (mode === "solos" ? !isHead(b) && b.ref?.part === "form" : isHead(b)));
     const played = perf?.timing === "played";
     const written = melodyEvents(chart, bars, melody.measures, (b) => plays(b) && !(played && solo(b)), { swing: (b) => melodySwing(b.style ?? style.id, tempo), bpm: tempo });
     const performed = played ? performanceEvents(chart, bars, perf!.data, (b) => plays(b) && solo(b), { hands: ["rh"], dynamics: perf!.dynamics }) : [];

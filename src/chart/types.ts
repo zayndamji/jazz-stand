@@ -93,10 +93,12 @@ export interface Section {
   /**
    * Form sections only: "head" plays in head choruses (the first and the last), "solos" in
    * the choruses between, for tunes whose solo changes differ from the head; "first" only in the
-   * first chorus, for a passage that leads into the solos (A Night in Tunisia's interlude and break).
+   * first chorus, for a passage that leads into the solos (A Night in Tunisia's interlude and break); "last" only in
+   * the last chorus when the song ends (the out-head), for a head played differently on the way out (a transcription's
+   * out-head, beside its in-head marked "first").
    * Default: every chorus.
    */
-  play?: "head" | "solos" | "first";
+  play?: "head" | "solos" | "first" | "last";
   /**
    * The backing style this section plays in, when it differs from the chart's `style`: Latin A sections
    * with a swing bridge ("latin" on the A's, the chart's style "swing"). Used when the tune plays in its own

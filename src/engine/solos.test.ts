@@ -69,3 +69,37 @@ describe("solo choruses", () => {
     expect(validateChart({ ...vampFirst, form: vampFirst.form.map((s, i) => (i === 0 ? { ...s, play: "head" as const } : s)), soloOrder: [2, 0] })).not.toEqual([]);
   });
 });
+
+describe("in-head and out-head sections", () => {
+  // A head played one way on the way in ("first") and another on the way out ("last"), solos between.
+  const inOut: Chart = {
+    id: "in-out",
+    title: "In and out",
+    key: "F",
+    tempo: 150,
+    beatsPerBar: 3,
+    style: "waltz",
+    form: [
+      { label: "A", play: "first", bars: ["Fmaj7", "C7"] },
+      { label: "A", play: "solos", bars: ["Fmaj7", "C7"] },
+      { label: "A", play: "last", bars: ["Fmaj7", "C7"] },
+    ],
+    ending: [{ label: "End", bars: ["F6"] }],
+  };
+  const sections = (items: ReturnType<typeof playOrder>) => items.filter((i) => i.ref.part === "form" && !i.tonic).map((i) => `${i.chorus}:${i.ref.section}`);
+
+  it("plays the first head, the solos, then the last head", () => {
+    expect(validateChart(inOut)).toEqual([]);
+    expect([...new Set(sections(playOrder(inOut, 3)))]).toEqual(["1:0", "2:1", "3:2"]);
+  });
+
+  it("plays the last head only when the song ends after more than one chorus", () => {
+    expect([...new Set(sections(playOrder(inOut, 1)))]).toEqual(["1:0"]);
+    // Repeating until stopped: no last chorus, so no out-head.
+    expect(sections(playOrder(inOut, 3, true, true, false)).some((s) => s.endsWith(":2"))).toBe(false);
+  });
+
+  it("is refused in the solo order", () => {
+    expect(validateChart({ ...inOut, soloOrder: [2] })).toContain(`"soloOrder" can't name a section that plays only in the head`);
+  });
+});

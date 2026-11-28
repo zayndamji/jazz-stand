@@ -51,14 +51,14 @@ Each tune is a folder in `tunes/<id>/` (gitignored). The folder name is the tune
 
 - Bars: chords split the bar evenly (`"Em7/A A7"`), a `/` holds the chord for a beat (`"Am7 / / Fmaj7"` changes on beat 4), and `"%"` repeats the last bar.
 - Chord symbols take the usual spellings: `Bø7`, `C°7`, `C-^7`, `G7(b9,b13)`, `G7alt`, `D7sus2`.
-- Sections: a section can name its own style, for tunes that change feel (`{ "label": "B", "style": "swing", "bars": [...] }` in a Latin tune), `"break": true` stops the band for a solo break, and `"play"` keeps a section to the head choruses (`"head"`), the solos (`"solos"`) or the first chorus (`"first"`, an interlude into the solos). At the top level, `"soloStyle"` plays the solo choruses in another style and `"soloOrder"` reorders their sections.
+- Sections: a section can name its own style, for tunes that change feel (`{ "label": "B", "style": "swing", "bars": [...] }` in a Latin tune), `"break": true` stops the band for a solo break, and `"play"` keeps a section to the head choruses (`"head"`), the solos (`"solos"`), the first chorus (`"first"`, an interlude into the solos) or the last (`"last"`, an out-head played differently from the in-head). At the top level, `"soloStyle"` plays the solo choruses in another style and `"soloOrder"` reorders their sections.
 - Key: store every tune in its original concert key (a B♭ part in D is a tune in C). Write minor keys with an `m` (`"Em"`).
 - Lead sheet: save `tunes/<id>/head.musicxml` from MuseScore, or type the melody as `head.txt` and run `python3 scripts/make_head.py tunes/<id>/head.txt` (the format is in the script's help).
 - `npm test` checks every chart's chords and style. The full shape, with optional fields such as `twoFeel`, `band`, `comp` and `mix`, is `Chart` in [`src/chart/types.ts`](src/chart/types.ts).
 
 ### Adding a solo transcription
 
-A transcription is a tune folder whose chart has a `transcription` field (`{ "soloist": "Ann Example", "instrument": "piano", "record": "...", "year": 1958 }`); the library lists it under Solo transcriptions at `#/solo/<id>`. Its chart has the head sections with `"play": "head"` and the solo choruses with `"play": "solos"` (the whole solo plays as one middle chorus), and its `head.musicxml` holds the head and the transcribed solo as they should be read.
+A transcription is a tune folder whose chart has a `transcription` field (`{ "soloist": "Ann Example", "instrument": "piano", "record": "...", "year": 1958 }`); the library lists it under Solo transcriptions at `#/solo/<id>`. Its chart has the head sections with `"play": "head"` and the solo choruses with `"play": "solos"` (the whole solo plays as one middle chorus), and its `head.musicxml` holds the head and the transcribed solo as they should be read (a pianist's left hand on a second staff, voice 5). When the soloist's own head is transcribed too, mark the in-head sections `"first"` and the out-head `"last"`.
 
 How the solo sounds comes from `tunes/<id>/performance.json`, every note as played:
 
