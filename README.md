@@ -58,7 +58,7 @@ Each tune is a folder in `tunes/<id>/` (gitignored). The folder name is the tune
 
 ### Adding a solo transcription
 
-A transcription is a tune folder whose chart has a `transcription` field (`{ "soloist": "Ann Example", "instrument": "piano", "record": "...", "year": 1958 }`); the library lists it under Solo transcriptions at `#/solo/<id>`. Its chart has the head sections with `"play": "head"` and the solo choruses with `"play": "solos"` (the whole solo plays as one middle chorus), and its `head.musicxml` holds the head and the transcribed solo as they should be read (a pianist's left hand on a second staff, voice 5). When the soloist's own head is transcribed too, mark the in-head sections `"first"` and the out-head `"last"`.
+A transcription is a tune folder whose chart has a `transcription` field (`{ "soloist": "Ann Example", "instrument": "piano", "record": "Live at Somewhere", "year": 1958 }`); the library lists it under Solo transcriptions at `#/solo/<id>`. Its chart has the head sections with `"play": "head"` and the solo choruses with `"play": "solos"` (the whole solo plays as one middle chorus), and its `head.musicxml` holds the head and the transcribed solo as they should be read (a pianist's left hand on a second staff, voice 5). When the soloist's own head is transcribed too, mark the in-head sections `"first"` and the out-head `"last"`.
 
 How the solo sounds comes from `tunes/<id>/performance.json`, every note as played:
 
@@ -67,7 +67,7 @@ How the solo sounds comes from `tunes/<id>/performance.json`, every note as play
   "notes": [{ "bar": 35, "beat": 0.023, "length": 0.62, "midi": 74, "vel": 85, "hand": "rh" }] }
 ```
 
-`bar` is the printed lead-sheet measure, `beat` the onset in beats from its downbeat (fractional, below 0 for a note pushed ahead of the barline), `vel` a MIDI velocity and `hand` `"rh"` (the printed line) or `"lh"` (a pianist's left hand, which comps in place of the band's piano). `level` is the velocity that plays at the melody's level and `dbPerVelocity` the level change per step. Bars inside `span` play these notes; the rest play the lead sheet. Timing is in beats, so the solo stays with the band at any tempo.
+`bar` is the printed lead-sheet measure, `beat` the onset in beats from its downbeat (fractional, below 0 for a note pushed ahead of the barline), `vel` a MIDI velocity and `hand` `"rh"` (the printed line) or `"lh"` (a pianist's left hand, which comps in place of the band's piano). `level` is the velocity that plays at the melody's level and `dbPerVelocity` the level change per step; an optional `hands` calibrates each hand against the record (`scale` widens its dynamics around a `pivot` velocity, `db` moves it). Bars inside `span` play these notes; the rest play the lead sheet. Timing is in beats, so the solo stays with the band at any tempo.
 
 You can also import a tune in the library: an uncompressed MusicXML file, or an `irealb://` link (a playlist adds every song). Imported tunes are kept in your browser.
 

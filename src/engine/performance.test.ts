@@ -152,3 +152,27 @@ describe("the soloist's level", () => {
     expect(plain.mix.melody).toBeUndefined();
   });
 });
+
+describe("hand calibration", () => {
+  const level = (vel: number, hands?: Performance["hands"], hand: "rh" | "lh" = "lh") => {
+    const l = performedLevel(vel, { ...perf, hands }, hand);
+    return 20 * Math.log10(l.velocity * (l.gain ?? 1));
+  };
+
+  it("moves a hand by its db", () => {
+    expect(level(50, { lh: { db: -2 } }) - level(50)).toBeCloseTo(-2);
+    expect(level(50, { lh: { db: -2 } }, "rh") - level(50, undefined, "rh")).toBeCloseTo(0);
+  });
+
+  it("widens a hand's dynamics around its pivot, which keeps its level", () => {
+    const hands = { lh: { scale: 1.5, pivot: 50 } };
+    expect(level(50, hands) - level(50)).toBeCloseTo(0);
+    const plain = level(60) - level(40);
+    expect(level(60, hands) - level(40, hands)).toBeCloseTo(1.5 * plain);
+  });
+
+  it("checks the calibration", () => {
+    expect(validatePerformance({ ...perf, hands: { lh: { db: 1, scale: 1.2, pivot: 45 } } })).toEqual([]);
+    expect(validatePerformance({ ...perf, hands: { lh: { scale: 9 } } })[0]).toMatch(/hands/);
+  });
+});

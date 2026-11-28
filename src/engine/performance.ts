@@ -14,9 +14,21 @@ export interface Performance {
   level: number;
   /** Level change in dB per velocity step, fitted against the record's measured levels. */
   dbPerVelocity: number;
+  /**
+   * Each hand's calibration against the record, measured note by note (local/measure/transcribe/balance.py): `scale`
+   * widens (above 1) or narrows its dynamics around velocity `pivot` (its median, so its average level stays), and `db`
+   * moves the whole hand. Missing means as `level` and `dbPerVelocity` alone say.
+   */
+  hands?: Partial<Record<"rh" | "lh", HandCalibration>>;
   /** First and last printed measure the performance covers (the solo). */
   span: [number, number];
   notes: PerformedNote[];
+}
+
+export interface HandCalibration {
+  db?: number;
+  scale?: number;
+  pivot?: number;
 }
 
 export interface PerformedNote {
@@ -41,6 +53,15 @@ export function validatePerformance(p: unknown): string[] {
   if (!perf || typeof perf !== "object") return ["not an object"];
   if (!(typeof perf.level === "number" && perf.level >= 1 && perf.level <= 127)) errors.push("level must be a velocity from 1 to 127");
   if (!(typeof perf.dbPerVelocity === "number" && perf.dbPerVelocity > 0 && perf.dbPerVelocity < 2)) errors.push("dbPerVelocity must be a small positive number");
+  const okHand = (k: string, h: HandCalibration) =>
+    (k === "rh" || k === "lh") &&
+    typeof h === "object" &&
+    h !== null &&
+    (h.db === undefined || (typeof h.db === "number" && Math.abs(h.db) <= 24)) &&
+    (h.scale === undefined || (typeof h.scale === "number" && h.scale > 0.25 && h.scale < 4)) &&
+    (h.pivot === undefined || (typeof h.pivot === "number" && h.pivot >= 1 && h.pivot <= 127));
+  if (perf.hands !== undefined && !(typeof perf.hands === "object" && perf.hands && Object.entries(perf.hands).every(([k, h]) => okHand(k, h as HandCalibration))))
+    errors.push(`hands must give "rh" and "lh" a db within 24, a scale between 0.25 and 4 and a pivot velocity`);
   const span = perf.span;
   if (!Array.isArray(span) || span.length !== 2 || !span.every(Number.isInteger) || span[0] < 1 || span[1] < span[0]) errors.push("span must be [first, last] printed measures");
   if (!Array.isArray(perf.notes)) return [...errors, "notes must be a list"];
@@ -66,11 +87,27 @@ export const PERFORMANCE_LEVEL = melodyVelocity(1.5);
 
 /**
  * A performed velocity as the sampler's velocity (which sets the tone, up to 1) and a gain over it for the
- * loudest notes: `level` at the head's level, every velocity step `dbPerVelocity` from it.
+ * loudest notes: `level` at the head's level, every velocity step `dbPerVelocity` from it, then the hand's calibration
+ * (`hands`: its dynamics scaled around its pivot, and its dB).
  */
-export function performedLevel(vel: number, perf: Pick<Performance, "level" | "dbPerVelocity">): { velocity: number; gain?: number } {
-  const g = PERFORMANCE_LEVEL * 10 ** ((perf.dbPerVelocity * (vel - perf.level)) / 20);
+export function performedLevel(vel: number, perf: Pick<Performance, "level" | "dbPerVelocity" | "hands">, hand: "rh" | "lh" = "rh"): { velocity: number; gain?: number } {
+  const h = perf.hands?.[hand];
+  const db = perf.dbPerVelocity * (vel - perf.level) + ((h?.scale ?? 1) - 1) * perf.dbPerVelocity * (vel - (h?.pivot ?? perf.level)) + (h?.db ?? 0);
+  const g = PERFORMANCE_LEVEL * 10 ** (db / 20);
   return g > 1 ? { velocity: 1, gain: g } : { velocity: Math.max(0.02, g) };
+}
+
+/**
+ * Even dynamics: the right hand at the melody's level, the left hand as far under it as its typical note (at its
+ * pivot) sits under the right hand's, so the hands keep the record's balance.
+ */
+export function evenLevel(perf: Pick<Performance, "level" | "dbPerVelocity" | "hands">, hand: "rh" | "lh"): number {
+  if (hand === "rh") return PERFORMANCE_LEVEL;
+  const at = (h: "rh" | "lh") => {
+    const l = performedLevel(perf.hands?.[h]?.pivot ?? perf.level, perf, h);
+    return l.velocity * (l.gain ?? 1);
+  };
+  return Math.min(1, PERFORMANCE_LEVEL * (at("lh") / at("rh")));
 }
 
 const key = (r: BarRef) => `${r.part}.${r.section}.${r.bar}`;
@@ -117,7 +154,8 @@ export function performanceEvents(chart: Chart, bars: TimelineBar[], perf: Perfo
     for (const note of notes) {
       const length = continues ? note.length : Math.min(note.length, chart.beatsPerBar - note.beat);
       if (length <= 0.02) continue;
-      const level = even ? { velocity: PERFORMANCE_LEVEL } : performedLevel(note.vel, perf);
+      // Even dynamics still keep the hands' balance.
+      const level = even ? { velocity: evenLevel(perf, note.hand) } : performedLevel(note.vel, perf, note.hand);
       events.push({
         track: note.hand === "rh" ? "melody" : "left",
         // A note pushed ahead of the very first bar can't start before the schedule does.

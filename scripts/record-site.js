@@ -2,7 +2,8 @@
 // tune page (dev server), then run this in the page (console or a browser tool).
 // It records `SECONDS` of the band before the Mute button (so it works muted), saves
 // tunes/<id>/analysis/site-<style>.webm plus a .json with the tempo and where the
-// first chorus starts in the recording, and returns the analyzer command to run.
+// first chorus starts in the recording, where each printed bar starts (`barStarts`, for comparing a transcription's
+// take with the record note by note: local/measure/transcribe/balance.py), and returns the analyzer command to run.
 // Set window.RECORD_SECONDS and window.RECORD_NAME first to change the length and name.
 // From a browser tool: eval(await (await fetch("/scripts/record-site.js")).text()).
 // Needs `npm run dev` (window.__jazzStand and the /__recording endpoint from
@@ -43,7 +44,15 @@
   const post = (file, body) => fetch(`/__recording?tune=${tune}&name=${file}`, { method: "POST", body }).then((r) => r.text());
   const saved = await post(`${name}.webm`, new Blob(chunks, { type: "audio/webm" }));
   const beats = schedule.beatsPerBar;
-  const info = { tune, bpm, bar1: Number(bar1.toFixed(3)), formBars, seconds: SECONDS, recordedFromBeat: startBeat, ...(beats !== 4 && { beatsPerBar: beats }) };
+  // Where each printed lead-sheet bar starts in the schedule's beats (its first time at or after the recording began),
+  // and the audio clock's lookahead, so a take can be lined up note by note with the tune's performance.json.
+  const sheet = window.__jazzStandSheet ?? {};
+  const barStarts = {};
+  for (const b of schedule.bars) {
+    const n = b.ref && sheet[`${b.ref.part}.${b.ref.section}.${b.ref.bar}`];
+    if (n != null && b.startBeat >= startBeat - beats && barStarts[n] === undefined) barStarts[n] = b.startBeat;
+  }
+  const info = { tune, bpm, bar1: Number(bar1.toFixed(3)), formBars, seconds: SECONDS, recordedFromBeat: startBeat, lookAhead: Tone.getContext().lookAhead, barStarts, ...(beats !== 4 && { beatsPerBar: beats }) };
   await post(`${name}.json`, JSON.stringify(info, null, 1));
   return { saved, ...info, analyze: `python3 scripts/analyze_reference.py ${saved} --bpm ${bpm} --bar1 ${info.bar1} --form ${formBars}${beats !== 4 ? ` --beats ${beats}` : ""}` };
 })();

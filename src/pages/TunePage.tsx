@@ -92,6 +92,10 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
   const minor = isMinorKey(chart.key);
   const bars = useMemo(() => chartBars(chart), [chart]);
   const headAvailable = hasHead(chart.id);
+  // For the dev tools (scripts/record-site.js): each chart bar's printed lead-sheet number, by "part.section.bar".
+  useEffect(() => {
+    if (import.meta.env.DEV) (window as unknown as { __jazzStandSheet: unknown }).__jazzStandSheet = Object.fromEntries(bars.map((b) => [`${b.ref.part}.${b.ref.section}.${b.ref.bar}`, b.sheetNumber]));
+  }, [bars]);
   /** A solo transcription: head, the solo as played, head; its own section of the site. */
   const transcription = chart.transcription;
   const perfAvailable = !!transcription && hasPerformance(chart.id);
