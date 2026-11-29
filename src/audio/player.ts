@@ -132,6 +132,9 @@ export class Player {
   /** The master level (0 to 1) the gain returns to when not muted. */
   private masterLevel = 1;
   private levels: Record<Mixable, number> = { bass: 1, piano: 1, guitar: 1, drums: 1, melody: 1, left: 1, metronome: 1 };
+  /** Muted or silenced by a solo: kept here, since Tone's channel mute is only its volume at -Infinity and setting the
+   * volume again (a new schedule's style mix) would undo it. */
+  private mutes: Record<Mixable, boolean> = { bass: false, piano: false, guitar: false, drums: false, melody: false, left: false, metronome: false };
 
   metronomeOn = false;
   /** Which beats the metronome clicks; the count-in always clicks every beat. */
@@ -488,7 +491,7 @@ export class Player {
     this.levels[track] = level;
     if (!this.channels) return;
     const style = track === "metronome" ? 0 : (this.styleMix[track] ?? 0);
-    this.channels[track].volume.value = level <= 0 ? -Infinity : CHANNELS[track].volume + style + Tone.gainToDb(level);
+    this.channels[track].volume.value = level <= 0 || this.mutes[track] ? -Infinity : CHANNELS[track].volume + style + Tone.gainToDb(level);
   }
 
   /** Silence everything without stopping (the band keeps its place). */
@@ -505,6 +508,7 @@ export class Player {
   }
 
   setMute(track: Mixable, mute: boolean) {
-    if (this.channels) this.channels[track].mute = mute;
+    this.mutes[track] = mute;
+    this.setVolume(track, this.levels[track]);
   }
 }
