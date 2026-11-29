@@ -48,6 +48,19 @@ describe("band presets", () => {
     expect(next.metronome.mute).toBe(true);
   });
 
+  it("clears a soloed hand of a transcription too, so the band plays again", () => {
+    const mix = initialMix();
+    mix.melody.solo = true;
+    mix.left.solo = true;
+    mix.left.mute = true;
+    const next = applyPreset(mix, preset("full"), band);
+    expect(next.melody.solo).toBe(false);
+    expect(next.left.solo).toBe(false);
+    expect(next.left.mute).toBe(true);
+    expect(effectiveMute(next, "bass")).toBe(false);
+    expect(effectiveMute(next, "drums")).toBe(false);
+  });
+
   it("recognises what it set, and calls anything else custom", () => {
     expect(currentPreset(initialMix(), band)?.id).toBe("full");
     expect(currentPreset(applyPreset(initialMix(), preset("drums"), band), band)?.id).toBe("drums");

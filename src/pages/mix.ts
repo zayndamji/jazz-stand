@@ -50,9 +50,11 @@ export function currentPreset(mix: Mix, band: Track[]): BandPreset | null {
   return presetsFor(band).find((p) => mutesIn(p, band).join() === muted) ?? null;
 }
 
-/** The mixer with a preset applied: the band's mutes set, solos cleared; levels and the metronome stay. */
+/** The mixer with a preset applied: the band's mutes set, every solo cleared (a soloist's hand too, or its solo would
+ * keep the band silent); levels, the soloist's own mutes and the metronome stay. */
 export function applyPreset(mix: Mix, preset: BandPreset, band: Track[]): Mix {
   const next = { ...mix };
-  for (const t of band) next[t] = { ...mix[t], mute: preset.mutes.includes(t), solo: false };
+  for (const t of Object.keys(mix) as Mixable[]) if (mix[t].solo) next[t] = { ...mix[t], solo: false };
+  for (const t of band) next[t] = { ...next[t], mute: preset.mutes.includes(t) };
   return next;
 }
