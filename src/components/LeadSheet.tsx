@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { OpenSheetMusicDisplay } from "opensheetmusicdisplay";
 import { loadHead } from "../charts/heads";
 import { sectionName } from "../pages/format";
-import { scrollBehavior, useBarPress, useFocusFollow } from "./barPress";
+import { followPlayhead, useBarPress, useFocusFollow } from "./barPress";
 
 interface Props {
   chartId: string;
@@ -234,7 +234,7 @@ export function LeadSheet({ chartId, shift, bar, cue, loopBars, hideChords = fal
   const box = bar !== null ? boxes[bar - 1] : undefined;
   const cueBox = bar === null && cue !== null ? boxes[cue - 1] : undefined;
   useEffect(() => {
-    mark.current?.scrollIntoView({ block: "nearest", behavior: scrollBehavior() });
+    followPlayhead(mark.current);
   }, [box?.top, cueBox?.top]);
 
   // One Tab stop for the bars: the current, cued or first. Focus follows it after the keyboard moves it.

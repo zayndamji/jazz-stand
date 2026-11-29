@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { neighbourRow, tabStop } from "./barPress";
+import { FOLLOW_PAUSE_MS, followPaused, neighbourRow, tabStop } from "./barPress";
 
 describe("tabStop", () => {
   const keys = ["a", "b", "c"];
@@ -19,5 +19,13 @@ describe("neighbourRow", () => {
   it("stops at the ends", () => {
     expect(neighbourRow([4, 4], 0, 0, -1)).toBeNull();
     expect(neighbourRow([4, 4], 1, 0, 1)).toBeNull();
+  });
+});
+
+describe("following the playhead", () => {
+  it("waits while the person has just scrolled, then follows again", () => {
+    expect(followPaused(10_000, 9_000)).toBe(true);
+    expect(followPaused(10_000, 10_000 - FOLLOW_PAUSE_MS)).toBe(false);
+    expect(followPaused(10_000, -Infinity)).toBe(false);
   });
 });

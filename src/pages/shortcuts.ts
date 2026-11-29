@@ -91,11 +91,21 @@ export function shortcutFor(e: KeyboardEvent, singleKeys: boolean): ShortcutId |
  * isn't reliable for this: after recent key presses Chrome reports it on a click too.
  */
 let clicked: Element | null = null;
+/** Controls that keep focus after a click but hand Space back to the page when they got it from a pointer. */
+const POINTABLE = 'button, a, select, input[type="checkbox"], input[type="range"], [role="slider"]';
 if (typeof window !== "undefined") {
-  window.addEventListener("pointerdown", (e) => (clicked = (e.target as HTMLElement).closest?.('button, a, select, input[type="checkbox"]') ?? null), true);
+  window.addEventListener("pointerdown", (e) => (clicked = (e.target as HTMLElement).closest?.(POINTABLE) ?? null), true);
   window.addEventListener("focusin", (e) => {
     if (e.target !== clicked) clicked = null;
   });
+}
+
+/**
+ * Count a control as clicked though focus reached it from code: call it right after focusing a control that
+ * focus is handed back to when the user worked with a pointer (More, after Esc closes the panel it opened by click).
+ */
+export function markPointed(el: Element | null) {
+  clicked = el;
 }
 
 /**
@@ -107,8 +117,9 @@ if (typeof window !== "undefined") {
 export function leaveAlone(e: KeyboardEvent): boolean {
   const target = e.target as HTMLElement | null;
   if (!target?.closest) return false;
-  // A menu or checkbox that only has focus because it was clicked doesn't keep Space: it plays, as on a clicked button.
-  const pointed = target.closest('select, input[type="checkbox"]');
+  // A menu, checkbox or slider (the progress line, a mixer level) that only has focus because it was clicked
+  // doesn't keep Space: it plays, as on a clicked button.
+  const pointed = target.closest('select, input[type="checkbox"], input[type="range"], [role="slider"]');
   if (pointed && pointed === clicked && e.code === "Space") return false;
   if (target.closest('input, select, textarea, [contenteditable="true"], [role="slider"], [role="spinbutton"], dialog')) return true;
   const control = target.closest("button, a");

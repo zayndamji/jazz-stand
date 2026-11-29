@@ -5,7 +5,7 @@ import type { Chart, Section } from "../chart/types";
 import { chartBars, sameRef, type BarRef } from "../engine/timeline";
 import { barName, sectionName, shownNumber } from "../pages/format";
 import { STYLES } from "../styles";
-import { neighbourRow, scrollBehavior, tabStop, useBarPress, useFocusFollow } from "./barPress";
+import { followPlayhead, neighbourRow, tabStop, useBarPress, useFocusFollow } from "./barPress";
 
 interface Props {
   chart: Chart;
@@ -63,7 +63,7 @@ export function ChordGrid({ chart, shift, keyPc, active, activeBeat = null, cued
   const grid = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    activeEl.current?.scrollIntoView({ block: "nearest", behavior: scrollBehavior() });
+    followPlayhead(activeEl.current);
   }, [active, cued]);
 
   // Focus follows the current bar after Left or Right moves it (those keys are handled once, on the page).

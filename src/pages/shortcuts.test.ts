@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { leaveAlone, shortcutFor } from "./shortcuts";
+import { leaveAlone, markPointed, shortcutFor } from "./shortcuts";
 
 /** A stand-in for a focused element: `closest` finds it when its tag or role is in the selector. */
 const key = (code: string, tags: string[], inPanel = false) => {
@@ -43,5 +43,28 @@ describe("the key shortcuts", () => {
     expect(shortcutFor({ key: "[", code: "BracketLeft" } as KeyboardEvent, true)).toBe("transpose-down");
     expect(shortcutFor({ key: "]", code: "BracketRight" } as KeyboardEvent, true)).toBe("transpose-up");
     expect(shortcutFor({ key: "[", code: "BracketLeft" } as KeyboardEvent, false)).toBeNull();
+  });
+});
+
+describe("Space on a control that was clicked", () => {
+  it("plays and pauses from the progress line or a mixer slider", () => {
+    for (const tag of ['[role="slider"]', 'input[type="range"]']) {
+      const e = key("Space", [tag, "input"], true);
+      markPointed(e.target as unknown as Element);
+      expect(leaveAlone(e)).toBe(false);
+    }
+  });
+
+  it("stays with a slider reached with Tab", () => {
+    markPointed(null);
+    expect(leaveAlone(key("Space", ['[role="slider"]']))).toBe(true);
+  });
+
+  it("plays from More when focus came back to it after a click", () => {
+    const e = key("Space", ["button"]);
+    markPointed(e.target as unknown as Element);
+    expect(leaveAlone(e)).toBe(false);
+    markPointed(null);
+    expect(leaveAlone(e)).toBe(true);
   });
 });

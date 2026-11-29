@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { withKey } from "../pages/shortcuts";
+import { markPointed, withKey } from "../pages/shortcuts";
 import { TempoControl } from "./TempoControl";
 
 export type View = "chords" | "sheet";
@@ -97,6 +97,8 @@ export function ControlBar(p: Props) {
   const panel = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLElement>(null);
   const moreButton = useRef<HTMLButtonElement>(null);
+  /** Whether More was opened with a pointer (a click's `detail` counts the clicks; Enter or Space gives 0). */
+  const openedByPointer = useRef(false);
   // Only offer the shortcuts list where there's likely a keyboard (not on phones).
   const [keyboard, setKeyboard] = useState(() => matchMedia("(any-pointer: fine)").matches);
   useEffect(() => {
@@ -138,6 +140,8 @@ export function ControlBar(p: Props) {
       e.preventDefault();
       setOpen(false);
       moreButton.current?.focus();
+      // Opened with a click, More keeps no hold on Space once focus is back on it: Space still plays and pauses.
+      if (openedByPointer.current) markPointed(moreButton.current);
     };
     window.addEventListener("pointerdown", close);
     window.addEventListener("keydown", esc, true);
@@ -287,7 +291,16 @@ export function ControlBar(p: Props) {
         </button>
 
         <div className="more" ref={panel}>
-          <button type="button" ref={moreButton} className="toggle" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          <button
+            type="button"
+            ref={moreButton}
+            className="toggle"
+            aria-expanded={open}
+            onClick={(e) => {
+              openedByPointer.current = e.detail > 0;
+              setOpen((o) => !o);
+            }}
+          >
             More
           </button>
           {open && (

@@ -51,6 +51,42 @@ export function useBarPress<K>(onBar: (key: K) => void, onRange: (key: K) => voi
 export const scrollBehavior = (): ScrollBehavior =>
   typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
 
+/** How long the music stops following the playhead after the person scrolls it themselves. */
+export const FOLLOW_PAUSE_MS = 4000;
+
+/** Keys that scroll the page when nothing else takes them. */
+const SCROLL_KEYS = new Set(["PageUp", "PageDown", "ArrowUp", "ArrowDown"]);
+
+/** When the person last scrolled the page (wheel, a touch drag, a scrolling key); -Infinity once they click or tap. */
+let scrolledAt = -Infinity;
+if (typeof window !== "undefined") {
+  const scrolled = () => (scrolledAt = performance.now());
+  window.addEventListener("wheel", scrolled, { passive: true, capture: true });
+  window.addEventListener("touchmove", scrolled, { passive: true, capture: true });
+  window.addEventListener(
+    "keydown",
+    (e) => {
+      const target = e.target as HTMLElement | null;
+      // Up and Down inside the chart move focus a row, and fields keep their keys: neither scrolls on its own.
+      if (SCROLL_KEYS.has(e.key) && !target?.closest?.('.grid, input, select, textarea, [role="slider"]')) scrolled();
+    },
+    true,
+  );
+  // A click or tap (on a bar, a control) means the person wants the music to follow again.
+  window.addEventListener("pointerdown", () => (scrolledAt = -Infinity), true);
+}
+
+/** Whether the person scrolled within `FOLLOW_PAUSE_MS` of `now`. */
+export const followPaused = (now: number, at = scrolledAt) => now - at < FOLLOW_PAUSE_MS;
+
+/**
+ * Bring the bar that's playing (or cued) into view, unless the person just scrolled away to read
+ * elsewhere: then the music waits until they've left the page alone for `FOLLOW_PAUSE_MS`.
+ */
+export function followPlayhead(el: HTMLElement | null) {
+  if (el && !followPaused(performance.now())) el.scrollIntoView({ block: "nearest", behavior: scrollBehavior() });
+}
+
 /**
  * Which bar is the grid's one Tab stop: the current bar, else the cued one, else the first.
  * Returns an index into `keys`, or 0.
