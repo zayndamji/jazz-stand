@@ -95,6 +95,16 @@ export function swappedIn(schedule: Schedule, at: number): Schedule {
  * Plays a Schedule with Tone.js. All times are in beats on the Transport, so
  * tempo changes take effect right away, even while playing.
  */
+/**
+ * Start or resume the audio. Call it inside a click: browsers only let a page start sound from one. On an iPhone
+ * the page also declares itself a player (Safari's audio session), so the band plays with the ringer switch on silent.
+ */
+export function wakeAudio() {
+  const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+  if (session && session.type !== "playback") session.type = "playback";
+  if (Tone.getContext().state !== "running") void Tone.start().catch(() => {});
+}
+
 export class Player {
   private channels!: Record<Mixable, Tone.Channel>;
   private piano!: SpriteSampler;
@@ -110,6 +120,8 @@ export class Player {
   /** The timer that stops the band after the last chord rings; cleared by a restart or a stop. */
   private endTimer: number | null = null;
   private passIds: number[] = [];
+  /** Pending pass and wrap timers (`later`). */
+  private timers = new Set<number>();
   /** The Transport event that starts the ritard into the final hit (`ritardFor`). */
   private ritardId: number | null = null;
   /** The tempo the user set; the Transport's own bpm runs under it during a ritard. */
@@ -170,28 +182,15 @@ export class Player {
 
   /** Start the audio and create the instruments, on the preloaded samples. Call after a user gesture. */
   load(): Promise<void> {
+    // Every Play wakes the audio, inside the click: a phone suspends it on a call, a lock or a switch to another app.
+    wakeAudio();
     if (this.loaded) return this.loaded;
-    this.loaded = (async () => {
+    const attempt = (async () => {
       // The files start loading before the audio starts, so a load without a preload loses no time.
       const files = this.fetchSprites();
       await Tone.start();
-      // Master mute and volume are the last stage, so tools can still listen just before it.
-      this.master = new Tone.Gain(this.muted ? 0 : this.masterLevel).toDestination();
-      const out = new Tone.Compressor({ threshold: -14, ratio: 1.8, attack: 0.01, release: 0.2 }).connect(this.master);
-      if (import.meta.env.DEV) (window as unknown as { __jazzStand: unknown }).__jazzStand = { preMute: out, Tone, player: this };
-      // The room is a send: every channel goes to the compressor dry, and a share of it (`ROOM_SEND`) through a
-      // high-pass to a fully wet reverb, so the bass and the low end of the kick and piano stay clean (before,
-      // the whole band went through the reverb at 16% wet, the bass's 40 to 110 Hz smeared with the rest).
-      const room = new Tone.Reverb({ decay: 1.4, preDelay: 0.01, wet: 1 }).connect(out);
-      const send = new Tone.Filter({ type: "highpass", frequency: ROOM_HIGHPASS, rolloff: -12 }).connect(room);
-      const channels = {} as Record<Mixable, Tone.Channel>;
-      for (const [name, c] of Object.entries(CHANNELS)) {
-        const channel = new Tone.Channel(c).connect(out);
-        channel.connect(new Tone.Gain(ROOM_SEND[name as Mixable]).connect(send));
-        channels[name as Mixable] = channel;
-      }
-      this.channels = channels;
-
+      if (!this.channels) this.buildMixer();
+      const channels = this.channels;
       const { piano, bass, guitar, drums } = await files;
       this.piano = new SpriteSampler({ buffer: piano, regions: sprites.piano.regions, release: 0.9, brightness: { low: 3500, high: 16000 } }).connect(channels.piano);
       // The melody is a second voice on the piano samples (the same buffer): brighter, with a shorter release so a line reads as legato.
@@ -209,10 +208,35 @@ export class Player {
         oscillator: { type: "triangle" },
         envelope: { attack: 0.001, decay: 0.05, sustain: 0, release: 0.02 },
       }).connect(channels.metronome);
-      Tone.getTransport().on("loop", () => window.setTimeout(() => this.onLoop(), 0));
+      Tone.getTransport().on("loop", () => this.later(() => this.onLoop(), 0));
       await Tone.loaded();
     })();
-    return this.loaded;
+    this.loaded = attempt;
+    // A failed start (the files didn't come, say) is tried again on the next Play.
+    attempt.catch(() => {
+      if (this.loaded === attempt) this.loaded = null;
+    });
+    return attempt;
+  }
+
+  /** The master gain, compressor, room and channels: built once, so a load tried again doesn't build a second set. */
+  private buildMixer() {
+    // Master mute and volume are the last stage, so tools can still listen just before it.
+    this.master = new Tone.Gain(this.muted ? 0 : this.masterLevel).toDestination();
+    const out = new Tone.Compressor({ threshold: -14, ratio: 1.8, attack: 0.01, release: 0.2 }).connect(this.master);
+    if (import.meta.env.DEV) (window as unknown as { __jazzStand: unknown }).__jazzStand = { preMute: out, Tone, player: this };
+    // The room is a send: every channel goes to the compressor dry, and a share of it (`ROOM_SEND`) through a
+    // high-pass to a fully wet reverb, so the bass and the low end of the kick and piano stay clean (before,
+    // the whole band went through the reverb at 16% wet, the bass's 40 to 110 Hz smeared with the rest).
+    const room = new Tone.Reverb({ decay: 1.4, preDelay: 0.01, wet: 1 }).connect(out);
+    const send = new Tone.Filter({ type: "highpass", frequency: ROOM_HIGHPASS, rolloff: -12 }).connect(room);
+    const channels = {} as Record<Mixable, Tone.Channel>;
+    for (const [name, c] of Object.entries(CHANNELS)) {
+      const channel = new Tone.Channel(c).connect(out);
+      channel.connect(new Tone.Gain(ROOM_SEND[name as Mixable]).connect(send));
+      channels[name as Mixable] = channel;
+    }
+    this.channels = channels;
   }
 
   /** What's playing, for the dev tools (scripts/record-site.js). */
@@ -270,7 +294,7 @@ export class Player {
       // start on its way in and again on every wrap. A plain timer, not Draw (see below).
       this.passIds = schedule.passes.map((beat) =>
         transport.schedule((time) => {
-          window.setTimeout(() => this.onPass(), Math.max(0, (time - Tone.now()) * 1000));
+          this.later(() => this.onPass(), Math.max(0, (time - Tone.now()) * 1000));
         }, ticks(origin + beat)),
       );
     } else {
@@ -403,6 +427,23 @@ export class Player {
     }, `${Math.round((this.origin + r.from) * transport.PPQ)}i`);
   }
 
+  /**
+   * A plain timer for a loop's pass or wrap, cleared by `stop`, so a callback never reaches the next tune
+   * (its page takes over `onPass` and `onLoop`). A rebuild in place keeps it: the pass still happened.
+   */
+  private later(run: () => void, ms: number) {
+    const id = window.setTimeout(() => {
+      this.timers.delete(id);
+      run();
+    }, ms);
+    this.timers.add(id);
+  }
+
+  private clearTimers() {
+    for (const id of this.timers) window.clearTimeout(id);
+    this.timers.clear();
+  }
+
   private clearEndTimer() {
     if (this.endTimer !== null) window.clearTimeout(this.endTimer);
     this.endTimer = null;
@@ -441,6 +482,7 @@ export class Player {
 
   /** Start from the top of a schedule (the one set already when none is given). */
   play(schedule: Schedule | null = this.schedule) {
+    wakeAudio();
     const transport = Tone.getTransport();
     // A restart while playing: end the old run's ringing notes and its pending end-of-song stop.
     this.clearEndTimer();
@@ -466,6 +508,7 @@ export class Player {
   stop(finished = false) {
     const transport = Tone.getTransport();
     this.clearEndTimer();
+    this.clearTimers();
     if (this.running) transport.stop();
     this.running = false;
     this.cut = null;

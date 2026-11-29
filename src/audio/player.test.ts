@@ -30,6 +30,21 @@ describe("Player.preload", () => {
   });
 });
 
+describe("Player.load", () => {
+  beforeEach(() => loadSprite.mockReset());
+
+  it("tries again on the next Play after a start that failed", async () => {
+    loadSprite.mockResolvedValue({});
+    const p = new Player();
+    // Node has no audio, so the start fails; what matters is that the failure isn't kept.
+    const first = p.load();
+    await expect(first).rejects.toBeTruthy();
+    const second = p.load();
+    expect(second).not.toBe(first);
+    await expect(second).rejects.toBeTruthy();
+  });
+});
+
 describe("Player master level", () => {
   it("can be set before the audio starts", () => {
     const p = new Player();
