@@ -21,6 +21,9 @@ A new song
    it into the piano; the RoFormer's bass and drums are the cleanest for the beat grid). Check the bass stem holds the
    record's low end in every section before going on. A stem made from the record is sample-exact; another file
    (a maintainer's own stem) needs aligning: chroma windows, then attack cross-correlation fitted to a line (timemap.json).
+   Fit it against the record file the new stems come from: two downloads of one record can differ in rate and offset.
+   A new stem for a tune already transcribed from another file can be mapped into that file's time instead, so its beat
+   grids and reviewed bars keep their beats.
 3. Layout charts in the tune folder: the chart reduced to a pickup bar (intro.bars[0]) and one chorus of form sections
    (solo-layout.json; head-layout.json when the head's pickup bar differs). A bar of another length starts with its
    meter, as in the chart ("2/4 G7": a record's extra half bar); every script places bars by their own lengths.
@@ -59,7 +62,7 @@ A new song
      shift, so the three line up. Listen to the drums before keeping them: the classification is rules on the stem's
      spectrum, and a part left out plays the site's own band there, which lines up as well once the layout is right.
 6. tunes/<id>/transcription.json: the piano stem, the sections (evidence folder, layout, corrections file, choruses,
-   label, chordal, smooth) and the sheet order (build.py's docstring has the format; a sheet item's "label" names the
+   label, chordal: true for a head stated in octaves and voicings, "voicings" for a solo line's chords, smooth) and the sheet order (build.py's docstring has the format; a sheet item's "label" names the
    chart's section where a section's bar 0 is printed as the chart's first intro bar).
 7. python3 tools/transcribe/build.py tunes/<id>   (head.txt, head.musicxml, performance.json, the times sidecar)
 8. Review bar by bar (the bass the same way: REPORT=1 bass_line.py LAYOUT CORRECTIONS prints each bar against the chart's
@@ -76,7 +79,8 @@ A new song
    then python3 tools/transcribe/balance.py tunes/<id> balance-full --write, rebuild, record again and run without --write: dynamics near x1.00,
    the left hand near 0 dB against the right. Delete the takes.
 10. Checks: the site plays, the lead sheet renders; per-bar timing (no run of bars all ahead or all behind); the
-    numbers in the tune's notes.md. Delete audio cuts and stems (the venvs and the weights stay).
+    numbers in the tune's notes.md. Delete audio cuts, and the stems once the transcription is settled (a trio record
+    takes about half an hour to split again; the venvs and the weights stay).
 
 Scripts
 - tunecommon.py: Layout (a layout chart), Sheet (chart.json's printed bars), bar_chords, spell (by chord and key).

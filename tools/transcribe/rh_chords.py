@@ -6,9 +6,10 @@
 For each printed right-hand note of measures FIRST (the section's pickup bar) to FIRST + NB: its onset in the piano
 model's notes (same pitch, near where the notation puts it plus the local timing offset), then the notes struck
 with it (within 40 ms) an octave above it, or under it down to F4, that basic-pitch found too (within 60 ms) or the
-piano model heard at least 0.8 as loud. They go into the measure as <chord/> notes of the same length (no ties), so
+piano model heard at least 0.8 as loud (an octave above: basic-pitch's only, with CONFIRM_UP=1). They go into the measure as <chord/> notes of the same length (no ties), so
 the site plays them with the line and perform.py gives each its own timing and velocity. For a chordal head (a
-pianist stating the melody in octaves and voicings); a single-line solo isn't run through it.
+pianist stating the melody in octaves and voicings), and with CONFIRM_UP=1 for a solo line's chords (locked hands,
+block chords, voicings under the line).
 """
 import json, re, sys
 import numpy as np
@@ -28,6 +29,10 @@ def local_offset(b):
 
 xml = open(XML).read()
 div = int(re.search(r"<divisions>(\d+)</divisions>", xml).group(1))
+# CONFIRM_UP=1 (a solo line's "chordal": "voicings"): an octave above a line note only when basic-pitch hears it too. The
+# piano model doubles single lines an octave up, loudly; in a head stated in octaves its loud octaves are his.
+CONFIRM_UP = __import__("os").environ.get("CONFIRM_UP") == "1"
+heard_by_bp = lambda x: any(abs(y["t"] - x["t"]) < 0.06 and y["p"] == x["p"] for y in bp)
 added = 0
 def fix(m):
     global added
@@ -59,7 +64,7 @@ def fix(m):
         main = min(cand, key=lambda x: abs(x["b"] - exp))
         partners = sorted({x["p"] for x in pt if abs(x["t"] - main["t"]) < 0.04 and x["p"] != midi
                            and (x["p"] == midi + 12 or 65 <= x["p"] < midi)
-                           and (any(abs(y["t"] - x["t"]) < 0.06 and y["p"] == x["p"] for y in bp) or x["a"] >= 0.8 * main["a"])})
+                           and (heard_by_bp(x) or (x["a"] >= 0.8 * main["a"] and not (CONFIRM_UP and x["p"] == midi + 12)))})
         for q in partners:
             st, al, oc = spell_note(q, SHEET.chord_at(num, min(start, SHEET.bar_beats(num) - 0.01)), SHEET)
             c = re.sub(r"<pitch>.*?</pitch>", f"<pitch><step>{st}</step>{f'<alter>{al}</alter>' if al else ''}<octave>{oc}</octave></pitch>", n, flags=re.S)

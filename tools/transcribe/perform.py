@@ -25,9 +25,10 @@ timing offset to_head2.py took out): the piano model first, then basic-pitch, th
 else it keeps the notated time plus the offset. Velocity from the piano model's note at that onset (any octave),
 else estimated from the level at its pitch. Length: until its level falls 12 dB under its peak, a damper stops it or
 its pitch is struck again, and at least until the line's next note unless damped (held_end; the right hand).
-Left hand: the piano model's notes no right-hand note took, minus octave doublings over the sounding right-hand
-note, notes from G4 up (right-hand notes the line left out), duplicates and likely bass bleed (under E2, or a short root or fifth on the beat under G2;
-with notes-bass.json, the bass stem's notes, also a lone note under C3 the bass plays at the same time).
+Left hand: the piano model's notes no right-hand note took, minus its octave doublings of a right-hand note (any
+octave above it, or under it unless basic-pitch hears that note too), notes over the sounding right-hand note, notes from G4 up (right-hand notes the line left out; up to C5 kept when basic-pitch hears them too), duplicates and likely bass bleed (under E2, or a short root or fifth on the beat under G2;
+with notes-bass.json, the bass stem's notes, also a lone note under C3 the bass plays at the same time); plus, through the
+same filters, basic-pitch's notes at a stem attack where the piano model heard nothing (chords it missed whole).
 The beat grid is smoothed first (a local line through nine beats): tracked beats sit on 11.6 ms frames (SMOOTH=0 skips it).
 """
 import json, os, re, sys
@@ -215,15 +216,21 @@ bled = []
 def chord_root(b):
     """Pitch class of the chord sounding at beat b of the section (beat 0 = bar 1)."""
     bar, beat = LAY.locate(b); return root_of(LAY.chord_at(bar, beat))[1]
+def confirmed(x):
+    """basic-pitch heard the note too (same pitch, onsets within 60 ms)."""
+    return any(abs(y["t"] - x["t"]) < 0.06 and y["p"] == x["p"] for y in bp)
 lh = []
 for k, x in enumerate(pt):
     if k in used["pt"] or not span0 <= x["b"] < span1: continue
     dur = x["e"] - x["t"]
-    if any(abs(x["t"] - t) < 0.06 and (x["p"] - p) % 12 == 0 for t, p, _ in rh_times): drop["right hand's note"] += 1; continue
+    # the piano model's octave doubling of a line note; an octave under it that basic-pitch hears too is his left hand
+    if any(abs(x["t"] - t) < 0.06 and (x["p"] - p) % 12 == 0 and (x["p"] >= p or not confirmed(x)) for t, p, _ in rh_times):
+        drop["right hand's note"] += 1; continue
     over = [p for t, p, e in rh_times if t - 0.03 <= x["t"] < e]
     if over and x["p"] >= max(over): drop["over the right hand"] += 1; continue
-    # His left hand comps under G4 here; higher notes are right-hand ones the reviewed line didn't keep.
-    if x["p"] >= LH_TOP: drop["G4 or higher"] += 1; continue
+    # His left hand comps under G4 here; higher notes are right-hand ones the reviewed line didn't keep, except an inner
+    # voice up to C5 (under the sounding line, checked above) that basic-pitch hears too: it sounds on the record.
+    if x["p"] >= LH_TOP and not (x["p"] <= LH_TOP + 5 and confirmed(x)): drop["G4 or higher"] += 1; continue
     if x["p"] < LH_LOW: drop["under E2"] += 1; continue
     r = chord_root(x["b"])
     on_beat = abs(x["b"] - round(x["b"])) < 0.15
@@ -233,6 +240,24 @@ for k, x in enumerate(pt):
         drop["the bass stem's note"] += 1; continue           # the bleed's own octave, struck with it
     if any(abs(x["t"] - y["t"]) < 0.08 and y["p"] == x["p"] for y in lh): drop["duplicate"] += 1; continue
     lh.append(x)
+# Chords the piano model missed whole: a basic-pitch note at a stem attack with no piano-model note within 70 ms, through
+# the same filters; its velocity the left hand's median (basic-pitch's amplitude hardly follows the piano model's
+# velocity: r 0.06 where both heard a note, on a ballad record), its end basic-pitch's (pedal-free).
+lh_vel = float(np.median([x["a"] for x in lh])) if lh else float(np.median([x["a"] for x in pt]))
+pt_t = np.array(sorted(x["t"] for x in pt)); at_t = np.array(sorted(x["t"] for x in att))
+near = lambda arr, t, d: len(arr) and np.min(np.abs(arr - t)) < d
+from_bp = 0
+for x in bp:
+    if not span0 <= x["b"] < span1 or not LH_LOW <= x["p"] < LH_TOP: continue
+    if near(pt_t, x["t"], 0.07) or not near(at_t, x["t"], 0.05): continue
+    if any(abs(x["t"] - t) < 0.06 and (x["p"] - p) % 12 == 0 for t, p, _ in rh_times): continue
+    over = [p for t, p, e in rh_times if t - 0.03 <= x["t"] < e]
+    if over and x["p"] >= max(over): continue
+    r = chord_root(x["b"]); dur = x["e"] - x["t"]
+    if x["p"] < LH_LOW + 3 and dur < 0.12 and abs(x["b"] - round(x["b"])) < 0.15 and r is not None and (x["p"] - r) % 12 in (0, 7): continue
+    if BASS and x["p"] < 48 and bass_note(x): continue
+    if any(abs(x["t"] - y["t"]) < 0.08 and y["p"] == x["p"] for y in lh): continue
+    lh.append({**x, "a": lh_vel, "src": "bp"}); from_bp += 1
 
 # --- global placement: his on-beat notes centred on the beat ------------------------------------------------
 # The beat grid (librosa on the drum and bass stems) and the note models are different detectors: the flux attacks
@@ -307,7 +332,7 @@ r = np.corrcoef([n["a"] for n in fit], [n["lvl"] for n in fit])[0, 1]
 print(f"  dynamics: level = {alpha:.1f} dB x velocity {beta:+.2f} dB/semitone; velocity vs level r {r:.2f}; "
       f"velocity 5/50/95th pct {np.percentile([127 * n['a'] for n in notated], [5, 50, 95]).round().astype(int).tolist()} "
       f"(spread {alpha * (np.percentile([n['a'] for n in notated], 95) - np.percentile([n['a'] for n in notated], 5)):.0f} dB)")
-print(f"left hand: {len(lh)} notes ({len(lh) / SOLO_BARS:.1f} a bar), median pitch {int(np.median([x['p'] for x in lh]))}; dropped " +
+print(f"left hand: {len(lh)} notes ({len(lh) / SOLO_BARS:.1f} a bar; {from_bp} basic-pitch's alone), median pitch {int(np.median([x['p'] for x in lh]))}; dropped " +
       ", ".join(f"{v} {k}" for k, v in drop.items()))
 print("right-hand note ends: " + ", ".join(f"{k} {v}" for k, v in sorted(held_why.items(), key=lambda kv: str(kv[0]))))
 print(f"wrote {OUT}: {len(out)} notes, level {level_ref}" + "".join(f"; {k} {len(doc[k])}" for k in ("bass", "drums") if k in doc))

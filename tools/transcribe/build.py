@@ -14,7 +14,8 @@ Reads tunes/<id>/transcription.json:
         "corrections": "<file in the tune folder>",              bars written out by hand (created empty if missing)
         "choruses": 1,                                           choruses after the pickup bar
         "label": "Head",                                         first section's label for a one-chorus section
-        "chordal": true,                                         add the right hand's octaves and voicings (rh_chords.py)
+        "chordal": true,                                         add the right hand's octaves and voicings (rh_chords.py);
+                                                                 "voicings" for a solo line: octaves above only both models'
         "smooth": false,                                         the grid is smooth already (head_grid.py's)
         "bass": "<file in the tune folder>",                     the record's bass: bass_line.py with these bar corrections
         "drums": true                                            the record's drums (drum_hits.py's drum-hits.json)
@@ -89,7 +90,7 @@ for name, (first, a, b) in span.items():
     s = sections[name]
     if s.get("chordal"):
         run(os.path.join(TX, "rh_chords.py"), xml, str(first), str(b), here("chart.json"), cwd=here(s["evidence"]),
-            env={"SKIP0": "1" if a > 0 else "0"})
+            env={"SKIP0": "1" if a > 0 else "0", "CONFIRM_UP": "1" if s["chordal"] == "voicings" else "0"})
 
 parts = {}
 for name, (first, a, b) in span.items():
