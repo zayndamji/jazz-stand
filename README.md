@@ -124,11 +124,11 @@ The scripts in `scripts/` rebuild the samples and measure the site. The Python o
 | --- | --- |
 | `fetch_drum_samples.py` | Downloads the drum kit into `assets/samples/drums/` (already committed) |
 | `make_sprites.py` | Rebuilds `public/samples/` and `src/audio/sprites.json` from `assets/samples/` |
-| `musictoolkit` | Runs the music toolkit from `tools/music-toolkit/` without installing it (below) |
+| `musictoolkit` | Runs the music toolkit from `music-toolkit/` without installing it (below) |
 | `record-site.js` | Records what the site plays, for `analyze-profile` and `analyze-timeline` (run in the page on the dev server) |
 | `mix-meter.js` | Measures the site's band balance from the browser console |
 
-Measuring recordings, typing heads and transcribing solos use the [music toolkit](https://github.com/zayndamji/music-toolkit), a submodule at `tools/music-toolkit/` (`git submodule update --init` in a clone). `scripts/musictoolkit --help` lists its commands; the analysis and notation ones need only ffmpeg and numpy, and the transcription ones its own environment (its README, Install). A solo transcription is built with `scripts/musictoolkit build-transcription tunes/<id>`, and the toolkit's README has the steps from the record to `transcription.json`.
+Measuring recordings, typing heads and transcribing solos use the [music toolkit](https://github.com/zayndamji/music-toolkit), a submodule at `music-toolkit/` (`git submodule update --init` in a clone). `scripts/musictoolkit --help` lists its commands; the analysis and notation ones need only ffmpeg and numpy, and the transcription ones its own environment (its README, Install). A solo transcription is built with `scripts/musictoolkit build-transcription tunes/<id>`, and the toolkit's README has the steps from the record to `transcription.json`.
 
 To add a style, implement `Style` from `src/styles/types.ts` in a new file in `src/styles/`, list it in `src/styles/index.ts`, and balance its `mix` against a reference recording.
 
@@ -158,7 +158,7 @@ To add a style, implement `Style` from `src/styles/types.ts` in a new file in `s
 | `public/samples/` | One MP3 per instrument, the only audio the site loads |
 | `assets/` | Source samples and their licenses (not shipped) |
 | `scripts/` | Sample and site measurement tools, and the toolkit launcher |
-| `tools/music-toolkit/` | [music-toolkit](https://github.com/zayndamji/music-toolkit), the analysis, notation and transcription tools (stems, beat grids, note models, the build), as a git submodule: clone with `git clone --recursive`, or run `git submodule update --init` in a clone |
+| `music-toolkit/` | [music-toolkit](https://github.com/zayndamji/music-toolkit), the analysis, notation and transcription tools (stems, beat grids, note models, the build), as a git submodule: clone with `git clone --recursive`, or run `git submodule update --init` in a clone |
 | `examples/` | The made-up example chart |
 | `tunes/` | Your tunes (not in git) |
 

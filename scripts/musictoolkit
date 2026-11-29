@@ -1,14 +1,14 @@
 #!/bin/sh
-# Runs the music toolkit (the tools/music-toolkit submodule) from this checkout, without installing it.
+# Runs the music toolkit (the music-toolkit submodule) from this checkout, without installing it.
 #   scripts/musictoolkit --help
 #   scripts/musictoolkit text-to-musicxml tunes/<id>/head.txt
-# Uses the toolkit's own environment when it has one (tools/music-toolkit/.venv, its README: Install), else python3,
+# Uses the toolkit's own environment when it has one (music-toolkit/.venv, its README: Install), else python3,
 # which is enough for the analysis and notation commands (numpy and ffmpeg). The transcription commands need the
 # environment.
 root="$(cd "$(dirname "$0")/.." && pwd)"
-kit="$root/tools/music-toolkit"
+kit="$root/music-toolkit"
 if [ ! -f "$kit/src/musictoolkit/__init__.py" ]; then
-  echo "tools/music-toolkit is empty: run git submodule update --init" >&2
+  echo "music-toolkit is empty: run git submodule update --init" >&2
   exit 1
 fi
 py="$kit/.venv/bin/python"
