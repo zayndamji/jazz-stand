@@ -53,7 +53,7 @@ Each tune is a folder in `tunes/<id>/` (gitignored). The folder name is the tune
 - Chord symbols take the usual spellings: `Bø7`, `C°7`, `C-^7`, `G7(b9,b13)`, `G7alt`, `D7sus2`.
 - Sections: a section can name its own style, for tunes that change feel (`{ "label": "B", "style": "swing", "bars": [...] }` in a Latin tune), `"break": true` stops the band for a solo break, and `"play"` keeps a section to the head choruses (`"head"`), the solos (`"solos"`), the first chorus (`"first"`, an interlude into the solos) or the last (`"last"`, an out-head played differently from the in-head). At the top level, `"soloStyle"` plays the solo choruses in another style and `"soloOrder"` reorders their sections.
 - Key: store every tune in its original concert key (a B♭ part in D is a tune in C). Write minor keys with an `m` (`"Em"`).
-- Lead sheet: save `tunes/<id>/head.musicxml` from MuseScore, or type the melody as `head.txt` and run `python3 scripts/make_head.py tunes/<id>/head.txt` (the format is in the script's help).
+- Lead sheet: save `tunes/<id>/head.musicxml` from MuseScore, or type the melody as `head.txt` and run `scripts/musictoolkit text-to-musicxml tunes/<id>/head.txt` (the format is in its `--help`).
 - `npm test` checks every chart's chords and style. The full shape, with optional fields such as `twoFeel`, `band`, `comp` and `mix`, is `Chart` in [`src/chart/types.ts`](src/chart/types.ts).
 
 ### Adding a solo transcription
@@ -118,17 +118,17 @@ To loop any run of bars, click the first bar and Shift-click the last (on a touc
 | `npm test` | Unit tests, including a check of every chart |
 | `npm run build` | Type-check and build the static site into `dist/`, with the offline service worker |
 
-The scripts in `scripts/` rebuild the samples and measure recordings. The Python ones need ffmpeg and numpy.
+The scripts in `scripts/` rebuild the samples and measure the site. The Python ones need ffmpeg and numpy.
 
 | Script | What it does |
 | --- | --- |
-| `make_head.py` | Turns a typed head into MusicXML |
 | `fetch_drum_samples.py` | Downloads the drum kit into `assets/samples/drums/` (already committed) |
 | `make_sprites.py` | Rebuilds `public/samples/` and `src/audio/sprites.json` from `assets/samples/` |
-| `analyze_reference.py` | Measures a recording: tempo, swing, band balance, loudness, busyness per part |
-| `analyze_timeline.py` | Follows a recording bar by bar: variation, timing, dynamics and fills per chorus |
-| `record-site.js` | Records what the site plays, for the analyzers (run in the page on the dev server) |
+| `musictoolkit` | Runs the music toolkit from `tools/music-toolkit/` without installing it (below) |
+| `record-site.js` | Records what the site plays, for `analyze-profile` and `analyze-timeline` (run in the page on the dev server) |
 | `mix-meter.js` | Measures the site's band balance from the browser console |
+
+Measuring recordings, typing heads and transcribing solos use the [music toolkit](https://github.com/zayndamji/music-toolkit), a submodule at `tools/music-toolkit/` (`git submodule update --init` in a clone). `scripts/musictoolkit --help` lists its commands; the analysis and notation ones need only ffmpeg and numpy, and the transcription ones its own environment (its README, Install). A solo transcription is built with `scripts/musictoolkit build-transcription tunes/<id>`, and the toolkit's README has the steps from the record to `transcription.json`.
 
 To add a style, implement `Style` from `src/styles/types.ts` in a new file in `src/styles/`, list it in `src/styles/index.ts`, and balance its `mix` against a reference recording.
 
@@ -157,10 +157,8 @@ To add a style, implement `Style` from `src/styles/types.ts` in a new file in `s
 | `src/fixtures/` | Made-up charts for the tests |
 | `public/samples/` | One MP3 per instrument, the only audio the site loads |
 | `assets/` | Source samples and their licenses (not shipped) |
-| `scripts/` | Sample, head and measurement tools |
-| `tools/transcribe/` | A separate command-line pipeline that transcribes a soloist from a record into a solo transcription (note models, beat grids, review, build, hand balance); its README has the steps |
-| `tools/stem-splitter/` | A separate command-line tool that isolates the piano from a recording (Demucs), for transcribing; its own README and Python environment |
-| `tools/music-toolkit/` | [music-toolkit](https://github.com/zayndamji/music-toolkit), a general library of music analysis, transcription and notation tools, as a git submodule: clone with `git clone --recursive`, or run `git submodule update --init` in a clone |
+| `scripts/` | Sample and site measurement tools, and the toolkit launcher |
+| `tools/music-toolkit/` | [music-toolkit](https://github.com/zayndamji/music-toolkit), the analysis, notation and transcription tools (stems, beat grids, note models, the build), as a git submodule: clone with `git clone --recursive`, or run `git submodule update --init` in a clone |
 | `examples/` | The made-up example chart |
 | `tunes/` | Your tunes (not in git) |
 

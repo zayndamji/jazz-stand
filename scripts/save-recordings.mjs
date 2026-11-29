@@ -1,6 +1,6 @@
 // Dev-server endpoint for scripts/record-site.js: saves a recording of what the
 // site plays (and its timing) to tunes/<id>/analysis/, so
-// scripts/analyze_reference.py can measure our band exactly like a reference track.
+// the toolkit's analyze-profile can measure our band exactly like a reference track.
 // Only active under `npm run dev`.
 import fs from "node:fs";
 import path from "node:path";

@@ -1,7 +1,7 @@
 /**
  * Lead sheets (the head) hold the melody: tunes/<id>/head.musicxml next to the
  * tune's chart (gitignored, like the chart), made from head.txt with
- * scripts/make_head.py or exported from MuseScore. Without the file the tune
+ * `scripts/musictoolkit text-to-musicxml` or exported from MuseScore. Without the file the tune
  * has no lead sheet view.
  */
 import { parseMelody, type MelodyNote } from "../engine/melody";

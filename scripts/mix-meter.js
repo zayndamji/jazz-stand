@@ -1,5 +1,5 @@
 // Mix meter: share of energy per frequency band of what the site is playing,
-// in the same bands as scripts/analyze_reference.py, for comparing a style's
+// in the same bands as the toolkit's analyze-profile, for comparing a style's
 // mix with a reference track. Start playback in the page, then paste this into
 // the browser console (or run it with a browser automation tool). It listens
 // for 15 seconds and returns { peak, share }. It only listens; it changes nothing.

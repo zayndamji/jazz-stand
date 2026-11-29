@@ -1,9 +1,9 @@
-// Record what the site plays, for scripts/analyze_reference.py: start playback on a
+// Record what the site plays, for the toolkit's analyze-profile: start playback on a
 // tune page (dev server), then run this in the page (console or a browser tool).
 // It records `SECONDS` of the band before the Mute button (so it works muted), saves
 // tunes/<id>/analysis/site-<style>.webm plus a .json with the tempo and where the
 // first chorus starts in the recording, where each printed bar starts (`barStarts`, for comparing a transcription's
-// take with the record note by note: local/measure/transcribe/balance.py), and returns the analyzer command to run.
+// take with the record note by note: the toolkit's balance), and returns the analyzer command to run.
 // Set window.RECORD_SECONDS and window.RECORD_NAME first to change the length and name.
 // From a browser tool: eval(await (await fetch("/scripts/record-site.js")).text()).
 // Needs `npm run dev` (window.__jazzStand and the /__recording endpoint from
@@ -54,5 +54,5 @@
   }
   const info = { tune, bpm, bar1: Number(bar1.toFixed(3)), formBars, seconds: SECONDS, recordedFromBeat: startBeat, lookAhead: Tone.getContext().lookAhead, barStarts, ...(beats !== 4 && { beatsPerBar: beats }) };
   await post(`${name}.json`, JSON.stringify(info, null, 1));
-  return { saved, ...info, analyze: `python3 scripts/analyze_reference.py ${saved} --bpm ${bpm} --bar1 ${info.bar1} --form ${formBars}${beats !== 4 ? ` --beats ${beats}` : ""}` };
+  return { saved, ...info, analyze: `scripts/musictoolkit analyze-profile ${saved} --bpm ${bpm} --bar1 ${info.bar1} --form ${formBars}${beats !== 4 ? ` --beats ${beats}` : ""}` };
 })();
