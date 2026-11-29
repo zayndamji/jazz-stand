@@ -160,6 +160,7 @@ To add a style, implement `Style` from `src/styles/types.ts` in a new file in `s
 | `scripts/` | Sample, head and measurement tools |
 | `tools/transcribe/` | A separate command-line pipeline that transcribes a soloist from a record into a solo transcription (note models, beat grids, review, build, hand balance); its README has the steps |
 | `tools/stem-splitter/` | A separate command-line tool that isolates the piano from a recording (Demucs), for transcribing; its own README and Python environment |
+| `tools/music-toolkit/` | [music-toolkit](https://github.com/zayndamji/music-toolkit), a general library of music analysis, transcription and notation tools, as a git submodule: clone with `git clone --recursive`, or run `git submodule update --init` in a clone |
 | `examples/` | The made-up example chart |
 | `tunes/` | Your tunes (not in git) |
 
