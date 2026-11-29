@@ -1,4 +1,5 @@
 import * as Tone from "tone";
+import { holdSession, releaseSession } from "./session";
 import { clicksOn, ringSeconds, ritardAt, ritardFor, type BeatMark, type ClickMode, type Schedule } from "../engine/schedule";
 import type { NoteEvent, Track } from "../styles/types";
 import { DrumKit } from "./drumkit";
@@ -97,11 +98,10 @@ export function swappedIn(schedule: Schedule, at: number): Schedule {
  */
 /**
  * Start or resume the audio. Call it inside a click: browsers only let a page start sound from one. On an iPhone
- * the page also declares itself a player (Safari's audio session), so the band plays with the ringer switch on silent.
+ * it also keeps the page in playback mode, so the band sounds with the ringer switch on silent (`session.ts`).
  */
 export function wakeAudio() {
-  const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
-  if (session && session.type !== "playback") session.type = "playback";
+  holdSession();
   if (Tone.getContext().state !== "running") void Tone.start().catch(() => {});
 }
 
@@ -507,6 +507,7 @@ export class Player {
 
   stop(finished = false) {
     const transport = Tone.getTransport();
+    releaseSession();
     this.clearEndTimer();
     this.clearTimers();
     if (this.running) transport.stop();

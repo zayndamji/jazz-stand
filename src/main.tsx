@@ -1,3 +1,5 @@
+// First, so the page is declared an audio player before anything makes its audio context.
+import "./audio/session";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
