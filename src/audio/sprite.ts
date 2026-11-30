@@ -103,6 +103,8 @@ export class SpriteSampler {
   private readonly names: number[];
   private readonly byMidi = new Map<number, number[]>();
   private voices = new Set<Voice>();
+  /** In an offline render, voices that have ended by the time given, waiting for `prune`. */
+  private ended: { end: number; takeApart: () => void }[] = [];
 
   constructor(private readonly options: SpriteSamplerOptions) {
     for (const [name, region] of Object.entries(options.regions)) this.byMidi.set(noteToMidi(name), region);
@@ -151,11 +153,23 @@ export class SpriteSampler {
 
     const voice: Voice = { source, amp, start: time };
     this.voices.add(voice);
-    source.onended = () => {
-      this.voices.delete(voice);
+    const takeApart = () => {
       amp.disconnect();
       filter?.dispose();
     };
+    source.onended = () => {
+      this.voices.delete(voice);
+      // An offline render (the audio export) runs its clock, and every source's end, before it renders the
+      // audio: taking the voice apart then would silence it, so `prune` does it as the render passes its end
+      // (an exponential fade rings on for twice its length, as Tone lets it).
+      if (source.context.isOffline) this.ended.push({ end: time + hold + 3 * fade + 0.05, takeApart });
+      else takeApart();
+    };
+  }
+
+  /** In an offline render, disconnect the voices that have finished sounding by `at` (seconds), so the render stays light. */
+  prune(at: number) {
+    this.ended = this.ended.filter((v) => (v.end <= at ? (v.takeApart(), false) : true));
   }
 
   /**

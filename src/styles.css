@@ -1004,6 +1004,7 @@ input:disabled {
 }
 
 .settings-group + .settings-group,
+.settings > .export-row,
 .settings > .quiet-row {
   padding-top: 16px;
   border-top: 1px solid var(--line);
@@ -1051,6 +1052,35 @@ input:disabled {
   border: 1px solid var(--control-line);
   border-radius: 4px;
   background: var(--bg);
+}
+
+/* Export: two buttons in one bordered control, like the Transpose stepper. */
+.export-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border: 1px solid var(--control-line);
+  border-radius: 4px;
+  background: var(--bg);
+}
+
+.export-buttons button {
+  padding: 4px 8px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+}
+
+.export-buttons button + button {
+  border-left: 1px solid var(--line);
+}
+
+.export-buttons button:hover:not(:disabled) {
+  background: var(--bar-control);
+}
+
+.export-buttons button:disabled {
+  color: var(--muted);
 }
 
 .stepper button {

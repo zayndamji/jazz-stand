@@ -26,6 +26,7 @@ import { CHORDS_SHOWN, CHORDS_SHOWN_LABELS, clearSettings, countInBarsFor, defau
 import { leaveAlone, shortcutFor, type ShortcutId } from "./shortcuts";
 import { readStored, store } from "./storage";
 import { useWakeLock } from "./useWakeLock";
+import { EXPORT_PASSES, exportName } from "../audio/export";
 import { chartGuide, GUIDE_LABELS, GUIDE_MODES, guideLabel, slotKey, type GuideMode } from "../engine/guide";
 import { hintsAt } from "./hints";
 
@@ -535,8 +536,19 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
     setAnnounce("Ending after this chorus");
   };
 
+  /** Stop the band and keep its place, to play on from there. */
+  const pause = () => {
+    // A jump still waiting to be made becomes the cue; either way it doesn't restart the band after the pause.
+    const target = pending.current?.item ?? arrivingNow.current ?? placeNow();
+    cancelPending();
+    setCue(target);
+    player.current?.stop();
+  };
+
   /** Space: pause and keep the place, or play from it. Live: the first press ends the tune after the chorus, a second stops now. */
   const toggle = () => {
+    // While the audio export sets up its render, Tone's context is the render's: the band waits.
+    if (exportingNow.current === "audio" && status !== "playing") return;
     // A second press while the sounds load cancels the start.
     if (status === "loading") {
       startTicket.current++;
@@ -548,14 +560,7 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
       finishChorus();
       return;
     }
-    if (status === "playing") {
-      // A jump still waiting to be made becomes the cue; either way it doesn't restart the band after the pause.
-      const target = pending.current?.item ?? arrivingNow.current ?? placeNow();
-      cancelPending();
-      setCue(target);
-      player.current?.stop();
-      return;
-    }
+    if (status === "playing") return pause();
     const outside = loop !== null && cue && !inLoop(cue.ref, loop);
     shortCountIn.current = !outside && cue !== null;
     begin(outside ? null : cue, countIn, loop);
@@ -770,6 +775,72 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
     }
     if (copiedTimer.current !== null) window.clearTimeout(copiedTimer.current);
     copiedTimer.current = window.setTimeout(() => setCopied(null), 2500);
+  };
+
+  /** What an export is rendering, so a second press waits and Play stays out of the render's way. */
+  const [exporting, setExporting] = useState<"audio" | "midi" | null>(null);
+  const exportingNow = useRef<"audio" | "midi" | null>(null);
+  /** The run as set, from the top, for an export: a loop or choruses until stopped as `EXPORT_PASSES` passes or choruses. */
+  const exportSchedule = async () => {
+    if (headAvailable && melody !== "off") measures.current = await loadMelody(chart.id);
+    if (perfAvailable) perf.current = await loadPerformance(chart.id);
+    const opts: PlaybackOptions = {
+      choruses: repeat === "loop" ? EXPORT_PASSES : repeat,
+      countIn: countInBars > 0,
+      countInBars,
+      start: null,
+      loopSection,
+      loopRange,
+      intro,
+      ending,
+      keyStep,
+      trade,
+      melody: melodyOpts(),
+      performance: perfOpts(),
+      guide: guideMode === "played",
+      transpose,
+      tempo,
+      twoFeel,
+      variation,
+    };
+    return buildSchedule(chart, style, opts);
+  };
+  /** Save bytes as a file in the browser's downloads. */
+  const download = (bytes: Uint8Array, type: string, file: string) => {
+    const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = file;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  };
+  /** Export the backing track as set: audio rendered offline from the same schedule as playback, or MIDI. */
+  const exportAs = async (kind: "audio" | "midi") => {
+    if (exportingNow.current) return;
+    exportingNow.current = kind;
+    setExporting(kind);
+    setError(null);
+    try {
+      const levels = Object.fromEntries((Object.keys(mix) as Mixable[]).map((t) => [t, effectiveMute(mix, t) ? 0 : mix[t].level]));
+      const name = exportName(chart.title, tempo, keyLabel((chartKeyPc + transpose + 12) % 12, minor));
+      const [{ scheduleToMidi }, schedule] = await Promise.all([import("../audio/midi"), exportSchedule()]);
+      if (kind === "midi") download(scheduleToMidi(schedule, { bpm: tempo, title: chart.title, levels, metronome, clickMode }), "audio/midi", `${name}.mid`);
+      else {
+        // The offline render takes Tone's context while it sets up, so the band stops (and keeps its place, as a pause does).
+        if (player.current?.playing) pause();
+        const [{ renderAudio }, { encodeWav }, files] = await Promise.all([import("../audio/render"), import("../audio/wav"), getPlayer().files()]);
+        const audio = await renderAudio(files, schedule, { bpm: tempo, levels, metronome, clickMode });
+        download(encodeWav([audio.getChannelData(0), audio.getChannelData(1)], audio.sampleRate), "audio/wav", `${name}.wav`);
+      }
+    } catch (e) {
+      console.error(e);
+      if (alive.current) setError(kind === "audio" ? "Couldn't render the audio. Try again, or export MIDI." : "Couldn't write the MIDI file.");
+    } finally {
+      exportingNow.current = null;
+      if (alive.current) setExporting(null);
+    }
   };
 
   /** Put every setting of this tune back to the chart's own and forget the stored entry. */
@@ -1310,6 +1381,17 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
           names={transcription ? { melody: transcription.instrument === "piano" ? "Right hand" : "Solo", piano: "Band piano" } : undefined}
         />,
       )}
+      <div className="field export-row">
+        <span id="export-label">Export</span>
+        <div className="export-buttons" role="group" aria-labelledby="export-label">
+          <button type="button" disabled={exporting !== null} aria-busy={exporting === "audio"} onClick={() => exportAs("audio")}>
+            {exporting === "audio" ? "Rendering…" : "Audio (WAV)"}
+          </button>
+          <button type="button" disabled={exporting !== null} aria-busy={exporting === "midi"} onClick={() => exportAs("midi")}>
+            MIDI
+          </button>
+        </div>
+      </div>
       <div className="quiet-row">
         <button
           type="button"

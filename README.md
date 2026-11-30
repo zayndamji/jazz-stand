@@ -17,6 +17,7 @@ The repo is the framework only. Your tunes stay on your machine, out of git, and
 - A mixer with mute, solo and presets such as "Bass and drums".
 - Solo transcriptions, their own section of the library: the head, then a soloist's transcribed solo played as recorded (his timing and dynamics, and a pianist's left hand), then the head again, with the band underneath, or the record's own bass and drums.
 - Import MusicXML files and iReal Pro links.
+- Export the backing track as audio (WAV, rendered from the same notes the band plays) or MIDI, at the tempo, key, style and choruses you set.
 - Settings are remembered per tune and can be shared as a link.
 - Keyboard shortcuts, and a layout that works on phones and tablets.
 
@@ -91,6 +92,7 @@ The player bar at the bottom has Play, the progress line, tempo, Loop, Metronome
 | Form | Choruses (a number, until stopped, or until you end it), count-in (auto, none, one or two bars), intro and ending |
 | Practice | Trading, melody, chords shown, speed up, metronome beats, guide tones (shown, or shown and played), chord tones and scales on a keyboard, scale names |
 | Mix | Volume, mute and solo per part, ready-made part mixes |
+| Export | Audio (WAV) or MIDI of the run as set, with its count-in, trading and mixer; a loop as four passes |
 
 A solo transcription adds a Solo group: what the lead plays (head and solo, solo only, head only, off), timing and dynamics as played or as written and even, the soloist's left hand or the band's piano under the solo, the record's own bass and drums or the band's (when the transcription has them), and the speed as a share of the record's tempo. Its choruses are fixed (head, solo, head).
 
