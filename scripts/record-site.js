@@ -27,13 +27,14 @@
   rec.start();
   // A jump or a loop turned on or off moves where the schedule sits on the Transport (`player.origin`).
   const startBeat = transport.ticks / transport.PPQ - (player.origin ?? 0);
+  // The tempo as the take starts: a whole take ends in the ritard into the final hit, slower.
+  const bpm = transport.bpm.value;
   await new Promise((r) => setTimeout(r, SECONDS * 1000));
   rec.stop();
   await stopped;
   preMute.disconnect(dest);
 
   const schedule = player.schedule;
-  const bpm = transport.bpm.value;
   const formStarts = schedule.bars.filter((b) => b.ref?.part === "form" && b.ref.section === 0 && b.ref.bar === 0).map((b) => b.startBeat);
   const formBars = new Set(schedule.bars.filter((b) => b.ref?.part === "form").map((b) => `${b.ref.section}.${b.ref.bar}`)).size;
   const first = formStarts.find((b) => b >= startBeat) ?? formStarts[0];
