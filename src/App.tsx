@@ -1,8 +1,45 @@
-import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { Component, Suspense, lazy, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { findChart } from "./charts/imported";
 import { Library } from "./pages/Library";
 import { parseLink } from "./pages/share";
-import { TunePage } from "./pages/TunePage";
+
+/**
+ * The tune page and everything it plays with (Tone, the styles, the engine) load as their own chunk: the library
+ * doesn't wait for them, and the browser fetches them when it's idle, so opening a tune doesn't either.
+ */
+const loadTunePage = () => import("./pages/TunePage");
+const TunePage = lazy(() => loadTunePage().then((m) => ({ default: m.TunePage })));
+if (typeof window !== "undefined") {
+  const idle = (window as Window & { requestIdleCallback?: (run: () => void) => void }).requestIdleCallback ?? ((run: () => void) => window.setTimeout(run, 1500));
+  idle(() => void loadTunePage().catch(() => {}));
+}
+
+/** A chunk that can't load (offline before it was kept, or an old tab after a new version): say so instead of a blank page. */
+class LoadError extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? (
+      <div className="app library">
+        <p>
+          Couldn't load this page. <a
+            href={window.location.href}
+            onClick={(e) => {
+              e.preventDefault();
+              window.location.reload();
+            }}
+          >
+            Reload
+          </a> to try again, or go back to <a href="#/">all tunes</a>.
+        </p>
+      </div>
+    ) : (
+      this.props.children
+    );
+  }
+}
 
 const routeOf = (hash: string) => hash.split("?")[0] || "#/";
 const isTune = (route: string) => /^#\/(?:tune|solo)\//.test(route);
@@ -77,5 +114,13 @@ export default function App() {
   // (pasted, or Back and Forward between two links) opens it again with those settings.
   const link = useMemo(() => parseLink(hash), [hash]);
   const query = hash.split("?")[1] ?? "";
-  return chart ? <TunePage key={`${chart.id}?${query}`} chart={chart} link={link} /> : <Library section={section} missing={id && !chart ? safe(id) : undefined} />;
+  return chart ? (
+    <LoadError key={chart.id}>
+      <Suspense fallback={null}>
+        <TunePage key={`${chart.id}?${query}`} chart={chart} link={link} />
+      </Suspense>
+    </LoadError>
+  ) : (
+    <Library section={section} missing={id && !chart ? safe(id) : undefined} />
+  );
 }
