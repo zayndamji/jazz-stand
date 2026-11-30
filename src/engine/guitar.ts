@@ -72,7 +72,7 @@ export const GUITAR_GRIPS: Grip[] = GRIPS.map(parseGrip);
 /** Where the fingers' notes sit: never under D3, the top usually B3 to G4 and at most A4. */
 export const FINGERS_LOW = 50;
 export const FINGERS_TOP = 69;
-const TOP_CENTER = 64;
+export const TOP_CENTER = 64;
 /** The thumb's notes: low E to E3. */
 export const THUMB_LOW = 40;
 export const THUMB_HIGH = 52;
@@ -86,6 +86,8 @@ export interface GuitarContext {
   bass?: number | null;
   /** The melody note sounding, which the top stays under. */
   ceiling?: number;
+  /** Where the top note leans (MIDI): the hand's position on the neck for a section, `TOP_CENTER` by default. */
+  center?: number;
 }
 
 const distance = (a: number[], b: number[]) => a.reduce((sum, n, i) => sum + Math.abs(n - b[i]), 0);
@@ -105,6 +107,7 @@ export function guitarFingers(c: ParsedChord, previous: number[] | null, context
   const colours = [voiced[1], voiced[3]].map((i) => i % 12).filter((i) => i !== 7 && i !== 0 && !required.includes(i));
   const floor = Math.max(FINGERS_LOW, (context.bass ?? -Infinity) + 3);
   const top = Math.min(FINGERS_TOP, context.ceiling ?? Infinity);
+  const center = context.center ?? TOP_CENTER;
 
   let best: number[] | null = null;
   let bestScore = Infinity;
@@ -119,7 +122,7 @@ export function guitarFingers(c: ParsedChord, previous: number[] | null, context
       const lead = previous && previous.length === upper.length ? distance(upper, previous) : 0;
       const score =
         lead +
-        Math.abs(upper[upper.length - 1] - TOP_CENTER) * 0.3 +
+        Math.abs(upper[upper.length - 1] - center) * 0.3 +
         (fret > HIGH_FRET ? (fret - HIGH_FRET) * 2 : 0) +
         (fret === 0 ? 1.5 : 0) -
         (pcs.some((pc) => colours.includes(pc)) ? 1.5 : 0);

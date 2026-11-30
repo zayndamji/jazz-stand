@@ -1,6 +1,6 @@
 import type { ParsedChord } from "../chart/chords";
 import { chordAt, type TimelineBar } from "../engine/timeline";
-import { guitarFingers, guitarThumb } from "../engine/guitar";
+import { guitarFingers, guitarThumb, TOP_CENTER } from "../engine/guitar";
 import { PIANO_RANGE, voiceChord, voicingIntervals, type VoicingRange } from "../engine/voicing";
 import { BASS_HIGH, BASS_LOW, bassOnsets, bassStruck, bassUnder, chordAfter, isFormEnd, marksSection, shifted, voiceClear } from "./context";
 import { DAMPER, GrooveBook, grooveBar, holdLength, type CompHit, type Groove } from "./comping";
@@ -12,7 +12,8 @@ import type { DrumSound, NoteEvent, Style } from "./types";
 /**
  * Bossa nova, straight eighths, in a two-bar cycle. The patterns follow a
  * measured Band-in-a-Box bossa track (context/reference-backing-track.md):
- * - Bass: 1, and of 2, 3, and of 4. The eighths anticipate the next note.
+ * - Bass: 1, and of 2, 3, and of 4. The eighths anticipate the next note. About four bars in ten
+ *   vary it (`BASS_VARIATIONS`), and the kick plays with the bass's attacks.
  * - Guitar: plays like a nylon-string bossa guitarist (src/engine/guitar.ts): the thumb on 1 and 3
  *   on the bass player's note and instant (root or 5th, never anticipated), and the fingers plucking
  *   three-note grips in a light roll (about 5 ms a string), neither a block nor a strum, on a two-bar
@@ -96,7 +97,7 @@ const HAT = [0.46, 0.28, 0.6, 0.3, 0.48, 0.34, 0.6, 0.28];
  * Two-bar hi-hat figures (velocity per eighth, 0 leaves it out). The references alternate
  * figures like these every two bars rather than repeating one bar all through.
  */
-const HAT_FIGURES: { weight: number; bars: number[][] }[] = [
+const HAT_FIGURES: { weight: number; bars: number[][]; extra?: [beat: number, velocity: number][][] }[] = [
   { weight: 0.4, bars: [HAT, HAT] },
   { weight: 0.2, bars: [HAT, [0.46, 0.28, 0.6, 0.42, 0.48, 0.3, 0.6, 0.42]] }, // the ands of 2 and 4 lifted in bar 2
   { weight: 0.15, bars: [[0.5, 0.22, 0.56, 0.24, 0.5, 0.22, 0.56, 0.24], [0.5, 0.22, 0.56, 0.24, 0.5, 0.26, 0.56, 0.3]] }, // on the beat, offbeats very soft
@@ -105,6 +106,33 @@ const HAT_FIGURES: { weight: number; bars: number[][] }[] = [
   { weight: 0.12, bars: [[0.56, 0.3, 0.46, 0.3, 0.56, 0.3, 0.46, 0.3], [0.56, 0.3, 0.46, 0.34, 0.56, 0.3, 0.46, 0.44]] }, // 1 and 3 leaning, a lift into the next bar
   { weight: 0.1, bars: [[0.44, 0.34, 0.52, 0.36, 0.48, 0.38, 0.56, 0.42], [0.48, 0.4, 0.56, 0.44, 0.52, 0.44, 0.6, 0.48]] }, // a two-bar swell
   { weight: 0.08, bars: [HAT, [0.46, 0.28, 0.6, 0.3, 0.48, 0, 0.62, 0.46]] }, // a space on the and of 3, the and of 4 pushed
+  // Figures that change the rhythm, not only the accents (the records' hats differ bar to bar in where they
+  // play: a sixteenth into 2 or 4, a bar of quarters, a gap), so a two-bar cycle reads as two bars.
+  { weight: 0.2, bars: [HAT, HAT], extra: [[[1.75, 0.26], [3.75, 0.28]], []] }, // sixteenths into 2 and 4, then plain
+  { weight: 0.14, bars: [[0.5, 0, 0.6, 0.24, 0.5, 0, 0.6, 0.24], HAT] }, // a lighter bar on the beats and the ands of 2 and 4
+  { weight: 0.14, bars: [HAT, [0.46, 0.28, 0.6, 0.3, 0.48, 0.34, 0.6, 0]], extra: [[[3.25, 0.24]], [[1.75, 0.26], [2.75, 0.24]]] }, // sixteenths inside the beat, a gap before the barline
+  { weight: 0.1, bars: [[0.46, 0.28, 0.6, 0, 0.48, 0.28, 0.6, 0], [0.46, 0.28, 0.6, 0.3, 0.48, 0.3, 0.6, 0.3]], extra: [[[1.75, 0.28], [3.75, 0.3]], [[3.25, 0.26], [3.75, 0.28]]] }, // a samba lean: sixteenths into the beats
+];
+
+/**
+ * How the bass plays a bar's two halves: "both" strikes 1 and 3 with the eighths before them
+ * (the and of 2, the and of 4) anticipating the next note; "tie" lets the and of 2 ring through
+ * beat 3 (the tied anticipation of the Brazilian bass), striking 1, the and of 2 and the and of 4;
+ * "open" leaves the and of 4 out, so the next 1 is struck fresh; "half" plays 1 and 3 only. The
+ * bassist plays "both" and varies one bar in three or four, never the same variation two bars running
+ * (a figure held for a section, the half notes most, read as static: Blue Bossa's novelty fell to 0.40).
+ */
+type BassFigure = "both" | "tie" | "open" | "half";
+const BASS_FIGURES: Record<BassFigure, { pickups: [boolean, boolean]; strike3: boolean }> = {
+  both: { pickups: [true, true], strike3: true },
+  tie: { pickups: [true, true], strike3: false },
+  open: { pickups: [true, false], strike3: true },
+  half: { pickups: [false, false], strike3: true },
+};
+const BASS_VARIATIONS: { weight: number; value: BassFigure }[] = [
+  { weight: 0.45, value: "tie" },
+  { weight: 0.35, value: "open" },
+  { weight: 0.2, value: "half" },
 ];
 
 const KICK = [
@@ -310,6 +338,13 @@ export const bossa: Style = {
     let registerDrift = 0;
     let phraseDb = 0;
     let phraseSlope = 0;
+    let phraseRegister = 0;
+    // The bass's last bar's figure (a variation isn't played two bars running) and its level per four-bar phrase.
+    let lastBassFigure: BassFigure = "both";
+    let bassDb = 0;
+    // The guitar's hand on the neck: where its top note leans, set per eight bars (up in the bridge
+    // and at the peak), so the comping's register moves with the form as the references' does.
+    let guitarCenter = TOP_CENTER;
     music.forEach((bar, i) => {
       const t = bar.startBeat;
       const cycle = i % 2;
@@ -326,7 +361,7 @@ export const bossa: Style = {
         figure = bar.ref?.part === "intro" ? SPARSE : pick(bar.chorus, bar.label, (bar.ref?.bar ?? i) % 4);
         // Sparse: the piano lays out for most of the head (two bars at a time) and comps less in the solos.
         layOut = sparse && !solos && random() < 0.65;
-        if (!hatHome.has(bar.chorus)) hatHome.set(bar.chorus, weighted(HAT_FIGURES.map((f, k) => ({ weight: k === 0 ? 0.6 : f.weight, value: k })), random));
+        if (!hatHome.has(bar.chorus)) hatHome.set(bar.chorus, weighted(HAT_FIGURES.map((f, k) => ({ weight: k === 0 ? 0.45 : f.weight, value: k })), random));
         const home = hatHome.get(bar.chorus)!;
         // The intro keeps the plain figure; elsewhere mostly the home figure, sometimes another.
         hatFigure = bar.ref?.part === "intro" ? 0 : random() < 0.38 ? home : weighted(HAT_FIGURES.map((f, k) => ({ weight: f.weight, value: k })), random, hatFigure === home ? home : hatFigure);
@@ -336,12 +371,30 @@ export const bossa: Style = {
       const inPhrase = (bar.ref?.bar ?? i) % 4;
       if (!straight && inPhrase === 0) {
         if ((bar.ref?.bar ?? 0) % 8 === 0)
-          registerDrift = weighted([{ weight: 0.5, value: -2 }, { weight: 1, value: -1 }, { weight: 1.3, value: 0 }, { weight: 1, value: 1 }, { weight: 0.6, value: 2 }, { weight: 0.3, value: 3 }], random, registerDrift);
-        phraseDb = gauss(random) * 1.1;
-        phraseSlope = weighted([{ weight: 0.4, value: 0 }, { weight: 0.35, value: 1.1 }, { weight: 0.25, value: -1.1 }], random);
+          registerDrift = weighted([{ weight: 0.3, value: -3 }, { weight: 0.5, value: -2 }, { weight: 1, value: -1 }, { weight: 1.3, value: 0 }, { weight: 1, value: 1 }, { weight: 0.6, value: 2 }, { weight: 0.4, value: 3 }, { weight: 0.25, value: 4 }], random, registerDrift);
+        phraseDb = gauss(random) * 2;
+        phraseSlope = weighted([{ weight: 0.4, value: 0 }, { weight: 0.35, value: 1.4 }, { weight: 0.25, value: -1.4 }], random);
+        // A phrase that swells or sits up also climbs a little, one that falls back drops: a pianist's hand rises with the line.
+        phraseRegister = Math.max(-2, Math.min(2, Math.round(phraseDb / 1.5 + phraseSlope / 1.4)));
+        bassDb = gauss(random) * 1.2;
+        if ((bar.ref?.bar ?? 0) % 8 === 0) {
+          const center = TOP_CENTER + weighted([{ weight: 0.5, value: -3 }, { weight: 1, value: -1 }, { weight: 1.2, value: 0 }, { weight: 1, value: 2 }, { weight: 0.5, value: 4 }], random) + (bar.contrast || plan.role === "peak" ? 2 : 0);
+          const top = Math.min(68, center);
+          // A new position: the hand moves there at the section's first chord instead of creeping by voice leading.
+          if (Math.abs(top - guitarCenter) >= 2) guitar = null;
+          guitarCenter = top;
+        }
       }
-      const shift = straight ? 0 : Math.max(-3, Math.min(7, plan.register + registerDrift));
+      const shift = straight ? 0 : Math.max(-3, Math.min(7, plan.register + registerDrift + phraseRegister));
       const pianoGain = straight ? 1 : 10 ** ((phraseDb + phraseSlope * (inPhrase - 1.5) + gauss(random) * 1.1) / 20);
+      // The guitar swells and falls back with the piano (one comping section), with its own smaller touch per bar.
+      const guitarGain = straight ? 1 : 10 ** ((phraseDb + phraseSlope * (inPhrase - 1.5) + gauss(random) * 0.7) / 20);
+      const bassGain = straight ? 1 : 10 ** ((bassDb + 0.5 * phraseSlope * (inPhrase - 1.5) + gauss(random) * 0.9) / 20);
+      // The bass's figure: the standard one, varied in about a third of the bars (more in the solos and into a phrase end).
+      const intro = bar.ref?.part === "intro";
+      const varyBass = !straight && !intro && random() < (solos ? 0.48 : 0.38) + (inPhrase === 3 ? 0.1 : 0);
+      lastBassFigure = varyBass ? weighted(BASS_VARIATIONS, random, lastBassFigure) : "both";
+      const bassFigure = BASS_FIGURES[lastBassFigure];
       const range: VoicingRange = shifted(PIANO_RANGE, shift);
 
       const barBass: NoteEvent[] = [];
@@ -381,8 +434,11 @@ export const bossa: Style = {
       const pickups = [mains[1], nextMains[0] ?? mains[0]];
       for (let half = 0; half < 2; half++) {
         const main = mains[half];
-        const pickup = pickups[half];
-        const mainEvent: NoteEvent | null = main === null ? null : { track: "bass", time: t + half * 2 + clock.at("bass"), duration: 1.4, velocity: human(0.85 * (0.94 + 0.06 * lift), 0.1), notes: [main] };
+        // A tied and of 2 rings through 3, so 3 isn't struck again.
+        const struck = half === 0 || bassFigure.strike3;
+        const pickup = bassFigure.pickups[half] ? pickups[half] : null;
+        const mainEvent: NoteEvent | null =
+          main === null || !struck ? null : { track: "bass", time: t + half * 2 + clock.at("bass"), duration: pickup === null && half === 0 ? 1.85 : 1.4, velocity: human(0.85 * (0.94 + 0.06 * lift) * bassGain, 0.1), notes: [main] };
         if (mainEvent) bassAt(mainEvent);
         bassMains[half] = mainEvent;
         if (pickup === null) continue;
@@ -395,16 +451,23 @@ export const bossa: Style = {
           const fits = (n: number) => n >= BASS_LOW && n <= BASS_HIGH && (main === null || Math.abs(n - main) <= LEAP);
           into = fits(pickup + side) ? pickup + side : fits(pickup - side) ? pickup - side : pickup;
         }
-        const pickupEvent: NoteEvent = { track: "bass", time: t + half * 2 + 1.5 + clock.at("bass"), duration: 0.45, velocity: human(0.65 * (0.94 + 0.06 * lift), 0.1), notes: [into] };
+        const tied = half === 0 && !bassFigure.strike3;
+        const pickupEvent: NoteEvent = {
+          track: "bass",
+          time: t + half * 2 + 1.5 + clock.at("bass"),
+          duration: tied ? 1.85 : 0.45,
+          velocity: human((tied ? 0.78 : 0.65) * (0.94 + 0.06 * lift) * bassGain, 0.1),
+          notes: [into],
+        };
         // In the solos the line gets busier, nearer a walk: a chord tone on 2 or 4 between the
         // figure's hits (root, fifth, or the flat fifth on half-diminished), near the notes either
         // side of it (Blue Bossa 1963: about 5.2 notes a bar, beat 4 in 55 to 80% of bars).
-        if (solos && !straight && main !== null && mainEvent && random() < (half ? 0.6 : 0.3)) {
+        if (!straight && !intro && main !== null && mainEvent && random() < (solos ? (half ? 0.6 : 0.35) : half ? 0.3 : 0.15)) {
           const slot = chordAt(bar, half * 2 + 1)!.chord;
           const cost = (n: number) => Math.abs(n - main) + Math.abs(n - into) + (n === main ? 20 : 0);
           const between = [slot.bass, otherPc(slot, chordAfter(music, i, half * 2 + 1))].map((pc) => placeBass(pc, main, into, null, main)).reduce((a, b) => (cost(b) < cost(a) ? b : a));
           mainEvent.duration = 0.9;
-          bassAt({ track: "bass", time: t + half * 2 + 1 + clock.at("bass"), duration: 0.4, velocity: human(0.58 * (0.94 + 0.06 * lift), 0.1), notes: [between] });
+          bassAt({ track: "bass", time: t + half * 2 + 1 + clock.at("bass"), duration: 0.4, velocity: human(0.58 * (0.94 + 0.06 * lift) * bassGain, 0.1), notes: [between] });
         }
         bassAt(pickupEvent);
       }
@@ -428,8 +491,8 @@ export const bossa: Style = {
         const slot = chordAt(bar, beat);
         if (!slot) continue;
         const at = t + beat + clock.at("guitar");
-        guitar = guitarFingers(slot.chord, guitar, { next: chordAfter(music, i, beat), bass: under(beat, 0.5) });
-        const event: NoteEvent = { track: "guitar", time: at, duration: 1, velocity: human(velocity * 0.6 * lift, 0.1), notes: guitar, ...pluck(guitar) };
+        guitar = guitarFingers(slot.chord, guitar, { next: chordAfter(music, i, beat), bass: under(beat, 0.5), center: guitarCenter });
+        const event: NoteEvent = { track: "guitar", time: at, duration: 1, velocity: human(velocity * 0.6 * lift * guitarGain, 0.1), notes: guitar, ...pluck(guitar) };
         events.push(event);
         fingers.push({ event, until: t + changeAfter(beat) });
         plucked.push([beat, guitar, event]);
@@ -438,13 +501,15 @@ export const bossa: Style = {
       for (const beat of [0, 2]) {
         const slot = chordAt(bar, beat);
         if (!slot) continue;
+        // Under the bass's tied and of 2 the thumb lets beat 3 go too, so the two keep one rhythm.
+        if (beat === 2 && !bassFigure.strike3) continue;
         const bassNote = bassStruck(onsets, beat, 0.1, null);
         // With the fingers when they pluck on the beat (at the same instant), under the chord sounding then.
         const together = plucked.find(([b]) => Math.abs(b - beat) < 0.01);
         const sounding = together?.[1] ?? plucked.filter(([b]) => b < beat).at(-1)?.[1] ?? thumbFrom ?? guitarFingers(slot.chord, null, { next: chordAfter(music, i, beat) });
         // On the bass's own instant, so the two sound as one note, not a flam; the fingers roll in just behind.
         const time = bassMains[beat / 2]?.time ?? together?.[2].time ?? t + beat + clock.at("guitar");
-        const event: NoteEvent = { track: "guitar", time, duration: 1.4, velocity: Math.max(0.05, 0.26 * lift + (hand() - 0.5) * 0.06), notes: [guitarThumb(slot.chord, sounding, bassNote)] };
+        const event: NoteEvent = { track: "guitar", time, duration: 1.4, velocity: Math.max(0.05, 0.26 * lift * Math.sqrt(guitarGain) + (hand() - 0.5) * 0.06), notes: [guitarThumb(slot.chord, sounding, bassNote)] };
         events.push(event);
         if (together) {
           const chord = together[2];
@@ -455,8 +520,8 @@ export const bossa: Style = {
         thumbs.push({ event, until: t + changeAfter(beat) });
       }
       if (push) {
-        guitar = guitarFingers(nextChord!.chord, guitar, { next: pushTo, bass: under(3.5, 1) });
-        const event: NoteEvent = { track: "guitar", time: t + 3.5 + clock.at("guitar"), duration: 1, velocity: human(0.52 * lift, 0.1), notes: guitar, ...pluck(guitar) };
+        guitar = guitarFingers(nextChord!.chord, guitar, { next: pushTo, bass: under(3.5, 1), center: guitarCenter });
+        const event: NoteEvent = { track: "guitar", time: t + 3.5 + clock.at("guitar"), duration: 1, velocity: human(0.52 * lift * guitarGain, 0.1), notes: guitar, ...pluck(guitar) };
         events.push(event);
         // The pushed chord rings into its own bar, until the next hit there.
         fingers.push({ event, until: t + 4 + (next?.chords.find((c) => c.attack && c.beat > 0.01)?.beat ?? 4.5) });
@@ -506,9 +571,21 @@ export const bossa: Style = {
       const ride = !straight && ((bar.contrast && bar.chorus >= 2) || plan.role === "peak");
       const hats = ride ? HAT : HAT_FIGURES[hatFigure].bars[cycle];
       const hatLevel = plan.role === "head" || plan.role === "outhead" || plan.role === "intro" ? 0.94 : 1;
-      for (let e = 0; e < hatEnd; e++) if (hats[e] > 0) drum(t + e * 0.5, ride ? "ride" : "hat", (hats[e] + (e % 2 ? ANDS : 0)) * lift * hatLevel * (ride ? 0.85 : 1), 0.16);
+      for (let e = 0; e < hatEnd; e++) if (hats[e] > 0) drum(t + e * 0.5, ride ? "ride" : "hat", (hats[e] + (e % 2 ? ANDS : 0)) * lift * hatLevel * (ride ? 0.85 : 1), 0.22);
+      if (!ride) for (const [beat, velocity] of HAT_FIGURES[hatFigure].extra?.[cycle] ?? []) if (beat < hatEnd / 2) drum(t + beat, "hat", velocity * lift * hatLevel, 0.1);
+      // A drummer's small moves on top of the figure, in about a third of the bars: a weak eighth left out,
+      // or a soft sixteenth into a beat. The records' hats change where they play from bar to bar.
+      for (let move = 0; move < 2 && !ride && !straight && hatEnd === 8 && random() < (move ? 0.25 : solos ? 0.55 : 0.42); move++) {
+        if (random() < 0.5) {
+          const gone = weighted([{ weight: 1, value: 1 }, { weight: 1, value: 5 }, { weight: 0.6, value: 3 }, { weight: 0.4, value: 7 }], random);
+          const k = events.findIndex((e) => e.drum === "hat" && Math.abs(e.time - (t + gone * 0.5)) < 0.12);
+          if (k >= 0) events.splice(k, 1);
+        } else drum(t + weighted([{ weight: 1, value: 1.75 }, { weight: 1, value: 3.75 }, { weight: 0.6, value: 0.75 }, { weight: 0.6, value: 2.75 }], random), "hat", 0.24 * lift * hatLevel, 0.1);
+      }
       if (ride) [1, 3].forEach((b) => drum(t + b, "pedal", 0.4));
-      for (const k of KICK) if (!(bigFill && k.beat >= 3)) drum(t + k.beat, "kick", k.velocity * lift);
+      // The kick plays with the bass: where the bar's figure strikes (a tied 3 or a bar in half notes leaves the ands or 3 out).
+      const kickAt = (beat: number) => barBass.some((e) => Math.abs(e.time - (t + beat)) < 0.1 && e.duration > 0.42);
+      for (const k of KICK) if (!(bigFill && k.beat >= 3) && kickAt(k.beat)) drum(t + k.beat, "kick", k.velocity * lift * Math.sqrt(bassGain));
       if (!sparse || solos) for (const beat of RIM) if (beat < (bigFill ? 3 : fill ? 3.5 : 4)) drum(t + beat, "rim", 0.5 * lift);
 
       // A soft crash at the top of each chorus, sometimes at other sections.
