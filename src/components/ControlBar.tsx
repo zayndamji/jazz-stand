@@ -68,6 +68,8 @@ interface Props {
   onNextBar: () => void;
   /** Open the keyboard shortcuts list. */
   onHelp: () => void;
+  /** Chord tones and scales for the chord sounding and the next, drawn above the progress line. */
+  hints?: ReactNode;
 }
 
 /**
@@ -168,6 +170,7 @@ export function ControlBar(p: Props) {
 
   return (
     <section className="controlbar" aria-label="Player" id="player" ref={bar}>
+      {p.hints}
       <div
         className="progress"
         role="slider"

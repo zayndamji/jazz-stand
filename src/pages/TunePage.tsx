@@ -1,20 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Player, type Mixable, type Position } from "../audio/player";
-import { displayParts, isMinorKey, keyPitchClass, parseChord, spellingPc, transposeSymbol } from "../chart/chords";
+import { isMinorKey, keyPitchClass, spellingPc } from "../chart/chords";
 import { INSTRUMENTS } from "../chart/instruments";
-import { chordScale } from "../chart/scales";
 import { TEMPO, type Chart } from "../chart/types";
 import { hasHead, loadMelody } from "../charts/heads";
 import { hasPerformance, loadPerformance } from "../charts/performances";
 import { ChordGrid } from "../components/ChordGrid";
 import { ControlBar, type ProgressStep, type View } from "../components/ControlBar";
+import { Hints } from "../components/Hints";
 import { LeadSheet } from "../components/LeadSheet";
 import { Mixer, TRACKS, type MixState } from "../components/Mixer";
 import { ShortcutHelp } from "../components/ShortcutHelp";
 import { MELODY_LABELS, MELODY_MODES, SOLO_PLAYS, SOLO_PLAYS_LABELS, type MelodyMode, type MelodyNote } from "../engine/melody";
 import { recordParts, type Performance } from "../engine/performance";
 import { bandFor, buildSchedule, chorusesFor, mixesStyles, chorusLayoutChanges, clickLabel, performanceBeats, type ClickMode, type PlaybackOptions, type Repeat, type Schedule } from "../engine/schedule";
-import { chartBars, chorusTranspose, chordAt, fold, itemAtFraction, keyCycle, nextChord, performanceFraction, navOrder, playOrder, rangeBars, rangeOrder, sameRef, stepBar, stepSection, type BarRange, type BarRef, type KeyStep, type PlayItem } from "../engine/timeline";
+import { buildTimeline, chartBars, chorusTranspose, fold, itemAtFraction, keyCycle, performanceFraction, navOrder, playOrder, rangeBars, rangeOrder, sameRef, stepBar, stepSection, type BarRange, type BarRef, type KeyStep, type PlayItem } from "../engine/timeline";
 import { STYLES, playableStyle, stylesFor } from "../styles";
 import type { Style, Variation } from "../styles/types";
 import { barName, barsLabel, keyLabel, keyWords, sectionName as shownSection, shownNumber, styleNames } from "./format";
@@ -26,6 +26,7 @@ import { CHORDS_SHOWN, CHORDS_SHOWN_LABELS, clearSettings, countInBarsFor, defau
 import { leaveAlone, shortcutFor, type ShortcutId } from "./shortcuts";
 import { readStored, store } from "./storage";
 import { useWakeLock } from "./useWakeLock";
+import { hintsAt } from "./hints";
 
 const MUTE_KEY = "jazz-stand.muted";
 const VOLUME_KEY = "jazz-stand.volume";
@@ -150,6 +151,8 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
   const [chordsShown, setChordsShown] = useState<ChordsShown>(initial.chords);
   const [metronome, setMetronome] = useState(false);
   const [showScales, setShowScales] = useState(initial.showScales);
+  /** Chord tones and scales on a keyboard for the chord sounding and the next, above the player bar. */
+  const [showHints, setShowHints] = useState(initial.hints);
   const [view, setView] = useState<View>(initial.view);
   const [loop, setLoop] = useState<Loop>(null);
   const loopSection = loop && "section" in loop ? loop.section : null;
@@ -202,8 +205,8 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
   }, [volume]);
   // Each tune remembers its own settings.
   useEffect(() => {
-    saveSettings(chart, rememberable({ tempo, transpose, style: styleId, choruses: repeat, live, countIn: countInSetting, twoFeel, variation, intro, ending, view, click: clickMode, showScales, speedUp, keyStep, trade, chords: chordsShown, melody, timing, dynamics, leftHand, recordBand, mix }, stored, linkNow.current));
-  }, [chart, tempo, transpose, styleId, repeat, live, countInSetting, twoFeel, variation, intro, ending, view, clickMode, showScales, speedUp, keyStep, trade, chordsShown, melody, timing, dynamics, leftHand, recordBand, mix]);
+    saveSettings(chart, rememberable({ tempo, transpose, style: styleId, choruses: repeat, live, countIn: countInSetting, twoFeel, variation, intro, ending, view, click: clickMode, showScales, hints: showHints, speedUp, keyStep, trade, chords: chordsShown, melody, timing, dynamics, leftHand, recordBand, mix }, stored, linkNow.current));
+  }, [chart, tempo, transpose, styleId, repeat, live, countInSetting, twoFeel, variation, intro, ending, view, clickMode, showScales, showHints, speedUp, keyStep, trade, chordsShown, melody, timing, dynamics, leftHand, recordBand, mix]);
   useEffect(() => {
     // An instrument that came from a link isn't remembered until the player picks one.
     if (linkedInstrument.current === instrumentId) return;
@@ -781,6 +784,7 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
     setView(d.view);
     setClickMode(d.click);
     setShowScales(d.showScales);
+    setShowHints(d.hints);
     setSpeedUp(d.speedUp);
     setKeyStep(d.keyStep);
     setTrade(d.trade);
@@ -906,25 +910,39 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
     chordsShown === "hidden" ||
     (chordsShown === "after-first" && !!nowBar && ((nowBar.ref?.part === "form" && realChorus(nowBar.chorus) >= 2) || (nowBar.ref?.part === "ending" && builtChoruses >= 2)));
 
+  /** How the page prints chords: for the instrument, each bar spelled in its key. */
+  const printing = useMemo(() => ({ offset: instrument.offset, spellFor: (t: number) => spellingPc((chartKeyPc + fold(t + instrument.offset) + 12) % 12, minor) }), [instrument.offset, chartKeyPc, minor]);
+  /** Stopped or paused: the bar the band will start from and the two after it, laid out to read their chords. */
+  const restingBars = useMemo(() => {
+    if (playing || status === "loading") return null;
+    const order = navOrder(chart, repeat, loopSection, cue?.chorus || 1, intro, ending);
+    const exact = cue ? order.findIndex((i) => sameRef(i.ref, cue.ref) && i.chorus === cue.chorus) : 0;
+    const from = Math.max(0, exact >= 0 ? exact : order.findIndex((i) => sameRef(i.ref, cue!.ref)));
+    return buildTimeline(chart, order.slice(from, from + 3), transpose, spellingPc((chartKeyPc + transpose + 12) % 12, minor), keyStep);
+  }, [playing, status, chart, repeat, loopSection, cue, intro, ending, transpose, chartKeyPc, minor, keyStep]);
+  /** The chord sounding (or the one the band will start on) and the next, with their tones and scales. */
+  const barHints = useMemo(() => {
+    if (chordsHidden) return null;
+    if (position && nowBar) {
+      const loopAt = position.schedule.loop;
+      const loopBar = loopAt ? position.schedule.bars.findIndex((b) => b.startBeat >= loopAt.start) : -1;
+      // In the count-in, the bar it leads into.
+      const index = nowBar.countIn ? position.schedule.bars.findIndex((b) => !b.countIn) : nowBar.index;
+      return index < 0 ? null : hintsAt(position.schedule.bars, index, nowBar.countIn ? 0 : position.beat, printing, loopBar >= 0 ? loopBar : null);
+    }
+    return restingBars ? hintsAt(restingBars, 0, 0, printing) : null;
+  }, [position, nowBar, restingBars, printing, chordsHidden]);
+
+  /** The readout's scale line, while playing. */
   const nowChord = useMemo(() => {
-    if (!nowBar || !position || nowBar.countIn || chordsHidden) return null;
-    const slot = chordAt(nowBar, position.beat);
-    if (!slot) return null;
-    const spellFor = (t: number) => spellingPc((chartKeyPc + fold(t + instrument.offset) + 12) % 12, minor);
-    const symbol = transposeSymbol(slot.chord.symbol, fold(instrument.offset), spellFor(nowBar.transpose));
-    const loopAt = position.schedule.loop;
-    const loopBar = loopAt ? position.schedule.bars.findIndex((b) => b.startBeat >= loopAt.start) : -1;
-    const next = nextChord(position.schedule.bars, nowBar.index, position.beat, 2, loopBar >= 0 ? loopBar : null);
-    const nextSymbol = next ? transposeSymbol(next.chord.symbol, fold(instrument.offset), spellFor(next.transpose)) : null;
-    // The next chord picks the scale for a dominant that resolves to minor (Phrygian dominant).
-    const scale = chordScale(parseChord(symbol), symbol.match(/^[A-G][#b]?/)![0], spellFor(nowBar.transpose), nextSymbol ? parseChord(nextSymbol) : null);
-    const n = nextSymbol ? displayParts(nextSymbol) : null;
+    if (!nowBar || !position || nowBar.countIn || !barHints) return null;
+    const { now, next } = barHints;
     return {
-      scale: `${displayParts(symbol).root} ${scale.name.toLowerCase()}`,
-      notes: scale.notes.join(" "),
-      next: n ? `next ${n.root}${n.quality}${n.bass ? "/" + n.bass : ""}` : null,
+      scale: `${now.parts.root} ${now.scale.name.toLowerCase()}`,
+      notes: now.scale.notes.join(" "),
+      next: next ? `next ${next.parts.root}${next.parts.quality}${next.parts.bass ? "/" + next.parts.bass : ""}` : null,
     };
-  }, [nowBar, position, instrument.offset, chartKeyPc, minor, chart.beatsPerBar, chordsHidden]);
+  }, [nowBar, position, barHints]);
 
   /** The bar lit as playing: where the keys or a click are taking the band, else the bar sounding. */
   const activeRef = jump?.ref ?? arriving?.ref ?? nowBar?.ref ?? null;
@@ -1236,6 +1254,10 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
               <option value="one">Beat 1 only</option>
             </select>
           </label>
+          <label className="check">
+            <input type="checkbox" checked={showHints} onChange={(e) => setShowHints(e.target.checked)} />
+            Show chord tones and scales
+          </label>
           {view === "chords" && (
             <label className="check">
               <input type="checkbox" checked={showScales} onChange={(e) => setShowScales(e.target.checked)} />
@@ -1402,6 +1424,7 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
         onNextBar={() => move(1)}
         settings={settings}
         onHelp={() => setHelpOpen(true)}
+        hints={showHints && barHints ? <Hints hints={barHints} /> : null}
       />
       <ShortcutHelp open={helpOpen} onClose={() => setHelpOpen(false)} singleKeys={singleKeys} onSingleKeys={setSingleKeys} />
     </div>

@@ -57,6 +57,8 @@ export interface TuneSettings {
   view: View;
   click: ClickMode;
   showScales: boolean;
+  /** Chord tones and scales on a keyboard above the player bar. */
+  hints: boolean;
   speedUp: SpeedUp;
   /** Half steps the key moves each chorus. */
   keyStep: KeyStep;
@@ -115,6 +117,7 @@ export function defaultSettings(chart: Chart): TuneSettings {
     view: chart.transcription ? "sheet" : "chords",
     click: "every",
     showScales: false,
+    hints: false,
     speedUp: 0,
     keyStep: 0,
     trade: chart.trade ?? "off",
@@ -189,6 +192,7 @@ export function parseSettings(raw: unknown): Partial<TuneSettings> {
   if (isBool(raw.leftHand)) out.leftHand = raw.leftHand;
   if (isBool(raw.recordBand)) out.recordBand = raw.recordBand;
   if (isBool(raw.showScales)) out.showScales = raw.showScales;
+  if (isBool(raw.hints)) out.hints = raw.hints;
   const mix = parseMix(raw.mix);
   if (mix) out.mix = mix;
   return out;
