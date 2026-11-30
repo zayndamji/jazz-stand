@@ -21,7 +21,7 @@ window.__checkStatus = "starting";
   const hook = window.__jazzStand;
   if (!hook?.player?.schedule) return "Press Play once on a tune page under npm run dev first (stop it again).";
   const { Tone, preMute, player } = hook;
-  const tune = location.hash.match(/#\/(?:tune|solo)\/([a-z0-9-]+)/)?.[1];
+  const tune = location.pathname.match(/\/(?:tune|solo)\/([a-z0-9-]+)/)?.[1];
   const NAME = window.CHECK_NAME ?? "check";
   const SEED = window.CHECK_SEED ?? 1;
   const { renderOffline, songSeconds, interleave } = await import("/src/audio/offline.ts");

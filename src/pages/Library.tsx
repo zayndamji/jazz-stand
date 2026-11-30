@@ -6,6 +6,7 @@ import { STYLES } from "../styles";
 import { chartStyles } from "../engine/schedule";
 import { keyLabel, styleNames } from "./format";
 import { ImportPanel } from "./ImportPanel";
+import { href, navigate } from "../route";
 import { countLabel, listTunes, readOpened, readView, saveView, tuneHref } from "./tuneList";
 import type { Chart } from "../chart/types";
 import "./Library.css";
@@ -186,7 +187,7 @@ export function Library({ missing, section = "tracks" }: { /** A tune id in the 
       <header className="head">
         <h1>Jazz Stand</h1>
         <p className="meta">
-          <a className="meta-link first" href="#/learn">
+          <a className="meta-link first" href={href("/learn")}>
             Learn
           </a>
         </p>
@@ -211,7 +212,7 @@ export function Library({ missing, section = "tracks" }: { /** A tune id in the 
             onBlur={() => setSearching(false)}
             onKeyDown={(e) => {
               // Enter opens the first match; Down goes into the list.
-              if (e.key === "Enter" && results[0]) window.location.hash = tuneHref(results[0]);
+              if (e.key === "Enter" && results[0]) navigate(tuneHref(results[0]));
               else if (e.key === "ArrowDown") {
                 e.preventDefault();
                 lists.current?.querySelector<HTMLAnchorElement>(".tunes a")?.focus();
@@ -279,7 +280,7 @@ export function Library({ missing, section = "tracks" }: { /** A tune id in the 
                     onDone={(added) => {
                       setImporting(false);
                       setVersion((v) => v + 1);
-                      if (added.length === 1) window.location.hash = tuneHref(added[0]);
+                      if (added.length === 1) navigate(tuneHref(added[0]));
                     }}
                   />
                 ) : (

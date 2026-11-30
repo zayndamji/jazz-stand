@@ -60,7 +60,7 @@ Each tune is a folder in `tunes/<id>/` (gitignored). The folder name is the tune
 
 ### Adding a solo transcription
 
-A transcription is a tune folder whose chart has a `transcription` field (`{ "soloist": "Ann Example", "instrument": "piano", "record": "Live at Somewhere", "year": 1958 }`); the library lists it under Solo transcriptions at `#/solo/<id>`. Its chart has the head sections with `"play": "head"` and the solo choruses with `"play": "solos"` (the whole solo plays as one middle chorus), and its `head.musicxml` holds the head and the transcribed solo as they should be read (a pianist's left hand on a second staff, voice 5). When the soloist's own head is transcribed too, mark the in-head sections `"first"` and the out-head `"last"`.
+A transcription is a tune folder whose chart has a `transcription` field (`{ "soloist": "Ann Example", "instrument": "piano", "record": "Live at Somewhere", "year": 1958 }`); the library lists it under Solo transcriptions at `/solo/<id>`. Its chart has the head sections with `"play": "head"` and the solo choruses with `"play": "solos"` (the whole solo plays as one middle chorus), and its `head.musicxml` holds the head and the transcribed solo as they should be read (a pianist's left hand on a second staff, voice 5). When the soloist's own head is transcribed too, mark the in-head sections `"first"` and the out-head `"last"`.
 
 How the solo sounds comes from `tunes/<id>/performance.json`, every note as played:
 

@@ -4,6 +4,7 @@ import { allCharts } from "../charts/imported";
 import { forgetTune, lastPractised, readProgress } from "../learn/progress";
 import { progressWords, weakSpots } from "../learn/summary";
 import { styleNames } from "./format";
+import { href } from "../route";
 import { learnHref } from "./tuneList";
 import "./Library.css";
 import "../learn/learn.css";
@@ -44,7 +45,7 @@ export function LearnHub() {
   return (
     <div className="app library learn-hub">
       <header className="head">
-        <a className="back" href="#/">
+        <a className="back" href={href("/")}>
           All tunes
         </a>
         <h1>Learn</h1>

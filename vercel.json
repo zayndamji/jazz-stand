@@ -1,0 +1,8 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    { "source": "/solos", "destination": "/index.html" },
+    { "source": "/learn", "destination": "/index.html" },
+    { "source": "/:page(tune|solo|learn)/:id", "destination": "/index.html" }
+  ]
+}

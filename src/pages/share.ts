@@ -6,7 +6,7 @@ import { KEY_STEPS, type KeyStep } from "../engine/timeline";
 import type { Variation } from "../styles/types";
 import { CHORDS_SHOWN, DYNAMICS, REPEATS, TIMINGS, validStyle, validTempo, validTranspose, type ChordsShown, type CountIn, type Dynamics, type Timing, type TuneSettings } from "./settings";
 
-/** What a shared link can set for one visit: `#/tune/<id>?bpm=120&key=-2&style=bossa&for=Bb&choruses=4`. */
+/** What a shared link can set for one visit: `/tune/<id>?bpm=120&key=-2&style=bossa&for=Bb&choruses=4`. */
 export interface LinkSettings {
   tempo?: number;
   transpose?: number;
@@ -37,11 +37,11 @@ export interface LinkSettings {
   recordBand?: boolean;
 }
 
-/** The valid parameters in a hash's query; bad ones are ignored. */
-export function parseLink(hash: string): LinkSettings {
-  const q = hash.indexOf("?");
+/** The valid parameters in an address's query; bad ones are ignored. */
+export function parseLink(address: string): LinkSettings {
+  const q = address.indexOf("?");
   if (q < 0) return {};
-  const params = new URLSearchParams(hash.slice(q + 1));
+  const params = new URLSearchParams(address.slice(q + 1));
   const out: LinkSettings = {};
   const num = (name: string) => {
     const v = params.get(name);
@@ -122,7 +122,7 @@ export function rememberable(current: TuneSettings, stored: TuneSettings, link: 
   return out;
 }
 
-/** A link to a tune with the setup that's on screen. The instrument is left out for a C instrument. */
+/** A link to a tune with the setup that's on screen, from the site's address (`https://host/`). The instrument is left out for a C instrument. */
 export function shareUrl(
   base: string,
   chartId: string,
@@ -141,5 +141,5 @@ export function shareUrl(
   if (s.dynamics === "even") params.set("dynamics", "even");
   if (s.leftHand === false) params.set("lh", "0");
   if (s.recordBand === false) params.set("band", "gen");
-  return `${base}#/${s.route ?? "tune"}/${chartId}?${params}`;
+  return `${base.replace(/\/$/, "")}/${s.route ?? "tune"}/${chartId}?${params}`;
 }

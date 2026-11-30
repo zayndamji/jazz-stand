@@ -3,6 +3,7 @@ import { findChart } from "./charts/imported";
 import { LearnHub } from "./pages/LearnHub";
 import { Library } from "./pages/Library";
 import { parseLink } from "./pages/share";
+import { currentRoute, followRoute, href } from "./route";
 
 /**
  * The tune page and everything it plays with (Tone, the styles, the engine) load as their own chunk: the library
@@ -35,7 +36,7 @@ class LoadError extends Component<{ children: ReactNode }, { failed: boolean }> 
             }}
           >
             Reload
-          </a> to try again, or go back to <a href="#/">all tunes</a>.
+          </a> to try again, or go back to <a href={href("/")}>all tunes</a>.
         </p>
       </div>
     ) : (
@@ -44,8 +45,9 @@ class LoadError extends Component<{ children: ReactNode }, { failed: boolean }> 
   }
 }
 
-const routeOf = (hash: string) => hash.split("?")[0] || "#/";
-const isTune = (route: string) => /^#\/(?:tune|solo|learn)\//.test(route);
+/** The route without its settings. */
+const routeOf = (address: string) => address.split("?")[0] || "/";
+const isTune = (route: string) => /^\/(?:tune|solo|learn)\//.test(route);
 
 /** Where each library page was scrolled when it was left, by route (the address without its settings), kept for a reload too. */
 const SCROLLS_KEY = "jazz-stand.scroll";
@@ -67,36 +69,32 @@ function keepScroll(route: string) {
 }
 
 /**
- * Hash routes, so the site works on any static host: #/ is the library, #/solos the library at its solo
- * transcriptions, #/tune/<id> a tune and #/solo/<id> a transcription (either address opens either), #/learn the
- * learning hub and #/learn/<id> a tune's learn page.
- * The page sets each route's scroll itself (the browser's own restore runs before `hashchange`, so it
- * would move the page before its place was kept): a tune opens at its top, the library where it was left.
+ * The route on screen (`route.ts` has the addresses). The page sets each route's scroll itself (with the browser's own
+ * restore, Back would move the page before its place was kept): a tune opens at its top, the library where it was left.
  */
-function useHash() {
-  const [hash, setHash] = useState(window.location.hash);
+function useRoute() {
+  const [address, setAddress] = useState(currentRoute);
   useEffect(() => {
     if ("scrollRestoration" in history) history.scrollRestoration = "manual";
-    const onChange = (e: HashChangeEvent) => {
-      keepScroll(routeOf(new URL(e.oldURL).hash));
-      setHash(window.location.hash);
-    };
-    const onLeave = () => keepScroll(routeOf(window.location.hash));
-    window.addEventListener("hashchange", onChange);
+    const stop = followRoute((from) => {
+      keepScroll(routeOf(from));
+      setAddress(currentRoute());
+    });
+    const onLeave = () => keepScroll(routeOf(currentRoute()));
     window.addEventListener("pagehide", onLeave);
     return () => {
-      window.removeEventListener("hashchange", onChange);
+      stop();
       window.removeEventListener("pagehide", onLeave);
     };
   }, []);
-  const route = routeOf(hash);
+  const route = routeOf(address);
   useLayoutEffect(() => {
-    // #/solos is the library at its solo transcriptions: never above their heading, lower if it was left lower.
-    const solos = route === "#/solos" ? document.getElementById("solos") : null;
+    // /solos is the library at its solo transcriptions: never above their heading, lower if it was left lower.
+    const solos = route === "/solos" ? document.getElementById("solos") : null;
     const heading = solos ? Math.max(0, solos.getBoundingClientRect().top + window.scrollY - 16) : 0;
     window.scrollTo(0, isTune(route) ? 0 : Math.max(heading, scrolls[route] ?? 0));
   }, [route]);
-  return hash;
+  return address;
 }
 
 /** The id as typed in the address, if it can be read. */
@@ -109,11 +107,11 @@ const safe = (id: string) => {
 };
 
 export default function App() {
-  const hash = useHash();
-  const id = /^#\/(?:tune|solo|learn)\/([^/?#]+)/.exec(hash)?.[1];
-  const learning = /^#\/learn\//.test(hash);
-  const hub = /^#\/learn(?:[?#]|$)/.test(hash);
-  const section = /^#\/solos?(?:[/?#]|$)/.test(hash) ? "solos" : "tracks";
+  const address = useRoute();
+  const id = /^\/(?:tune|solo|learn)\/([^/?#]+)/.exec(address)?.[1];
+  const learning = /^\/learn\//.test(address);
+  const hub = /^\/learn\/?(?:[?#]|$)/.test(address);
+  const section = /^\/solos?(?:[/?#]|$)/.test(address) ? "solos" : "tracks";
   // Looked up once per tune, so the chart keeps its identity while the address changes settings.
   const chart = useMemo(() => (id ? findChart(id) : undefined), [id]);
   useEffect(() => {
@@ -121,8 +119,8 @@ export default function App() {
   }, [chart, learning, hub]);
   // The address can carry settings after a ?, which the tune reads when it opens: a new link to the tune that's open
   // (pasted, or Back and Forward between two links) opens it again with those settings.
-  const link = useMemo(() => parseLink(hash), [hash]);
-  const query = hash.split("?")[1] ?? "";
+  const link = useMemo(() => parseLink(address), [address]);
+  const query = address.split("?")[1] ?? "";
   return chart ? (
     <LoadError key={chart.id}>
       <Suspense fallback={null}>

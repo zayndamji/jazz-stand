@@ -16,7 +16,7 @@
   const hook = window.__jazzStand;
   if (!hook?.player?.schedule) return "Press Play on a tune page under npm run dev first (it can be stopped again).";
   const { Tone, player } = hook;
-  const tune = location.hash.match(/#\/(?:tune|solo)\/([a-z0-9-]+)/)?.[1];
+  const tune = location.pathname.match(/\/(?:tune|solo)\/([a-z0-9-]+)/)?.[1];
   if (!tune) return "Open a tune page first.";
   const schedule = player.schedule;
   const settings = player.settings();

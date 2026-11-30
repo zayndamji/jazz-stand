@@ -5,13 +5,13 @@ import { parseLink, rememberable, shareUrl, withLink } from "./share";
 
 describe("shared links", () => {
   it("reads every parameter", () => {
-    expect(parseLink("#/tune/x?bpm=120&key=-2&style=bossa&for=Bb&choruses=4")).toEqual({ tempo: 120, transpose: -2, style: "bossa", instrument: "Bb", choruses: 4 });
-    expect(parseLink("#/tune/x?choruses=loop")).toEqual({ choruses: "loop" });
+    expect(parseLink("/tune/x?bpm=120&key=-2&style=bossa&for=Bb&choruses=4")).toEqual({ tempo: 120, transpose: -2, style: "bossa", instrument: "Bb", choruses: 4 });
+    expect(parseLink("/tune/x?choruses=loop")).toEqual({ choruses: "loop" });
   });
 
   it("carries the melody setting", () => {
-    expect(parseLink("#/tune/x?melody=head")).toEqual({ melody: "head" });
-    expect(parseLink("#/tune/x?melody=loud")).toEqual({});
+    expect(parseLink("/tune/x?melody=head")).toEqual({ melody: "head" });
+    expect(parseLink("/tune/x?melody=loud")).toEqual({});
     const s = { tempo: 120, transpose: 0, style: "swing", instrument: "C", choruses: 2 as const };
     expect(shareUrl("http://x/", "t", { ...s, melody: "every" })).toContain("melody=every");
     expect(shareUrl("http://x/", "t", { ...s, melody: "off" })).not.toContain("melody");
@@ -19,9 +19,9 @@ describe("shared links", () => {
   });
 
   it("ignores bad values", () => {
-    expect(parseLink("#/tune/x?bpm=9000&key=7&style=polka&for=kazoo&choruses=7")).toEqual({});
-    expect(parseLink("#/tune/x?bpm=&key=")).toEqual({});
-    expect(parseLink("#/tune/x")).toEqual({});
+    expect(parseLink("/tune/x?bpm=9000&key=7&style=polka&for=kazoo&choruses=7")).toEqual({});
+    expect(parseLink("/tune/x?bpm=&key=")).toEqual({});
+    expect(parseLink("/tune/x")).toEqual({});
   });
 
   it("puts the link over the stored settings", () => {
@@ -44,14 +44,14 @@ describe("shared links", () => {
   it("builds a link that reads back the same", () => {
     const s = { tempo: 130, transpose: -3, style: "swing", instrument: "Eb", choruses: "loop" as const };
     const url = shareUrl("https://example.org/app/", "my-tune", s);
-    expect(url.startsWith("https://example.org/app/#/tune/my-tune?")).toBe(true);
-    expect(parseLink(url.slice(url.indexOf("#")))).toEqual({ tempo: 130, transpose: -3, style: "swing", instrument: "Eb", choruses: "loop" });
+    expect(url.startsWith("https://example.org/app/tune/my-tune?")).toBe(true);
+    expect(parseLink(new URL(url).search)).toEqual({ tempo: 130, transpose: -3, style: "swing", instrument: "Eb", choruses: "loop" });
     expect(shareUrl("", "t", { ...s, instrument: "C" })).not.toContain("for=");
   });
 
   it("carries trading", () => {
-    expect(parseLink("#/tune/x?trade=eights")).toEqual({ trade: "eights" });
-    expect(parseLink("#/tune/x?trade=sixes")).toEqual({});
+    expect(parseLink("/tune/x?trade=eights")).toEqual({ trade: "eights" });
+    expect(parseLink("/tune/x?trade=sixes")).toEqual({});
     const s = { tempo: 130, transpose: 0, style: "swing", instrument: "C", choruses: 3 as const };
     expect(parseLink(shareUrl("", "t", { ...s, trade: "fours-out" }).slice(1)).trade).toBe("fours-out");
     expect(shareUrl("", "t", { ...s, trade: "off" })).not.toContain("trade=");
@@ -59,8 +59,8 @@ describe("shared links", () => {
   });
 
   it("carries which chords show", () => {
-    expect(parseLink("#/tune/x?chords=hidden")).toEqual({ chords: "hidden" });
-    expect(parseLink("#/tune/x?chords=none")).toEqual({});
+    expect(parseLink("/tune/x?chords=hidden")).toEqual({ chords: "hidden" });
+    expect(parseLink("/tune/x?chords=none")).toEqual({});
     const s = { tempo: 130, transpose: 0, style: "swing", instrument: "C", choruses: 3 as const };
     expect(parseLink(shareUrl("", "t", { ...s, chords: "after-first" }).slice(1)).chords).toBe("after-first");
     expect(shareUrl("", "t", { ...s, chords: "always" })).not.toContain("chords=");
@@ -72,7 +72,7 @@ describe("shared links, the rest of the form", () => {
   const s = { tempo: 120, transpose: 0, style: "swing", instrument: "C", choruses: "loop" as const };
   it("carries Live, the key step, a steady groove and the count-in", () => {
     const url = shareUrl("http://x/", "t", { ...s, live: true, keyStep: 5, variation: "straight", countIn: 1 });
-    expect(parseLink(url.slice(url.indexOf("#")))).toMatchObject({ choruses: "loop", live: true, keyStep: 5, variation: "straight", countIn: 1 });
+    expect(parseLink(new URL(url).search)).toMatchObject({ choruses: "loop", live: true, keyStep: 5, variation: "straight", countIn: 1 });
   });
   it("leaves the defaults out", () => {
     const url = shareUrl("http://x/", "t", { ...s, live: false, keyStep: 0, variation: "varied", countIn: "auto" });
@@ -82,14 +82,14 @@ describe("shared links, the rest of the form", () => {
 
 describe("transcription links", () => {
   it("reads timing, dynamics and the left hand", () => {
-    expect(parseLink("#/solo/x?timing=written&dynamics=even&lh=0&melody=solos")).toEqual({ timing: "written", dynamics: "even", leftHand: false, melody: "solos" });
-    expect(parseLink("#/solo/x?timing=fast&lh=yes")).toEqual({});
+    expect(parseLink("/solo/x?timing=written&dynamics=even&lh=0&melody=solos")).toEqual({ timing: "written", dynamics: "even", leftHand: false, melody: "solos" });
+    expect(parseLink("/solo/x?timing=fast&lh=yes")).toEqual({});
   });
 
-  it("writes them under #/solo/, leaving out what is the default", () => {
+  it("writes them under /solo/, leaving out what is the default", () => {
     const base = { tempo: 150, transpose: 0, style: "waltz", instrument: "C", choruses: 3 as const, melody: "off" as const, route: "solo" as const };
     const url = shareUrl("https://x/", transcriptionForm.id, { ...base, timing: "written", dynamics: "played", leftHand: false });
-    expect(url).toMatch(/^https:\/\/x\/#\/solo\/transcription-form\?/);
+    expect(url).toMatch(/^https:\/\/x\/solo\/transcription-form\?/);
     const params = new URLSearchParams(url.split("?")[1]);
     expect(params.get("timing")).toBe("written");
     expect(params.get("dynamics")).toBeNull();

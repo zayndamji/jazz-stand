@@ -1,5 +1,6 @@
 import type { Chart } from "../chart/types";
 import { chartStyles } from "../engine/schedule";
+import { href } from "../route";
 import { readStored, store } from "./storage";
 
 export type Sort = "az" | "recent";
@@ -7,10 +8,10 @@ export type Sort = "az" | "recent";
 /** The library's two lists: backing tracks (every tune), and solo transcriptions (charts with `transcription`). */
 export type LibrarySection = "tracks" | "solos";
 export const sectionOf = (chart: Chart): LibrarySection => (chart.transcription ? "solos" : "tracks");
-/** A tune's address: transcriptions under #/solo/, the rest under #/tune/. */
-export const tuneHref = (chart: Chart) => `#/${chart.transcription ? "solo" : "tune"}/${chart.id}`;
+/** A tune's address: transcriptions under /solo/, the rest under /tune/. */
+export const tuneHref = (chart: Chart) => href(`/${chart.transcription ? "solo" : "tune"}/${chart.id}`);
 /** A tune's learn page. */
-export const learnHref = (chart: Chart) => `#/learn/${chart.id}`;
+export const learnHref = (chart: Chart) => href(`/learn/${chart.id}`);
 
 export interface LibraryView {
   query: string;

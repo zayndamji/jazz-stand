@@ -75,8 +75,8 @@ describe("library sections", () => {
   it("lists transcriptions apart, at their own address", () => {
     expect(sectionOf(transcriptionForm)).toBe("solos");
     expect(sectionOf(swingForm)).toBe("tracks");
-    expect(tuneHref(transcriptionForm)).toBe("#/solo/transcription-form");
-    expect(tuneHref(swingForm)).toBe(`#/tune/${swingForm.id}`);
+    expect(tuneHref(transcriptionForm)).toBe("/solo/transcription-form");
+    expect(tuneHref(swingForm)).toBe(`/tune/${swingForm.id}`);
   });
 
   it("finds a transcription by its soloist", () => {

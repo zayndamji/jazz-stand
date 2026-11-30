@@ -19,6 +19,7 @@ import type { Style, Variation } from "../styles/types";
 import { barName, barsLabel, keyLabel, keyWords, sectionName as shownSection, shownNumber, styleNames } from "./format";
 import { TRADE_LABELS, TRADE_MODES, tradeLabel, type TradeMode } from "../engine/trading";
 import { shareUrl, rememberable, withLink, type LinkSettings } from "./share";
+import { href } from "../route";
 import { learnHref, recordOpened, tuneHref } from "./tuneList";
 import { applyPreset, effectiveMute, PRESETS } from "./mix";
 import { CHORDS_SHOWN, CHORDS_SHOWN_LABELS, clearSettings, countInBarsFor, defaultSettings, loadSettings, raisedTempo, REPEATS, saveSettings, SPEED_UPS, SPEEDS, speedTempo, type ChordsShown, type CountIn, type Dynamics, type SpeedUp, type Timing } from "./settings";
@@ -800,7 +801,7 @@ export function TunePage({
   }, []);
   /** Copy a link to this tune with the tempo, key, style, instrument and choruses on screen. */
   const copyLink = async () => {
-    const url = shareUrl(window.location.origin + window.location.pathname, chart.id, { tempo, transpose: transposeSetting, style: styleId, instrument: instrumentId, choruses: repeat, trade, chords: chordsShown, melody: melodySetting, live, keyStep, variation, countIn: countInSetting, ...(transcription && { timing, dynamics, leftHand, recordBand, route: "solo" as const }) });
+    const url = shareUrl(window.location.origin + href("/"), chart.id, { tempo, transpose: transposeSetting, style: styleId, instrument: instrumentId, choruses: repeat, trade, chords: chordsShown, melody: melodySetting, live, keyStep, variation, countIn: countInSetting, ...(transcription && { timing, dynamics, leftHand, recordBand, route: "solo" as const }) });
     try {
       await navigator.clipboard.writeText(url);
       setCopied("copied");
@@ -1564,7 +1565,7 @@ export function TunePage({
     <div className={learn ? "app learn-app" : "app"}>
       <a
         className="skip"
-        href={window.location.hash || "#/"}
+        href={window.location.pathname + window.location.search}
         onClick={(e) => {
           e.preventDefault();
           document.querySelector<HTMLElement>("#player .play")?.focus();
@@ -1573,7 +1574,7 @@ export function TunePage({
         Skip to player
       </a>
       <header className="head">
-        <a className="back" href={learn ? "#/learn" : transcription ? "#/solos" : "#/"}>
+        <a className="back" href={href(learn ? "/learn" : transcription ? "/solos" : "/")}>
           {learn ? "Learn" : transcription ? "All solos" : "All tunes"}
         </a>
         <h1>{chart.title}</h1>
