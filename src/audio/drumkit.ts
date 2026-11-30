@@ -1,6 +1,6 @@
 import * as Tone from "tone";
 import type { DrumSound } from "../styles/types";
-import { fadeVoice, type Regions } from "./sprite";
+import { fadeVoice, snapTime, whenRendered, type Regions } from "./sprite";
 
 /**
  * Sampled acoustic kit (Virtuosity Drums, CC0), all in one file. The kit table in
@@ -96,10 +96,16 @@ export class DrumKit {
   private layers = new Map<DrumSound, Take[][]>();
   private last = new Map<DrumSound, number>();
   private playing = new Set<{ amp: GainNode; start: number }>();
-  /** In an offline render, hits that have ended by the time given, waiting for `prune`. */
-  private ended: { end: number; amp: GainNode }[] = [];
+  /** Draws the velocity jitter and the round-robin takes: `Math.random`, or a seeded source (`reseed`). */
+  private random: () => number = Math.random;
 
   constructor(private output: Tone.ToneAudioNode) {}
+
+  /** Draw from `random` from here on, as if no hit had played yet (no take to avoid repeating). */
+  reseed(random: () => number) {
+    this.random = random;
+    this.last.clear();
+  }
 
   load(sprite: Tone.ToneAudioBuffer, regions: Regions, kit: Kit) {
     for (const [sound, layers] of Object.entries(kit)) {
@@ -123,15 +129,17 @@ export class DrumKit {
    * last crash to ring out before it fades the band at the end of a song (`ringSeconds` in schedule.ts).
    */
   play(sound: DrumSound, time: number, velocity: number, gain = 1, until?: number) {
+    time = snapTime(time);
+    if (until !== undefined) until = snapTime(until);
     const layers = this.layers.get(sound);
     if (!layers?.length) return;
     const v = Math.min(1, Math.max(0, velocity));
-    const j = Math.min(1, Math.max(0, v + (Math.random() * 2 - 1) * JITTER));
+    const j = Math.min(1, Math.max(0, v + (this.random() * 2 - 1) * JITTER));
     const takes = layers[Math.min(layers.length - 1, Math.floor(j * layers.length))];
     // A random take, never the same one twice in a row.
     const prev = this.last.get(sound) ?? -1;
-    let n = Math.floor(Math.random() * takes.length);
-    if (takes.length > 1 && n === prev) n = (n + 1 + Math.floor(Math.random() * (takes.length - 1))) % takes.length;
+    let n = Math.floor(this.random() * takes.length);
+    if (takes.length > 1 && n === prev) n = (n + 1 + Math.floor(this.random() * (takes.length - 1))) % takes.length;
     this.last.set(sound, n);
     const take = takes[n];
     const source = new Tone.ToneBufferSource(take.buffer);
@@ -143,21 +151,13 @@ export class DrumKit {
     this.playing.add(hit);
     source.onended = () => {
       this.playing.delete(hit);
-      // In an offline render this comes before the audio is rendered (see `SpriteSampler.prune`): the hit stays
-      // connected until the render has passed its end.
-      if (source.context.isOffline) this.ended.push({ end: time + (take.length ?? take.buffer.duration) + 0.05, amp });
-      else {
+      whenRendered(source.context, () => {
         amp.disconnect();
         source.dispose();
-      }
+      });
     };
     source.start(time, take.offset, take.length, gain * TRIM[sound] * (0.45 + 0.55 * v));
     if (until !== undefined) fadeVoice(amp, time, until, 0.08);
-  }
-
-  /** In an offline render, disconnect the hits that have rung out by `at` (seconds). */
-  prune(at: number) {
-    this.ended = this.ended.filter((h) => (h.end <= at ? (h.amp.disconnect(), false) : true));
   }
 
   /** Fade out every hit sounding at `at` (ride, crash and brush tails) over `fade` seconds; one queued to start later never sounds. */

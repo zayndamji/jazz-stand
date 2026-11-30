@@ -7,6 +7,35 @@ export function loadSprite(url: string): Promise<Tone.ToneAudioBuffer> {
   return Tone.ToneAudioBuffer.load(url).then((audio) => new Tone.ToneAudioBuffer(audio));
 }
 
+/**
+ * Seconds of the grid every scheduled time is put on (`snapTime`), counted from the Transport's start. Tone hands a
+ * note its time from its clock's ticks, stepping tick by tick from the start of each clock window, so the same note's
+ * time came out a few last-digit roundings apart on the page and in an offline render (their windows differ). Where a
+ * time fell on a frame boundary (a take started on a frame, a beat on a whole frame), that decided which frame a gain
+ * step landed on, and one sample differed. On the grid both get the very same number, and every take the same times
+ * from its start. The step is no whole or simple fraction of a frame (root 2 tenths of a millisecond), and the points
+ * sit a quarter step after each multiple of it, so none lies near a frame boundary, where a rounding could still tip
+ * it (a note right on the Transport's start, a whole frame, was one); 0.07 ms at most moves nothing anyone hears.
+ */
+export const TIME_GRID = Math.SQRT2 * 1e-4;
+
+/** Where the grid points sit in each step: a quarter after its start, so a time on the start itself is a quarter step from a rounding edge. */
+const GRID_PHASE = 0.25;
+
+/** Each Tone context's Transport start (`setTimeOrigin`): where its grid is counted from. */
+const origins = new WeakMap<object, number>();
+
+/** The Transport of `context` started at `time` (the player tells it on Tone's "start" event). */
+export function setTimeOrigin(context: object, time: number) {
+  origins.set(context, time);
+}
+
+/** `time` on the `TIME_GRID` from the Transport's start in `context` (Tone's current one by default). */
+export function snapTime(time: number, context: object = Tone.getContext()): number {
+  const origin = origins.get(context) ?? 0;
+  return origin + (Math.round((time - origin) / TIME_GRID - GRID_PHASE) + GRID_PHASE) * TIME_GRID;
+}
+
 const SEMITONE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 } as const;
 
 /** "D#3" to MIDI 51 (C4 = 60). */
@@ -65,6 +94,19 @@ export interface SpriteSamplerOptions {
   brightness?: { low: number; high: number };
 }
 
+/**
+ * Cleanups an offline render (`offline.ts`) runs once its audio has passed their time, keyed by the Tone context.
+ * Tone ends a source from its context's timers, and an offline render runs that clock ahead of its audio, so a voice
+ * disconnected then would be cut before it is heard. An offline context with no entry keeps its voices connected.
+ */
+export const afterRender = new WeakMap<object, { time: number; run: () => void }[]>();
+
+/** Run `cleanup` now, or in an offline context once its audio has rendered up to now (`afterRender`). */
+export function whenRendered(context: { isOffline: boolean; now(): number }, cleanup: () => void) {
+  if (!context.isOffline) cleanup();
+  else afterRender.get(context)?.push({ time: context.now(), run: cleanup });
+}
+
 interface Voice {
   source: Tone.ToneBufferSource;
   /** The voice's own level, which `releaseAll` fades (see `fadeVoice`). */
@@ -103,8 +145,6 @@ export class SpriteSampler {
   private readonly names: number[];
   private readonly byMidi = new Map<number, number[]>();
   private voices = new Set<Voice>();
-  /** In an offline render, voices that have ended by the time given, waiting for `prune`. */
-  private ended: { end: number; takeApart: () => void }[] = [];
 
   constructor(private readonly options: SpriteSamplerOptions) {
     for (const [name, region] of Object.entries(options.regions)) this.byMidi.set(noteToMidi(name), region);
@@ -121,6 +161,7 @@ export class SpriteSampler {
    * scales the level and leaves the velocity's brightness alone.
    */
   triggerAttackRelease(midi: number, duration: number, time: number, velocity = 1, release = this.options.release, gain = 1) {
+    time = snapTime(time);
     const { midi: sampled, rate } = pickSample(midi, this.names);
     const region = this.byMidi.get(sampled)!;
     const { offset, maxLen } = voiceSpan(region, rate);
@@ -149,27 +190,17 @@ export class SpriteSampler {
     // region fades out over `CLAMP_FADE` before the region ends (about 2.7 s into a bass note).
     const { hold, fade } = noteSpan(duration, maxLen, release);
     source.fadeOut = fade;
-    source.stop(time + hold);
+    source.stop(snapTime(time + hold));
 
     const voice: Voice = { source, amp, start: time };
     this.voices.add(voice);
-    const takeApart = () => {
-      amp.disconnect();
-      filter?.dispose();
-    };
     source.onended = () => {
       this.voices.delete(voice);
-      // An offline render (the audio export) runs its clock, and every source's end, before it renders the
-      // audio: taking the voice apart then would silence it, so `prune` does it as the render passes its end
-      // (an exponential fade rings on for twice its length, as Tone lets it).
-      if (source.context.isOffline) this.ended.push({ end: time + hold + 3 * fade + 0.05, takeApart });
-      else takeApart();
+      whenRendered(source.context, () => {
+        amp.disconnect();
+        filter?.dispose();
+      });
     };
-  }
-
-  /** In an offline render, disconnect the voices that have finished sounding by `at` (seconds), so the render stays light. */
-  prune(at: number) {
-    this.ended = this.ended.filter((v) => (v.end <= at ? (v.takeApart(), false) : true));
   }
 
   /**

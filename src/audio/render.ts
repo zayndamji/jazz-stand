@@ -1,7 +1,8 @@
 import * as Tone from "tone";
 import type { ClickMode, Schedule } from "../engine/schedule";
 import { exportClicks, exportLength, exportRun, tempoMap } from "./export";
-import { buildDesk, buildVoices, channelDb, clickAt, END_FADE, strike, type Mixable, type SpriteName } from "./player";
+import { buildDesk, buildVoices, channelDb, clickAt, END_FADE, roomBuffer, strike, type Mixable, type SpriteName } from "./player";
+import { afterRender } from "./sprite";
 
 /** Seconds of silence before beat 0, for notes the band plays a little ahead of it. */
 const LEAD_IN = 0.3;
@@ -35,12 +36,15 @@ export async function renderAudio(files: Record<SpriteName, Tone.ToneAudioBuffer
   // On a native offline context (not the wrapped one Tone makes), which can pause the render (`suspend`).
   const raw = new OfflineAudioContext(2, Math.ceil((LEAD_IN + total) * RENDER_RATE), RENDER_RATE);
   const context = new Tone.OfflineContext(raw);
+  // Voices that have ended, taken apart once the render passes them (`whenRendered`): the clock runs first, so
+  // taking them apart at their end would silence them.
+  const cleanups: { time: number; run: () => void }[] = [];
+  afterRender.set(context, cleanups);
   Tone.setContext(context);
   try {
-    const desk = buildDesk(1);
+    const desk = buildDesk(1, roomBuffer(Math.random));
     for (const t of Object.keys(desk.channels) as Mixable[]) desk.channels[t].volume.value = channelDb(t, o.levels[t] ?? 1, false, schedule.mix);
     voices = buildVoices(files, desk.channels);
-    await desk.room.ready;
     for (const e of events) strike(voices, e, at(e.time), at(e.time + e.duration) - at(e.time));
     for (const c of exportClicks(schedule, end, o.metronome, o.clickMode)) clickAt(voices.click, at(c.time), c.downbeat);
     desk.master.gain.setValueAtTime(1, LEAD_IN + fadeAt);
@@ -48,12 +52,15 @@ export async function renderAudio(files: Record<SpriteName, Tone.ToneAudioBuffer
   } finally {
     Tone.setContext(original);
   }
-  // Every couple of seconds the render pauses to take apart the voices that have rung out (`prune`), so the
+  // Every couple of seconds the render pauses to take apart the voices that have rung out (`whenRendered`), so the
   // graph holds only what sounds; their ends come in during the clock pass that `render` runs first.
   for (let t = PRUNE_EVERY; t < LEAD_IN + total; t += PRUNE_EVERY)
     void raw.suspend(t).then(() => {
-      for (const sampler of Object.values(voices.samplers)) sampler.prune(t);
-      voices.drums.prune(t);
+      for (let i = cleanups.length - 1; i >= 0; i--) {
+        if (cleanups[i].time > t) continue;
+        cleanups[i].run();
+        cleanups.splice(i, 1);
+      }
       void raw.resume();
     });
   const rendered = await context.render(false);

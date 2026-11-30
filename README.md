@@ -130,6 +130,9 @@ The scripts in `scripts/` rebuild the samples and measure the site. The Python o
 | `make_sprites.py` | Rebuilds `public/samples/` and `src/audio/sprites.json` from `assets/samples/` |
 | `musictoolkit` | Runs the music toolkit from `music-toolkit/` without installing it (below) |
 | `record-site.js` | Records what the site plays, for `analyze-profile` and `analyze-timeline` (run in the page on the dev server) |
+| `record-fast.js` | The same take rendered offline, about 20 times faster than real time, into the same files |
+| `check-fast-recording.js`, `compare_takes.py` | Check that a fast take matches a real-time one (notes handed to the instruments, samples, analyzer output) |
+| `trace-web-audio.js` | Logs every Web Audio call a page makes (nodes, starts, automation, connections, with the audio clock), to compare two takes as text |
 | `mix-meter.js` | Measures the site's band balance from the browser console |
 
 Measuring recordings, typing heads and transcribing solos use the [music toolkit](https://github.com/zayndamji/music-toolkit), a submodule at `music-toolkit/` (`git submodule update --init` in a clone). `scripts/musictoolkit --help` lists its commands; the analysis and notation ones need only ffmpeg and numpy, and the transcription ones its own environment (its README, Install). A solo transcription is built with `scripts/musictoolkit build-transcription tunes/<id>`, and the toolkit's README has the steps from the record to `transcription.json`.
