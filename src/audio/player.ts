@@ -1,5 +1,6 @@
 import * as Tone from "tone";
 import { holdSession, releaseSession } from "./session";
+import { beatAfter, byTime, firstAtOrAfter, marksByBeat } from "./feed";
 import { clicksOn, ringSeconds, ritardAt, ritardFor, type BeatMark, type ClickMode, type Schedule } from "../engine/schedule";
 import type { NoteEvent, Track } from "../styles/types";
 import { DrumKit } from "./drumkit";
@@ -19,6 +20,25 @@ export interface Position {
 }
 
 export type Mixable = Track | "metronome";
+
+/** A schedule as it plays: its notes in time order, its beat clock (a Transport repeat) and the notes handed to Tone. */
+interface Run {
+  generation: number;
+  schedule: Schedule;
+  /** The Transport beat of the schedule's beat 0. */
+  origin: number;
+  events: NoteEvent[];
+  marks: Map<number, BeatMark>;
+  /** The last beat with a mark. */
+  lastBeat: number;
+  /** Transport ids of the notes handed over and not yet played. */
+  pending: Set<number>;
+  clockId: number;
+  /** The Transport beat a jump ends the run on (Infinity until then). */
+  stopAt: number;
+  /** The beat whose notes the clock handed over last, so one beat isn't handed over twice. */
+  lastNext: number | null;
+}
 
 /** Level and stereo position of each channel. */
 const CHANNELS: Record<Mixable, { volume: number; pan: number }> = {
@@ -114,8 +134,8 @@ export class Player {
   private left!: SpriteSampler;
   private drums!: DrumKit;
   private click!: Tone.Synth;
-  private notes: Tone.Part<[string, NoteEvent]> | null = null;
-  private clock: Tone.Part<[string, BeatMark]> | null = null;
+  /** What's playing: the schedule, its beat clock and the notes handed to Tone so far (`feed.ts`). */
+  private run: Run | null = null;
   private endId: number | null = null;
   /** The timer that stops the band after the last chord rings; cleared by a restart or a stop. */
   private endTimer: number | null = null;
@@ -129,13 +149,13 @@ export class Player {
   private loaded: Promise<void> | null = null;
   /** True between our `play` and `stop`: stopping a stopped Transport would undo its last stop (see `play`). */
   private running = false;
-  /** Each schedule's parts are a generation; a jump ends the earlier ones' notes on its beat (`cut`). */
+  /** Each schedule's run is a generation; a jump ends the earlier ones' notes on its beat (`cut`). */
   private generation = 0;
   private cut: { generation: number; time: number } | null = null;
   /** A schedule swapped in place (`swapTo`) plays nothing before this time (seconds), the old one's until then. */
   private from: { generation: number; time: number } | null = null;
-  /** Parts of the schedule a jump left, playing on until the jump's beat; disposed after it. */
-  private retiring: { parts: Tone.ToneEvent[]; timer: number }[] = [];
+  /** Runs a jump left, playing on until the jump's beat; disposed after it. */
+  private retiring: { run: Run; timer: number }[] = [];
   private sprites: Promise<Record<SpriteName, Tone.ToneAudioBuffer>> | null = null;
 
   private styleMix: Partial<Record<Track, number>> = {};
@@ -256,10 +276,8 @@ export class Player {
     this.styleMix = schedule.mix;
     (Object.keys(this.levels) as Mixable[]).forEach((t) => this.setVolume(t, this.levels[t]));
     const transport = Tone.getTransport();
-    this.notes?.dispose();
-    this.clock?.dispose();
-    this.notes = null;
-    this.clock = null;
+    if (this.run) this.disposeRun(this.run);
+    this.run = null;
     if (this.endId !== null) transport.clear(this.endId);
     this.endId = null;
     this.clearEndTimer();
@@ -267,25 +285,28 @@ export class Player {
     this.passIds = [];
     this.followRitard();
 
-    const generation = ++this.generation;
-    // The notes part starts up to `LEAD` early (never before the Transport's 0), its events moved on by as much.
-    const notesFrom = Math.max(0, origin - LEAD);
-    this.notes = new Tone.Part<[string, NoteEvent]>(
-      (time, e) => this.playNote(time, e, generation),
-      schedule.events.map((e): [string, NoteEvent] => [ticks(e.time + origin - notesFrom), e]),
-    );
-    this.clock = new Tone.Part<[string, BeatMark]>((time, mark) => {
-      // Swapped in place: the old clock still ticks and draws up to the swap's beat.
-      if (this.from && generation === this.from.generation && time < this.from.time) return;
-      if (mark.click && (mark.countIn || (this.metronomeOn && clicksOn(this.clickMode, mark.beat, schedule.beatsPerBar)))) {
-        this.click.triggerAttackRelease(mark.beat === 0 ? "E6" : "A5", 0.03, time, mark.beat === 0 ? 0.9 : 0.55);
-      }
-      Tone.getDraw().schedule(() => {
-        if (Tone.getTransport().state === "started") this.onPosition({ bar: mark.bar, beat: mark.beat, countIn: mark.countIn, schedule, origin });
-      }, time);
-    }, schedule.beats.map((b): [string, BeatMark] => [ticks(b.time), b]));
-    this.notes.start(ticks(notesFrom));
-    this.clock.start(ticks(origin));
+    const events = byTime(schedule.events);
+    const marks = marksByBeat(schedule.beats);
+    const run: Run = {
+      generation: ++this.generation,
+      schedule,
+      origin,
+      events,
+      marks,
+      lastBeat: Math.max(-1, ...marks.keys()),
+      pending: new Set(),
+      clockId: -1,
+      stopAt: Infinity,
+      lastNext: null,
+    };
+    this.run = run;
+    // The notes up to the clock's first beat go to Tone now, from up to `LEAD` before beat 0 (a note the band
+    // plays a little early still sounds); from there the clock hands over each next beat's notes.
+    const PPQ = transport.PPQ;
+    const now = transport.state === "started" ? transport.ticks / PPQ : 0;
+    const first = Math.max(origin, Math.ceil(now - 1e-6)) - origin;
+    this.feed(run, Math.max(-LEAD, now - origin), first + 1);
+    run.clockId = transport.scheduleRepeat((time) => this.tick(run, time), ticks(1), ticks(origin));
 
     if (schedule.loop) {
       transport.setLoopPoints(ticks(origin + schedule.loop.start), ticks(origin + schedule.loop.end));
@@ -336,7 +357,7 @@ export class Player {
    * left of it, so nothing drops out (not inside a loop's repeating copies, where it would come back every pass).
    */
   swapTo(schedule: Schedule, origin = this.origin) {
-    if (!this.running || !this.playing || !this.notes) return this.setSchedule(schedule, origin);
+    if (!this.running || !this.playing || !this.run) return this.setSchedule(schedule, origin);
     const { beat, time } = this.retireAtNextBeat();
     this.from = { generation: this.generation + 1, time: time - JUMP_EARLY };
     this.setSchedule(swappedIn(schedule, beat - origin), origin);
@@ -355,19 +376,19 @@ export class Player {
     const tick = transport.getTicksAtTime(soon);
     const beat = Math.ceil(tick / PPQ - 1e-6);
     const time = soon + ((beat * PPQ - tick) / PPQ) * (60 / transport.bpm.getValueAtTime(soon));
-    const parts: Tone.ToneEvent[] = [this.notes, this.clock].filter((x) => x !== null);
-    // The clock stops on the beat (the old schedule's last beat mark is before it); the notes just before it.
-    this.clock?.stop(ticks(beat));
-    this.notes?.stop(`${Math.round(beat * PPQ - (JUMP_EARLY * transport.bpm.getValueAtTime(soon) * PPQ) / 60)}i`);
-    this.notes = null;
-    this.clock = null;
-    const entry = { parts, timer: 0 };
-    entry.timer = window.setTimeout(() => {
-      parts.forEach((x) => x.dispose());
-      this.retiring = this.retiring.filter((r) => r !== entry);
-    }, (time - Tone.now() + 1) * 1000);
-    this.retiring.push(entry);
-    // What the old parts still play before the beat ends on it; what is sounding then fades.
+    // The run's clock and notes end on the beat (its notes a hair before it: `cut`); its last notes still play.
+    const run = this.run;
+    this.run = null;
+    if (run) {
+      run.stopAt = beat;
+      const entry = { run, timer: 0 };
+      entry.timer = window.setTimeout(() => {
+        this.disposeRun(run);
+        this.retiring = this.retiring.filter((r) => r !== entry);
+      }, (time - Tone.now() + 1) * 1000);
+      this.retiring.push(entry);
+    }
+    // What the old run still plays before the beat ends on it; what is sounding then fades.
     this.cut = { generation: this.generation + 1, time: time - JUMP_EARLY };
     this.releaseAll(FADE, time - JUMP_EARLY);
     return { beat, time };
@@ -376,9 +397,68 @@ export class Player {
   private disposeRetiring() {
     for (const r of this.retiring) {
       window.clearTimeout(r.timer);
-      r.parts.forEach((x) => x.dispose());
+      this.disposeRun(r.run);
     }
     this.retiring = [];
+  }
+
+  /** Take a run's clock and the notes it handed to Tone off the Transport. */
+  private disposeRun(run: Run) {
+    const transport = Tone.getTransport();
+    transport.clear(run.clockId);
+    for (const id of run.pending) transport.clear(id);
+    run.pending.clear();
+  }
+
+  /** Hand Tone the run's notes from beat `from` up to `to` (schedule beats), each one shot on its tick. */
+  private feed(run: Run, from: number, to: number) {
+    const transport = Tone.getTransport();
+    const PPQ = transport.PPQ;
+    // Ticks Tone has already passed (it runs its lookahead ahead of what's heard) would never sound.
+    const passed = transport.state === "started" ? transport.ticks : -1;
+    for (let i = firstAtOrAfter(run.events, from); i < run.events.length && run.events[i].time < to; i++) {
+      const e = run.events[i];
+      const beat = run.origin + e.time;
+      if (beat >= run.stopAt) break;
+      const tick = Math.round(beat * PPQ);
+      if (tick < 0 || tick <= passed) continue;
+      // Cleared once played, so the note doesn't come back when a loop brings the Transport round again.
+      const id = transport.schedule((time) => {
+        run.pending.delete(id);
+        transport.clear(id);
+        this.playNote(time, e, run.generation);
+      }, `${tick}i`);
+      run.pending.add(id);
+    }
+  }
+
+  /**
+   * The run's clock, on every beat: hand Tone the next beat's notes (the loop's first beat after its last),
+   * then the metronome and the playhead.
+   */
+  private tick(run: Run, time: number) {
+    const transport = Tone.getTransport();
+    const beat = Math.round(transport.getTicksAtTime(time) / transport.PPQ);
+    if (beat >= run.stopAt) return;
+    const { schedule } = run;
+    const b = beat - run.origin;
+    const next = beatAfter(b, schedule.loop);
+    if (next !== run.lastNext) {
+      run.lastNext = next;
+      // From the last beat on, everything left (the final chord's ring has no beats of its own).
+      this.feed(run, next, !schedule.loop && b >= run.lastBeat ? Infinity : next + 1);
+    }
+    const mark = run.marks.get(b);
+    if (!mark) return;
+    // Swapped in place: the old clock still ticks and draws up to the swap's beat.
+    if (this.from && run.generation === this.from.generation && time < this.from.time) return;
+    if (mark.click && (mark.countIn || (this.metronomeOn && clicksOn(this.clickMode, mark.beat, schedule.beatsPerBar)))) {
+      this.click.triggerAttackRelease(mark.beat === 0 ? "E6" : "A5", 0.03, time, mark.beat === 0 ? 0.9 : 0.55);
+    }
+    const origin = run.origin;
+    Tone.getDraw().schedule(() => {
+      if (Tone.getTransport().state === "started") this.onPosition({ bar: mark.bar, beat: mark.beat, countIn: mark.countIn, schedule, origin });
+    }, time);
   }
 
   /** In `ms`, fade the band out over `END_FADE`, then stop as a finished song (`onEnd(true)`). */
