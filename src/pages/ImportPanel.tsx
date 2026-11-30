@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type DragEvent, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type DragEvent, type FormEvent } from "react";
 import type { Chart } from "../chart/types";
 import { importSource } from "../import";
 import { MXL_MESSAGE } from "../import/musicxml";
@@ -11,6 +11,11 @@ export function ImportPanel({ onDone, onCancel }: { onDone: (added: Chart[]) => 
   const [dragging, setDragging] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const id = useId();
+  /** The panel opens at the foot of the library: bring all of it into view. */
+  const panel = useRef<HTMLElement>(null);
+  useEffect(() => {
+    panel.current?.scrollIntoView({ block: "nearest" });
+  }, []);
 
   const run = (text: string, name = "") => {
     try {
@@ -46,8 +51,9 @@ export function ImportPanel({ onDone, onCancel }: { onDone: (added: Chart[]) => 
 
   return (
     <section
+      ref={panel}
       className={dragging ? "import dragging" : "import"}
-      aria-labelledby={`${id}-title`}
+      aria-label="Import a tune"
       onDragOver={(e) => {
         e.preventDefault();
         setDragging(true);
@@ -60,7 +66,6 @@ export function ImportPanel({ onDone, onCancel }: { onDone: (added: Chart[]) => 
         if (e.key === "Escape") onCancel();
       }}
     >
-      <h2 id={`${id}-title`}>Import a tune</h2>
       <div className="import-field">
         <span className="import-label" id={`${id}-file`}>
           MusicXML file

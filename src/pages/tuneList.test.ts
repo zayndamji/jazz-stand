@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Chart } from "../chart/types";
 import { balladForm, bossaForm, latinForm, swingForm, transcriptionForm } from "../fixtures";
-import { countLabel, indexLetter, listTunes, readOpened, readView, recordOpened, saveView, sectionOf, tuneHref } from "./tuneList";
+import { countLabel, listTunes, readOpened, readView, recordOpened, saveView, sectionOf, tuneHref } from "./tuneList";
 
 const local = new Map<string, string>();
 const session = new Map<string, string>();
@@ -40,12 +40,6 @@ describe("library list", () => {
     expect(countLabel(11, 11)).toBe("11 tunes");
     expect(countLabel(4, 11)).toBe("4 of 11 tunes");
     expect(countLabel(1, 1)).toBe("1 tune");
-  });
-
-  it("indexes a title under its first letter, without accents", () => {
-    expect(indexLetter("Sólo Example")).toBe("S");
-    expect(indexLetter("a tune")).toBe("A");
-    expect(indexLetter("12 Bar Example")).toBe("#");
   });
 });
 

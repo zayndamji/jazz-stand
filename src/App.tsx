@@ -64,7 +64,7 @@ function keepScroll(route: string) {
 }
 
 /**
- * Hash routes, so the site works on any static host: #/ is the library's backing tracks, #/solos its solo
+ * Hash routes, so the site works on any static host: #/ is the library, #/solos the library at its solo
  * transcriptions, #/tune/<id> a tune and #/solo/<id> a transcription (either address opens either).
  * The page sets each route's scroll itself (the browser's own restore runs before `hashchange`, so it
  * would move the page before its place was kept): a tune opens at its top, the library where it was left.
@@ -87,7 +87,10 @@ function useHash() {
   }, []);
   const route = routeOf(hash);
   useLayoutEffect(() => {
-    window.scrollTo(0, isTune(route) ? 0 : (scrolls[route] ?? 0));
+    // #/solos is the library at its solo transcriptions: never above their heading, lower if it was left lower.
+    const solos = route === "#/solos" ? document.getElementById("solos") : null;
+    const heading = solos ? Math.max(0, solos.getBoundingClientRect().top + window.scrollY - 16) : 0;
+    window.scrollTo(0, isTune(route) ? 0 : Math.max(heading, scrolls[route] ?? 0));
   }, [route]);
   return hash;
 }

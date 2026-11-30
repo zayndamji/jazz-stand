@@ -1,8 +1,8 @@
 /*
- * The library, laid out like a fake book's index: the title on the page's left edge, the tune titles in a
- * column, and each new initial in the margin where the chart prints its rehearsal letters (the same 56 px
- * gutter, 32 px on phones). Columns line up so a style, key or tempo can be read down the page.
- * Controls borrow the tune page's: bordered fields, the grey segmented switch, grey buttons.
+ * The library: one page, read top to bottom. One search with the styles under it,
+ * what you opened last, then the lists (Tunes, Solo transcriptions, Your tunes) under plain headings, each row's
+ * style, key and tempo in columns that line up. Controls borrow the tune page's: bordered fields, the accent
+ * underline of a chosen link, grey buttons.
  */
 .app.library {
   padding-bottom: 48px;
@@ -12,44 +12,30 @@
   margin-bottom: 24px;
 }
 
-/* The two lists: plain links, the one shown in ink with an accent underline. */
-.sections {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 24px;
-  margin-top: 12px;
-}
-
-.sections a {
-  padding: 4px 0;
-  color: var(--muted);
-  text-decoration: none;
-  border-bottom: 2px solid transparent;
-}
-
-.sections a:hover {
-  color: var(--ink);
-}
-
-.sections a[aria-current="page"] {
-  color: var(--ink);
-  border-bottom-color: var(--accent);
-}
-
 .not-found {
   margin: 0 0 16px;
   color: var(--muted);
 }
 
-.filters {
+/* The search, and every style as a plain link under it (a menu beside it on phones). */
+.finder-row {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   gap: 8px;
 }
 
-.filters input,
-.filters select {
+.finder input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--control-line);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 16px;
+}
+
+.style-menu {
+  display: none;
   padding: 8px 12px;
   border: 1px solid var(--control-line);
   border-radius: 4px;
@@ -57,81 +43,112 @@
   color: var(--ink);
 }
 
-.filters input {
-  flex: 1 1 240px;
-  min-width: 0;
+.style-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin-top: 12px;
 }
 
-.filters .sort {
-  flex: none;
+.style-links button {
+  padding: 4px 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--muted);
 }
 
-.tunes,
-.list-head {
-  --gutter: 56px;
+.style-links button:hover {
+  color: var(--ink);
 }
 
-/* "23 tunes" over the titles' column, and the way in to Import at the right. */
-.list-head {
+.style-links button[aria-pressed="true"] {
+  color: var(--ink);
+  border-bottom-color: var(--accent);
+}
+
+/* What you opened last, a line of titles to pick up where you left off. */
+.recent {
+  margin-top: 32px;
+}
+
+.recent h2,
+.group-head .count {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.recent ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recent a {
+  display: inline-block;
+  padding: 4px 0;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+.recent a:hover {
+  text-decoration-color: var(--ink);
+}
+
+/* Each list under a plain heading, its count at the right. */
+.group {
+  margin-top: 40px;
+}
+
+.group-head {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
   gap: 4px 16px;
-  margin: 24px 0 8px;
-  padding: 0 8px 0 calc(var(--gutter) + 8px);
+  margin-bottom: 8px;
 }
 
-.count {
+.group-head h2 {
   margin: 0;
-  color: var(--muted);
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
 }
 
-.list-head .quiet {
-  margin: 0;
-}
-
+/* Rows run 8 px past the text on each side, so a row's tint has room and its title lines up with the heading. */
 .tunes {
   list-style: none;
-  margin: 0;
+  margin: 0 -8px;
   padding: 0;
+  border-top: 1px solid var(--line);
 }
 
 .tunes li {
-  position: relative;
   display: grid;
-  grid-template-columns: var(--gutter) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: baseline;
-}
-
-.tunes.removable li {
-  grid-template-columns: var(--gutter) minmax(0, 1fr) 80px;
-}
-
-/* Rules run under the titles' column only, so the letters stand in the margin. */
-.tunes li::after,
-.tunes li:first-child::before {
-  content: "";
-  position: absolute;
-  left: var(--gutter);
-  right: 0;
-  bottom: 0;
   border-bottom: 1px solid var(--line);
-  pointer-events: none;
 }
 
-.tunes li:first-child::before {
-  top: 0;
-  bottom: auto;
-}
-
-.letter {
-  font-weight: 700;
+/* Remove sits over the last column, which an imported tune leaves empty, so every list lines up. */
+.tunes.removable li {
+  position: relative;
 }
 
 .tunes a {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 10em 3.5em 5.5em 6.5em;
+  grid-template-columns: minmax(0, 1fr) 10em 3.5em 5.5em 6em;
   align-items: baseline;
   gap: 16px;
   padding: 12px 8px;
@@ -170,19 +187,31 @@
 }
 
 .tunes .remove {
+  position: absolute;
+  top: 50%;
+  right: 0;
   margin: 0;
-  justify-self: end;
   padding: 0 8px;
   color: var(--muted);
+  transform: translateY(-50%);
 }
 
-.tunes li.empty {
-  display: block;
-  padding: 12px 8px 12px calc(var(--gutter) + 8px);
+.import-entry {
+  margin: 12px 0 0;
   color: var(--muted);
 }
 
-.tunes li.empty .quiet {
+.import-entry .quiet {
+  margin: 0;
+  color: var(--ink);
+}
+
+.library .empty {
+  margin: 32px 0 0;
+  color: var(--muted);
+}
+
+.library .empty .quiet {
   margin: 0 0 0 16px;
   color: var(--ink);
 }
@@ -191,7 +220,7 @@
 .import {
   display: grid;
   gap: 12px;
-  margin-bottom: 24px;
+  margin-top: 12px;
   padding: 16px;
   border: 1px solid var(--line);
   border-radius: 4px;
@@ -200,12 +229,6 @@
 .import.dragging {
   border-color: var(--ink);
   background: var(--surface);
-}
-
-.import h2 {
-  margin: 0 0 4px;
-  font-size: 15px;
-  font-weight: 600;
 }
 
 .import-field {
@@ -255,8 +278,8 @@
 
 /* Phones and touch screens: everything at least 44 px to hit. */
 @media (max-width: 760px), (pointer: coarse) {
-  .filters input,
-  .filters select,
+  .finder input,
+  .style-menu,
   .import button,
   .import input[type="text"],
   .tunes .remove {
@@ -265,42 +288,41 @@
   .tunes .remove {
     min-width: 44px;
   }
-  /* The two list links keep their looks; the hit area is larger. */
-  .sections a {
-    position: relative;
+  .style-links button {
+    min-height: 44px;
   }
-  .sections a::after {
-    content: "";
-    position: absolute;
-    inset: -7px -12px;
+  .recent a {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
   }
 }
 
-/* Phones: the search on its own row, and each tune's style, key and tempo on one line under its title. */
+/* Phones: a style menu beside the search, and each tune's style, key and tempo on one line under its title. */
 @media (max-width: 760px) {
   .library .head {
     margin-bottom: 16px;
   }
-  .filters input {
-    flex-basis: 100%;
+  .style-menu {
+    display: block;
+    flex: none;
+    max-width: 45%;
   }
-  .filters select {
-    flex: 1 1 0;
-    min-width: 0;
+  .style-links {
+    display: none;
   }
-  .tunes,
-  .list-head {
-    --gutter: 32px;
+  .recent {
+    margin-top: 24px;
   }
-  .list-head {
-    margin-top: 16px;
-  }
-  .tunes.removable li {
-    grid-template-columns: var(--gutter) minmax(0, 1fr) auto;
+  .group {
+    margin-top: 32px;
   }
   .tunes a {
     display: block;
     font-size: 14px;
+  }
+  .tunes.removable a {
+    padding-right: 80px;
   }
   .tune-name {
     display: block;

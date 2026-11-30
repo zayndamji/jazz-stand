@@ -75,12 +75,6 @@ export function listTunes(charts: Chart[], view: LibraryView, opened: Record<str
   return [...shown].sort(view.sort === "recent" ? (a, b) => (opened[b.id] ?? 0) - (opened[a.id] ?? 0) || az(a, b) : az);
 }
 
-/** The letter a title is indexed under, as the A to Z list sorts it: "S" for "Só Danço Samba", "#" for a title starting with a digit or mark. */
-export function indexLetter(title: string): string {
-  const first = plain(title.trim()).charAt(0).toUpperCase();
-  return /[A-Z]/.test(first) ? first : "#";
-}
-
 /** "11 tunes", or "4 of 11 tunes" when a search or style hides some ("2 solos" for transcriptions). */
 export function countLabel(shown: number, total: number, word = "tune"): string {
   const noun = total === 1 ? word : `${word}s`;
