@@ -1,5 +1,6 @@
 import { Component, Suspense, lazy, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { findChart } from "./charts/imported";
+import { LearnHub } from "./pages/LearnHub";
 import { Library } from "./pages/Library";
 import { parseLink } from "./pages/share";
 
@@ -9,6 +10,8 @@ import { parseLink } from "./pages/share";
  */
 const loadTunePage = () => import("./pages/TunePage");
 const TunePage = lazy(() => loadTunePage().then((m) => ({ default: m.TunePage })));
+/** The learn page is the tune page laid out with its panel and drills, in a chunk of its own on top of it. */
+const LearnPage = lazy(() => import("./pages/LearnPage").then((m) => ({ default: m.LearnPage })));
 if (typeof window !== "undefined") {
   const idle = (window as Window & { requestIdleCallback?: (run: () => void) => void }).requestIdleCallback ?? ((run: () => void) => window.setTimeout(run, 1500));
   idle(() => void loadTunePage().catch(() => {}));
@@ -42,7 +45,7 @@ class LoadError extends Component<{ children: ReactNode }, { failed: boolean }> 
 }
 
 const routeOf = (hash: string) => hash.split("?")[0] || "#/";
-const isTune = (route: string) => /^#\/(?:tune|solo)\//.test(route);
+const isTune = (route: string) => /^#\/(?:tune|solo|learn)\//.test(route);
 
 /** Where each library page was scrolled when it was left, by route (the address without its settings), kept for a reload too. */
 const SCROLLS_KEY = "jazz-stand.scroll";
@@ -65,7 +68,8 @@ function keepScroll(route: string) {
 
 /**
  * Hash routes, so the site works on any static host: #/ is the library, #/solos the library at its solo
- * transcriptions, #/tune/<id> a tune and #/solo/<id> a transcription (either address opens either).
+ * transcriptions, #/tune/<id> a tune and #/solo/<id> a transcription (either address opens either), #/learn the
+ * learning hub and #/learn/<id> a tune's learn page.
  * The page sets each route's scroll itself (the browser's own restore runs before `hashchange`, so it
  * would move the page before its place was kept): a tune opens at its top, the library where it was left.
  */
@@ -106,13 +110,15 @@ const safe = (id: string) => {
 
 export default function App() {
   const hash = useHash();
-  const id = /^#\/(?:tune|solo)\/([^/?#]+)/.exec(hash)?.[1];
+  const id = /^#\/(?:tune|solo|learn)\/([^/?#]+)/.exec(hash)?.[1];
+  const learning = /^#\/learn\//.test(hash);
+  const hub = /^#\/learn(?:[?#]|$)/.test(hash);
   const section = /^#\/solos?(?:[/?#]|$)/.test(hash) ? "solos" : "tracks";
   // Looked up once per tune, so the chart keeps its identity while the address changes settings.
   const chart = useMemo(() => (id ? findChart(id) : undefined), [id]);
   useEffect(() => {
-    document.title = chart ? `${chart.title} · Jazz Stand` : "Jazz Stand";
-  }, [chart]);
+    document.title = chart ? `${chart.title}${learning ? " · Learn" : ""} · Jazz Stand` : hub ? "Learn · Jazz Stand" : "Jazz Stand";
+  }, [chart, learning, hub]);
   // The address can carry settings after a ?, which the tune reads when it opens: a new link to the tune that's open
   // (pasted, or Back and Forward between two links) opens it again with those settings.
   const link = useMemo(() => parseLink(hash), [hash]);
@@ -120,9 +126,11 @@ export default function App() {
   return chart ? (
     <LoadError key={chart.id}>
       <Suspense fallback={null}>
-        <TunePage key={`${chart.id}?${query}`} chart={chart} link={link} />
+        {learning ? <LearnPage key={`${chart.id}?${query}`} chart={chart} link={link} /> : <TunePage key={`${chart.id}?${query}`} chart={chart} link={link} />}
       </Suspense>
     </LoadError>
+  ) : hub ? (
+    <LearnHub />
   ) : (
     <Library section={section} missing={id && !chart ? safe(id) : undefined} />
   );

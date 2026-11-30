@@ -1,0 +1,320 @@
+/* The learn page: the music on the left, the chord panel and drills beside it. */
+.app.learn-app {
+  max-width: 1320px;
+}
+
+.learn-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 32px;
+  align-items: start;
+}
+
+.learn-side {
+  position: sticky;
+  top: 16px;
+  max-height: calc(100vh - var(--player-h, 144px) - 32px);
+  overflow-y: auto;
+  display: grid;
+  gap: 24px;
+}
+
+.learn-side > * + * {
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+
+.learn-side h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 650;
+}
+
+/* The chord panel: the chord sounding, what it keeps and moves, the next chord. */
+.chord-panel {
+  display: grid;
+  gap: 12px;
+}
+
+/* Name, tones and scale on the left, the keyboard on the right. */
+.panel-chord {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 16px;
+  align-items: start;
+}
+
+.panel-chord > :not(.panel-keyboard) {
+  grid-column: 1;
+}
+
+.panel-chord-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.panel-chord-head .hint-label {
+  min-width: 56px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.panel-name .chord-root {
+  font-size: 28px;
+}
+
+.panel-name .chord-quality {
+  font-size: 16px;
+  vertical-align: 11px;
+}
+
+.panel-name .chord-bass {
+  font-size: 21px;
+}
+
+.panel-tones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.panel-tones li {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 28px;
+}
+
+.tone-name {
+  font-size: 17px;
+}
+
+.tone-degree {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* A tone the chord shares with the one before or after: underlined here, a square on the keyboard. */
+.panel-tones li.kept .tone-name {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+.panel-scale {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.panel-scale-name {
+  font-weight: 600;
+}
+
+.panel-scale-notes {
+  color: var(--muted);
+}
+
+.panel-keyboard {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  height: 72px;
+  width: auto;
+}
+
+.panel-move {
+  display: grid;
+  grid-template-columns: 72px 1fr;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.panel-move dt {
+  color: var(--muted);
+}
+
+.panel-move dd {
+  margin: 0;
+}
+
+.panel-empty {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* Drills */
+.drills {
+  display: grid;
+  gap: 12px;
+}
+
+.drills .field {
+  grid-template-columns: 112px 1fr;
+}
+
+.drill-task,
+.drill-hint,
+.drill-record {
+  margin: 0;
+}
+
+.drill-hint,
+.drill-record {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.drill-prompt {
+  margin: 0;
+  font-weight: 600;
+}
+
+.drill-choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.drill-choices .drill-prompt {
+  flex-basis: 100%;
+}
+
+.drill-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.drills button:not(.quiet) {
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--bar-control);
+  white-space: nowrap;
+}
+
+.drills button.primary {
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.drills .quiet {
+  margin: 0;
+}
+
+.chord-choice {
+  min-width: 64px;
+  font-family: var(--music-font);
+}
+
+.drill-result {
+  margin: 0;
+  min-height: 1.4em;
+}
+
+.drill-result.right,
+.drill-result.wrong {
+  font-weight: 600;
+}
+
+/* All keys: one button a key, with the best clean tempo under it. */
+.key-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+}
+
+.drills .key-cell {
+  display: grid;
+  justify-items: center;
+  gap: 0;
+  padding: 4px 0;
+}
+
+.drills .key-cell[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.key-cell-best {
+  min-height: 1.2em;
+  font-size: 12px;
+  opacity: 0.8;
+}
+
+/* The keyboard strip above the player bar stands in for the panel on narrow screens. */
+.learn-strip {
+  display: none;
+}
+
+@media (max-width: 1119px) {
+  .learn-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+  .learn-side {
+    position: static;
+    max-height: none;
+    overflow: visible;
+    order: -1;
+  }
+  .learn-side > .chord-panel {
+    display: none;
+  }
+  .learn-side > * + * {
+    padding-top: 0;
+    border-top: 0;
+  }
+  .learn-strip {
+    display: block;
+  }
+}
+
+@media (max-width: 1119px), (pointer: coarse) {
+  .drills button:not(.quiet),
+  .drills .field select {
+    min-height: 44px;
+  }
+}
+
+/* The learning hub: the library's lists, each row a title, its record and when. */
+.learn-hub .tunes a {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) 6em;
+}
+
+.learn-hub .hub-when {
+  text-align: right;
+}
+
+/* Room at the right for Forget. */
+.learn-hub .tunes.removable a {
+  padding-right: 80px;
+}
+
+.learn-hub .finder {
+  margin-bottom: 12px;
+}
+
+@media (max-width: 760px) {
+  .learn-hub .tunes a {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+  .learn-hub .hub-when {
+    text-align: left;
+  }
+  .learn-hub .tunes.removable a {
+    padding-right: 80px;
+  }
+}

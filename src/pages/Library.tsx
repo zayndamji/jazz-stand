@@ -185,6 +185,11 @@ export function Library({ missing, section = "tracks" }: { /** A tune id in the 
     <div className="app library">
       <header className="head">
         <h1>Jazz Stand</h1>
+        <p className="meta">
+          <a className="meta-link first" href="#/learn">
+            Learn
+          </a>
+        </p>
       </header>
       {missing && <p className="not-found">No tune called {missing}.</p>}
 

@@ -20,7 +20,7 @@ import type { Style, Variation } from "../styles/types";
 import { barName, barsLabel, keyLabel, keyWords, sectionName as shownSection, shownNumber, styleNames } from "./format";
 import { TRADE_LABELS, TRADE_MODES, tradeLabel, type TradeMode } from "../engine/trading";
 import { shareUrl, rememberable, withLink, type LinkSettings } from "./share";
-import { recordOpened } from "./tuneList";
+import { learnHref, recordOpened, tuneHref } from "./tuneList";
 import { applyPreset, effectiveMute, PRESETS } from "./mix";
 import { CHORDS_SHOWN, CHORDS_SHOWN_LABELS, clearSettings, countInBarsFor, defaultSettings, loadSettings, raisedTempo, REPEATS, saveSettings, SPEED_UPS, SPEEDS, speedTempo, type ChordsShown, type CountIn, type Dynamics, type SpeedUp, type Timing } from "./settings";
 import { leaveAlone, shortcutFor, type ShortcutId } from "./shortcuts";
@@ -29,6 +29,7 @@ import { useWakeLock } from "./useWakeLock";
 import { EXPORT_PASSES, exportName } from "../audio/export";
 import { chartGuide, GUIDE_LABELS, GUIDE_MODES, guideLabel, slotKey, type GuideMode } from "../engine/guide";
 import { hintsAt } from "./hints";
+import type { LearnView, Session, SessionLoop } from "../learn/session";
 
 const MUTE_KEY = "jazz-stand.muted";
 const VOLUME_KEY = "jazz-stand.volume";
@@ -78,7 +79,21 @@ type Entry = "top" | "jump" | "here" | "count-in";
 
 const sectionStart = (section: number): PlayItem => ({ ref: { part: "form", section, bar: 0 }, chorus: 1 });
 
-export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from the address, for this visit only. */ link?: LinkSettings }) {
+/**
+ * A tune's page: the chart or lead sheet, the band and its settings. `learn` lays the same band and settings out as the
+ * learn page, which hands the page (a `Session`) to its panel and drills.
+ */
+export function TunePage({
+  chart,
+  link = {},
+  learn,
+}: {
+  chart: Chart;
+  /** Settings from the address, for this visit only. */
+  link?: LinkSettings;
+  /** The learn page's layout: given the session, it returns the side panel and the drills. */
+  learn?: (session: Session) => { side: ReactNode; strip: ReactNode };
+}) {
   /** What the tune remembers, and with a shared link's settings on top for this visit. */
   const stored = useMemo(() => loadSettings(chart), [chart]);
   const initial = useMemo(() => withLink(stored, link), [stored, link]);
@@ -109,7 +124,10 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
   const [tempo, setTempo] = useState(initial.tempo);
   const [twoFeel, setTwoFeel] = useState(initial.twoFeel);
   const [variation, setVariation] = useState<Variation>(initial.variation);
-  const [transpose, setTranspose] = useState(initial.transpose);
+  const [transposeSetting, setTranspose] = useState(initial.transpose);
+  /** What a drill on the learn page changes for as long as it runs; never stored. */
+  const [learnView, setLearnView] = useState<LearnView | null>(null);
+  const transpose = learnView?.transpose ?? transposeSetting;
   const [instrumentId, setInstrumentId] = useState(() => link.instrument ?? readInstrument());
   const linkedInstrument = useRef(link.instrument);
   // A transcription is head, solo, head: three choruses, the solo one chorus however long.
@@ -134,7 +152,8 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
   const [keyStep, setKeyStep] = useState<KeyStep>(initial.keyStep);
   const [trade, setTrade] = useState<TradeMode>(initial.trade);
   // "Solo only" is a transcription's setting; a normal tune's Melody menu has no such choice.
-  const [melody, setMelody] = useState<MelodyMode>(initial.melody === "solos" && !chart.transcription ? "off" : initial.melody);
+  const [melodySetting, setMelody] = useState<MelodyMode>(initial.melody === "solos" && !chart.transcription ? "off" : initial.melody);
+  const melody = learnView?.melody ?? melodySetting;
   /** The head's notes by printed measure, read when the melody is on. */
   const measures = useRef<MelodyNote[][] | null>(null);
   const [measuresReady, setMeasuresReady] = useState(false);
@@ -166,6 +185,9 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
   /** The last bar the user clicked, so Loop knows which section they mean. */
   const [picked, setPicked] = useState<BarRef | null>(null);
   const [mix, setMix] = useState(initial.mix);
+  /** A part is silent when the mixer keeps it so, or a drill does. */
+  const forcedMute = learnView?.mute;
+  const muteOf = (t: Mixable) => effectiveMute(mix, t) || !!forcedMute?.includes(t);
   const [position, setPosition] = useState<Position | null>(null);
   /** The beat last reported, for swapping a schedule in at the bar that's sounding. */
   const positionNow = useRef<Position | null>(null);
@@ -177,6 +199,7 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
     setArrivingState(item);
   };
   const [loops, setLoops] = useState(0);
+  const hidePlace = !!learnView?.hidePlace;
   const [muted, setMuted] = useState(() => readMuted());
   const [volume, setVolume] = useState(() => readVolume());
   /** Letter, digit and punctuation shortcuts; off for people who type by voice or switch (WCAG 2.1.4). */
@@ -210,8 +233,8 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
   }, [volume]);
   // Each tune remembers its own settings.
   useEffect(() => {
-    saveSettings(chart, rememberable({ tempo, transpose, style: styleId, choruses: repeat, live, countIn: countInSetting, twoFeel, variation, intro, ending, view, click: clickMode, showScales, hints: showHints, guide: guideMode, speedUp, keyStep, trade, chords: chordsShown, melody, timing, dynamics, leftHand, recordBand, mix }, stored, linkNow.current));
-  }, [chart, tempo, transpose, styleId, repeat, live, countInSetting, twoFeel, variation, intro, ending, view, clickMode, showScales, showHints, guideMode, speedUp, keyStep, trade, chordsShown, melody, timing, dynamics, leftHand, recordBand, mix]);
+    saveSettings(chart, rememberable({ tempo, transpose: transposeSetting, style: styleId, choruses: repeat, live, countIn: countInSetting, twoFeel, variation, intro, ending, view, click: clickMode, showScales, hints: showHints, guide: guideMode, speedUp, keyStep, trade, chords: chordsShown, melody: melodySetting, timing, dynamics, leftHand, recordBand, mix }, stored, linkNow.current));
+  }, [chart, tempo, transposeSetting, styleId, repeat, live, countInSetting, twoFeel, variation, intro, ending, view, clickMode, showScales, showHints, guideMode, speedUp, keyStep, trade, chordsShown, melodySetting, timing, dynamics, leftHand, recordBand, mix]);
   useEffect(() => {
     // An instrument that came from a link isn't remembered until the player picks one.
     if (linkedInstrument.current === instrumentId) return;
@@ -336,7 +359,7 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
       if (ticket !== startTicket.current) return;
       (Object.keys(mix) as Mixable[]).forEach((t) => {
         p.setVolume(t, mix[t].level);
-        p.setMute(t, effectiveMute(mix, t));
+        p.setMute(t, muteOf(t));
       });
       const bars = (shortCountIn.current ? Math.min(1, countInBars) : countInBars) as 0 | 1 | 2;
       shortCountIn.current = false;
@@ -362,7 +385,7 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
       setCue(null);
       setStatus("playing");
     },
-    [chart, style, mix, repeat, countInBars, intro, ending, keyStep, trade, melody, guideMode, headAvailable, perfAvailable, perfReady, timing, dynamics, leftHand, hasLeftHand, recordBand, recordHas.length, transpose, metronome, clickMode, tempo, twoFeel, variation, muted, volume],
+    [chart, style, mix, forcedMute, repeat, countInBars, intro, ending, keyStep, trade, melody, guideMode, headAvailable, perfAvailable, perfReady, timing, dynamics, leftHand, hasLeftHand, recordBand, recordHas.length, transpose, metronome, clickMode, tempo, twoFeel, variation, muted, volume],
   );
 
 
@@ -676,6 +699,7 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
   };
 
   const onBar = (ref: BarRef) => {
+    if (learnView?.onBar) return learnView.onBar(ref);
     setPicked(ref);
     const keepLoop = loop !== null && inLoop(ref, loop);
     if (!keepLoop && loop !== null) setLoop(null);
@@ -684,7 +708,7 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
 
   /** Shift-click, or a press and hold on touch: loop from the bar last clicked to this one. */
   const onRange = (ref: BarRef) => {
-    if (!picked) return onBar(ref);
+    if (!picked || learnView?.onBar) return onBar(ref);
     const range = { from: picked, to: ref };
     const first = rangeBars(chart, range)[0];
     if (!first) return onBar(ref);
@@ -753,9 +777,9 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
   useEffect(() => {
     (Object.keys(mix) as Mixable[]).forEach((t) => {
       player.current?.setVolume(t, mix[t].level);
-      player.current?.setMute(t, effectiveMute(mix, t));
+      player.current?.setMute(t, muteOf(t));
     });
-  }, [mix]);
+  }, [mix, forcedMute]);
 
   const [copied, setCopied] = useState<"copied" | "address" | null>(null);
   const copiedTimer = useRef<number | null>(null);
@@ -764,7 +788,7 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
   }, []);
   /** Copy a link to this tune with the tempo, key, style, instrument and choruses on screen. */
   const copyLink = async () => {
-    const url = shareUrl(window.location.origin + window.location.pathname, chart.id, { tempo, transpose, style: styleId, instrument: instrumentId, choruses: repeat, trade, chords: chordsShown, melody, live, keyStep, variation, countIn: countInSetting, ...(transcription && { timing, dynamics, leftHand, recordBand, route: "solo" as const }) });
+    const url = shareUrl(window.location.origin + window.location.pathname, chart.id, { tempo, transpose: transposeSetting, style: styleId, instrument: instrumentId, choruses: repeat, trade, chords: chordsShown, melody: melodySetting, live, keyStep, variation, countIn: countInSetting, ...(transcription && { timing, dynamics, leftHand, recordBand, route: "solo" as const }) });
     try {
       await navigator.clipboard.writeText(url);
       setCopied("copied");
@@ -901,7 +925,7 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
       setAnnounce(CHORDS_SHOWN_LABELS[next]);
       setChordsShown(next);
     } else if (id === "transpose-down" || id === "transpose-up") {
-      const t = Math.max(-TRANSPOSE_RANGE, Math.min(TRANSPOSE_RANGE, transpose + (id === "transpose-up" ? 1 : -1)));
+      const t = Math.max(-TRANSPOSE_RANGE, Math.min(TRANSPOSE_RANGE, transposeSetting + (id === "transpose-up" ? 1 : -1)));
       setAnnounce(`${keyWords((chartKeyPc + t + 12) % 12, minor)} (${signed(t)})`);
       setTranspose(t);
     }
@@ -979,10 +1003,15 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
     const startIndex = from ? performance.findIndex((x) => sameRef(x.ref, from.ref) && x.chorus === from.chorus) : 0;
     return startIndex < 0 ? undefined : startIndex + nowBar.index - (position?.schedule ?? c.schedule).bars.filter((b) => b.countIn).length;
   })();
-  const progress = placeShown && !nowBar?.countIn ? performanceFraction(performance, placeShown, nowBar ? (position?.beat ?? 0) : 0, chart.beatsPerBar, performanceIndex) : null;
+  if (hidePlace && status !== "idle") {
+    where = nowBar?.countIn ? "Count-in" : "Listening";
+    whereMore.length = 0;
+  }
+  const progress = !hidePlace && placeShown && !nowBar?.countIn ? performanceFraction(performance, placeShown, nowBar ? (position?.beat ?? 0) : 0, chart.beatsPerBar, performanceIndex) : null;
 
   // The chords stay off the page when hidden, or after the first chorus has begun (the intro, count-in and a stopped band show them).
   const chordsHidden =
+    !!learnView?.hideChords ||
     chordsShown === "hidden" ||
     (chordsShown === "after-first" && !!nowBar && ((nowBar.ref?.part === "form" && realChorus(nowBar.chorus) >= 2) || (nowBar.ref?.part === "ending" && builtChoruses >= 2)));
 
@@ -991,14 +1020,16 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
   /** Stopped or paused: the bar the band will start from and the two after it, laid out to read their chords. */
   const restingBars = useMemo(() => {
     if (playing || status === "loading") return null;
-    const order = navOrder(chart, repeat, loopSection, cue?.chorus || 1, intro, ending);
-    const exact = cue ? order.findIndex((i) => sameRef(i.ref, cue.ref) && i.chorus === cue.chorus) : 0;
-    const from = Math.max(0, exact >= 0 ? exact : order.findIndex((i) => sameRef(i.ref, cue!.ref)));
+    // With no place kept, a looped run of bars starts the band at its first bar.
+    const at = cue ?? (loopRange ? loopStart(loop) : null);
+    const order = navOrder(chart, repeat, loopSection, at?.chorus || 1, intro, ending);
+    const exact = at ? order.findIndex((i) => sameRef(i.ref, at.ref) && i.chorus === at.chorus) : 0;
+    const from = Math.max(0, exact >= 0 ? exact : order.findIndex((i) => sameRef(i.ref, at!.ref)));
     return buildTimeline(chart, order.slice(from, from + 3), transpose, spellingPc((chartKeyPc + transpose + 12) % 12, minor), keyStep);
-  }, [playing, status, chart, repeat, loopSection, cue, intro, ending, transpose, chartKeyPc, minor, keyStep]);
+  }, [playing, status, chart, repeat, loopSection, loopRange, cue, intro, ending, transpose, chartKeyPc, minor, keyStep]);
   /** The chord sounding (or the one the band will start on) and the next, with their tones and scales. */
   const barHints = useMemo(() => {
-    if (chordsHidden) return null;
+    if (chordsHidden || hidePlace) return null;
     if (position && nowBar) {
       const loopAt = position.schedule.loop;
       const loopBar = loopAt ? position.schedule.bars.findIndex((b) => b.startBeat >= loopAt.start) : -1;
@@ -1007,11 +1038,11 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
       return index < 0 ? null : hintsAt(position.schedule.bars, index, nowBar.countIn ? 0 : position.beat, printing, loopBar >= 0 ? loopBar : null);
     }
     return restingBars ? hintsAt(restingBars, 0, 0, printing) : null;
-  }, [position, nowBar, restingBars, printing, chordsHidden]);
+  }, [position, nowBar, restingBars, printing, chordsHidden, hidePlace]);
 
   /** The readout's scale line, while playing. */
   const nowChord = useMemo(() => {
-    if (!nowBar || !position || nowBar.countIn || !barHints) return null;
+    if (!nowBar || !position || nowBar.countIn || !barHints || learn) return null;
     const { now, next } = barHints;
     return {
       scale: `${now.parts.root} ${now.scale.name.toLowerCase()}`,
@@ -1021,9 +1052,9 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
   }, [nowBar, position, barHints]);
 
   /** The bar lit as playing: where the keys or a click are taking the band, else the bar sounding. */
-  const activeRef = jump?.ref ?? arriving?.ref ?? nowBar?.ref ?? null;
+  const activeRef = hidePlace ? null : (jump?.ref ?? arriving?.ref ?? nowBar?.ref ?? null);
   const sheetBar = activeRef ? (bars.find((b) => sameRef(b.ref, activeRef))?.sheetNumber ?? null) : null;
-  const cueSheetBar = !nowBar?.ref && nowNumber ? nowNumber.sheetNumber : null;
+  const cueSheetBar = !hidePlace && !nowBar?.ref && nowNumber ? nowNumber.sheetNumber : null;
   /** The chart bar a bar of the lead sheet shows (the first, for bars a tag repeats), for its number. */
   const sheetBarOf = (n: number) => bars.find((x) => x.sheetNumber === n);
   const sheetNumber = (n: number) => {
@@ -1059,14 +1090,16 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
     const tone = k >= 0 ? guideLine.get(slotKey(b.ref, k)) : undefined;
     return tone ? guideLabel(transposeSymbol(chords[k].symbol, shift, printedSpellPc), tone) : null;
   };
-  const loopSheetBars = loopRange
+  const loopSheetBars = hidePlace
+    ? []
+    : loopRange
     ? rangeNumbers.map((b) => b.sheetNumber)
     : loopSection === null
       ? []
       : bars.filter((b) => b.ref.part === "form" && b.ref.section === loopSection).map((b) => b.sheetNumber);
 
   const rangeLabel = rangeNumbers.length ? barsLabel(rangeNumbers[0], rangeNumbers.at(-1)!, introBars) : null;
-  const loopLabel = loopSection !== null ? `Loop ${sectionName(chart, loopSection)}` : rangeLabel;
+  const loopLabel = hidePlace && loop ? "Looping" : loopSection !== null ? `Loop ${sectionName(chart, loopSection)}` : rangeLabel;
 
   /** The band's parts the mixer keeps silent (muted, or left out by a solo), named for the header. */
   const silenced = TRACKS.filter((t) => t.id !== "metronome" && t.id !== "melody" && t.id !== "left" && bandFor(chart, style).includes(t.id as never) && effectiveMute(mix, t.id)).map((t) => t.name.toLowerCase());
@@ -1091,6 +1124,48 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
   const speed = SPEEDS.find((p) => speedTempo(chart.tempo, p) === tempo);
   const playsSolo = melody === "every" || melody === "solos";
 
+  /** A drill's request to play, made after the render that applies its view, so the band starts with it. */
+  const [playRequest, setPlayRequest] = useState<{ loop: SessionLoop | null } | null>(null);
+  const learnNow = useRef({ play: (_: SessionLoop | null) => {} });
+  learnNow.current.play = (l) => {
+    cancelPending();
+    setLoop(l);
+    begin(loopStart(l), countIn, l, l ? repeat : "loop");
+  };
+  useEffect(() => {
+    if (playRequest) learnNow.current.play(playRequest.loop);
+  }, [playRequest]);
+  const session: Session = {
+    chart,
+    bars,
+    headAvailable,
+    status,
+    tempo,
+    setTempo,
+    transpose: transposeSetting,
+    spell: (symbol, t = shownTranspose) => {
+      const by = fold(t + instrument.offset);
+      return transposeSymbol(symbol, by, spellingPc((chartKeyPc + by + 12) % 12, minor));
+    },
+    keyName: (t) => keyLabel((chartKeyPc + fold(t + instrument.offset) + 12) % 12, minor),
+    hints: barHints,
+    play: (l) => setPlayRequest({ loop: l }),
+    stop: () => {
+      cancelPending();
+      setPlayRequest(null);
+      startTicket.current++;
+      if (player.current?.playing) player.current.stop();
+      setStatus((st) => (st === "loading" ? "idle" : st));
+      setCue(null);
+      setLoop(null);
+    },
+    showLoop: (l) => setLoop(l),
+    view: learnView,
+    setView: setLearnView,
+    pass: playing && looping && nowBar?.ref ? realChorus(nowBar.chorus) : null,
+  };
+  const learned = learn ? learn(session) : null;
+
   const settings = (
     <div className="settings">
       {transcription &&
@@ -1100,7 +1175,7 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
           <>
             <label className="field">
               <span>Plays</span>
-              <select value={melody} onChange={(e) => setMelody(e.target.value as MelodyMode)}>
+              <select value={melodySetting} onChange={(e) => setMelody(e.target.value as MelodyMode)}>
                 {SOLO_PLAYS.map((m) => (
                   <option key={m} value={m}>
                     {SOLO_PLAYS_LABELS[m]}
@@ -1202,13 +1277,13 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
           <div className="field">
             <span id="transpose-label">Transpose</span>
             <div className="stepper" role="group" aria-labelledby="transpose-label">
-              <button type="button" aria-label="Down a half step" disabled={transpose <= -TRANSPOSE_RANGE} onClick={() => setTranspose((t) => Math.max(-TRANSPOSE_RANGE, t - 1))}>
+              <button type="button" aria-label="Down a half step" disabled={transposeSetting <= -TRANSPOSE_RANGE} onClick={() => setTranspose((t) => Math.max(-TRANSPOSE_RANGE, t - 1))}>
                 −
               </button>
-              <output aria-live="polite" title={transpose === 0 ? "The original key" : `${steps(transpose)} from ${keyLabel(chartKeyPc, minor)}`}>
-                {keyLabel((chartKeyPc + transpose + 12) % 12, minor)} ({signed(transpose)})
+              <output aria-live="polite" title={transposeSetting === 0 ? "The original key" : `${steps(transposeSetting)} from ${keyLabel(chartKeyPc, minor)}`}>
+                {keyLabel((chartKeyPc + transposeSetting + 12) % 12, minor)} ({signed(transposeSetting)})
               </output>
-              <button type="button" aria-label="Up a half step" disabled={transpose >= TRANSPOSE_RANGE} onClick={() => setTranspose((t) => Math.min(TRANSPOSE_RANGE, t + 1))}>
+              <button type="button" aria-label="Up a half step" disabled={transposeSetting >= TRANSPOSE_RANGE} onClick={() => setTranspose((t) => Math.min(TRANSPOSE_RANGE, t + 1))}>
                 +
               </button>
             </div>
@@ -1305,7 +1380,7 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
           {headAvailable && !transcription && (
             <label className="field">
               <span>Melody</span>
-              <select value={melody} onChange={(e) => setMelody(e.target.value as MelodyMode)}>
+              <select value={melodySetting} onChange={(e) => setMelody(e.target.value as MelodyMode)}>
                 {MELODY_MODES.map((m) => (
                   <option key={m} value={m}>
                     {MELODY_LABELS[m]}
@@ -1356,10 +1431,12 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
               ))}
             </select>
           </label>
-          <label className="check">
-            <input type="checkbox" checked={showHints} onChange={(e) => setShowHints(e.target.checked)} />
-            Show chord tones and scales
-          </label>
+          {!learn && (
+            <label className="check">
+              <input type="checkbox" checked={showHints} onChange={(e) => setShowHints(e.target.checked)} />
+              Show chord tones and scales
+            </label>
+          )}
           {view === "chords" && (
             <label className="check">
               <input type="checkbox" checked={showScales} onChange={(e) => setShowScales(e.target.checked)} />
@@ -1416,8 +1493,49 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
   const sheetSeen = useRef(false);
   if (showSheet) sheetSeen.current = true;
   const sheetMounted = headAvailable && sheetSeen.current;
+  const music = (
+    <main className={`view view-${view}`}>
+      {sheetMounted && (
+        <div hidden={!showSheet}>
+          <LeadSheet
+            chartId={chart.id}
+            shift={shift}
+            bar={sheetBar}
+            cue={cueSheetBar}
+            loopBars={loopSheetBars}
+            hideChords={chordsHidden}
+            barNumber={sheetNumber}
+            barName={sheetName}
+            onBar={onSheetBar}
+            onRange={onSheetRange}
+            guideAt={guideLine ? sheetGuide : null}
+            soundingBeat={soundingBeat}
+          />
+        </div>
+      )}
+      {!showSheet && (
+        <ChordGrid
+          chart={chart}
+          shift={shift}
+          keyPc={printedSpellPc}
+          active={activeRef}
+          activeBeat={!hidePlace && !jump && !arriving && nowBar?.ref && position ? position.beat : null}
+          cued={status === "idle" && !hidePlace ? (cue?.ref ?? null) : null}
+          showScales={showScales}
+          hideChords={chordsHidden}
+          loopSection={hidePlace ? null : loopSection}
+          loopRange={hidePlace ? [] : rangeNumbers.map((b) => b.ref)}
+          onBar={onBar}
+          onRange={onRange}
+          onSection={(s) => (learnView?.onBar ? onBar(sectionStart(s).ref) : toggleLoop(s))}
+          sectionStyles={sectionStyles}
+          guide={guideLine}
+        />
+      )}
+    </main>
+  );
   return (
-    <div className="app">
+    <div className={learn ? "app learn-app" : "app"}>
       <a
         className="skip"
         href={window.location.hash || "#/"}
@@ -1429,8 +1547,8 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
         Skip to player
       </a>
       <header className="head">
-        <a className="back" href={transcription ? "#/solos" : "#/"}>
-          {transcription ? "All solos" : "All tunes"}
+        <a className="back" href={learn ? "#/learn" : transcription ? "#/solos" : "#/"}>
+          {learn ? "Learn" : transcription ? "All solos" : "All tunes"}
         </a>
         <h1>{chart.title}</h1>
         <p className="meta">
@@ -1461,6 +1579,9 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
               {CHORDS_SHOWN_LABELS[chordsShown]} · show
             </button>
           )}
+          <a className="meta-link" href={learn ? tuneHref(chart) : learnHref(chart)}>
+            {learn ? "Tune page" : transcription ? "Study this solo" : "Learn this tune"}
+          </a>
         </p>
       </header>
 
@@ -1470,45 +1591,16 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
         {announced.n % 2 ? "\u00a0" : ""}
       </p>
 
-      <main className={`view view-${view}`}>
-        {sheetMounted && (
-          <div hidden={!showSheet}>
-            <LeadSheet
-              chartId={chart.id}
-              shift={shift}
-              bar={sheetBar}
-              cue={cueSheetBar}
-              loopBars={loopSheetBars}
-              hideChords={chordsHidden}
-              barNumber={sheetNumber}
-              barName={sheetName}
-              onBar={onSheetBar}
-              onRange={onSheetRange}
-              guideAt={guideLine ? sheetGuide : null}
-              soundingBeat={soundingBeat}
-            />
-          </div>
-        )}
-        {!showSheet && (
-          <ChordGrid
-            chart={chart}
-            shift={shift}
-            keyPc={printedSpellPc}
-            active={activeRef}
-            activeBeat={!jump && !arriving && nowBar?.ref && position ? position.beat : null}
-            cued={status === "idle" ? (cue?.ref ?? null) : null}
-            showScales={showScales}
-            hideChords={chordsHidden}
-            loopSection={loopSection}
-            loopRange={rangeNumbers.map((b) => b.ref)}
-            onBar={onBar}
-            onRange={onRange}
-            onSection={(s) => toggleLoop(s)}
-            sectionStyles={sectionStyles}
-            guide={guideLine}
-          />
-        )}
-      </main>
+      {learned ? (
+        <div className="learn-layout">
+          {music}
+          <aside className="learn-side" aria-label="Learn">
+            {learned.side}
+          </aside>
+        </div>
+      ) : (
+        music
+      )}
 
       <ControlBar
         status={status}
@@ -1540,7 +1632,7 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
         onNextBar={() => move(1)}
         settings={settings}
         onHelp={() => setHelpOpen(true)}
-        hints={showHints && barHints ? <Hints hints={barHints} /> : null}
+        hints={learned ? learned.strip : showHints && barHints ? <Hints hints={barHints} /> : null}
       />
       <ShortcutHelp open={helpOpen} onClose={() => setHelpOpen(false)} singleKeys={singleKeys} onSingleKeys={setSingleKeys} />
     </div>

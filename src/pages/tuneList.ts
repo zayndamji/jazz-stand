@@ -9,6 +9,8 @@ export type LibrarySection = "tracks" | "solos";
 export const sectionOf = (chart: Chart): LibrarySection => (chart.transcription ? "solos" : "tracks");
 /** A tune's address: transcriptions under #/solo/, the rest under #/tune/. */
 export const tuneHref = (chart: Chart) => `#/${chart.transcription ? "solo" : "tune"}/${chart.id}`;
+/** A tune's learn page. */
+export const learnHref = (chart: Chart) => `#/learn/${chart.id}`;
 
 export interface LibraryView {
   query: string;

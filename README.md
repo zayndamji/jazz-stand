@@ -15,6 +15,7 @@ The repo is the framework only. Your tunes stay on your machine, out of git, and
 - Transpose the tune, or print it for a B♭, E♭ or F instrument while the band stays in concert pitch.
 - Practice tools: chord tones and a scale that fits, on a keyboard for the chord that's playing and the next; a guide-tone line of 3rds and 7ths under the chords, which the piano can play; trade fours or eights with the drums, play the melody with the band, hide the chords to learn a tune by heart, move the key every chorus.
 - A mixer with mute, solo and presets such as "Bass and drums".
+- A learn page for every tune: a panel with the chord sounding, its tones and scale, and what it keeps and moves a half step into the next chord, plus drills (find the bars the band plays, name the chord, the chord that comes next, scales, chord tones, roots, all twelve keys, and a transcribed solo phrase by phrase), with a learning hub that keeps your record in the browser.
 - Solo transcriptions, their own list in the library: the head, then a soloist's transcribed solo played as recorded (his timing and dynamics, and a pianist's left hand), then the head again, with the band underneath, or the record's own bass and drums.
 - Import MusicXML files and iReal Pro links.
 - Export the backing track as audio (WAV, rendered from the same notes the band plays) or MIDI, at the tempo, key, style and choruses you set.
@@ -114,6 +115,17 @@ Keyboard shortcuts (press `?` on a tune for the full list):
 
 To loop any run of bars, click the first bar and Shift-click the last (on a touch screen, press and hold the last bar). Clicking a rehearsal letter plays that section on a loop.
 
+"Learn this tune" on a tune page (or Learn in the library) opens its learn page: the same band and settings, with a side panel for the chord sounding and the next and the drills below it. A drill changes the page only while it runs, and never the tune's settings.
+
+| Drill | What you do |
+| --- | --- |
+| Where are we? | The band plays 2, 4 or 8 bars with the place hidden; click the bar they start on |
+| Name the chord | The band repeats a bar with its chord hidden; name it major, minor, dominant (or half-diminished, diminished) |
+| What comes next? | The band plays up to a change with the chords hidden; choose the next chord |
+| Scales, Chord tones, Roots | Play along with less shown at each level, then mark the run clean or not yet |
+| All keys | Play the tune in each of the twelve keys; the grid keeps your best clean tempo per key |
+| Phrase by phrase | A transcription's solo two or four bars at a time: listen, echo it back in turns, then play it alone |
+
 ## Development
 
 | Command | What it does |
@@ -159,7 +171,8 @@ To add a style, implement `Style` from `src/styles/types.ts` in a new file in `s
 | `src/engine/` | Timeline, voicings, playback schedule |
 | `src/styles/` | The backing styles and their shared helpers |
 | `src/audio/` | Tone.js playback, instruments, mixer |
-| `src/pages/`, `src/components/` | The library, the tune page, chart, lead sheet and player bar |
+| `src/pages/`, `src/components/` | The library, the tune page, learn page and hub, chart, lead sheet and player bar |
+| `src/learn/` | The learn page's chord panel and drills, and the record they keep |
 | `src/pwa/` | The offline service worker |
 | `src/fixtures/` | Made-up charts for the tests |
 | `public/samples/` | One MP3 per instrument, the only audio the site loads |

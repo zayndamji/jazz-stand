@@ -1,0 +1,96 @@
+import { readStored, store } from "../pages/storage";
+
+/** One level of one drill: answers counted, or the best tempo marked clean. */
+export interface LevelRecord {
+  right: number;
+  tries: number;
+  /** The fastest tempo marked clean, for drills you play. */
+  best?: number;
+  /** When it was last practised (ms since 1970). */
+  at: number;
+}
+
+/** A tune's learning record: when its learn page was last opened, and each drill by level. */
+export interface TuneProgress {
+  opened: number;
+  drills: Record<string, Record<string, LevelRecord>>;
+}
+
+export type Progress = Record<string, TuneProgress>;
+
+export const PROGRESS_KEY = "jazz-stand.learn";
+
+const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+
+/** The stored record, with anything malformed left out. */
+export function parseProgress(raw: string | null): Progress {
+  let data: unknown;
+  try {
+    data = JSON.parse(raw ?? "{}");
+  } catch {
+    return {};
+  }
+  if (!isRecord(data)) return {};
+  const out: Progress = {};
+  for (const [id, tune] of Object.entries(data)) {
+    if (!isRecord(tune) || !isRecord(tune.drills)) continue;
+    const drills: TuneProgress["drills"] = {};
+    for (const [drill, levels] of Object.entries(tune.drills)) {
+      if (!isRecord(levels)) continue;
+      const kept: Record<string, LevelRecord> = {};
+      for (const [level, r] of Object.entries(levels)) {
+        if (!isRecord(r) || typeof r.right !== "number" || typeof r.tries !== "number" || typeof r.at !== "number") continue;
+        kept[level] = { right: r.right, tries: r.tries, at: r.at, ...(typeof r.best === "number" && { best: r.best }) };
+      }
+      drills[drill] = kept;
+    }
+    out[id] = { opened: typeof tune.opened === "number" ? tune.opened : 0, drills };
+  }
+  return out;
+}
+
+export const readProgress = (): Progress => parseProgress(readStored(PROGRESS_KEY));
+const save = (p: Progress) => store(PROGRESS_KEY, JSON.stringify(p));
+
+const tuneOf = (p: Progress, id: string): TuneProgress => p[id] ?? { opened: 0, drills: {} };
+
+/** The progress with a tune's learn page opened now. */
+export function withOpened(p: Progress, id: string, now: number): Progress {
+  return { ...p, [id]: { ...tuneOf(p, id), opened: now } };
+}
+
+/** The progress with one answer to a question drill counted. */
+export function withAnswer(p: Progress, id: string, drill: string, level: string, right: boolean, now: number): Progress {
+  const tune = tuneOf(p, id);
+  const levels = tune.drills[drill] ?? {};
+  const r = levels[level] ?? { right: 0, tries: 0, at: now };
+  return { ...p, [id]: { ...tune, drills: { ...tune.drills, [drill]: { ...levels, [level]: { ...r, right: r.right + (right ? 1 : 0), tries: r.tries + 1, at: now } } } } };
+}
+
+/** The progress with a run of a playing drill marked: clean raises the best tempo, either way it counts a try. */
+export function withRun(p: Progress, id: string, drill: string, level: string, clean: boolean, tempo: number, now: number): Progress {
+  const tune = tuneOf(p, id);
+  const levels = tune.drills[drill] ?? {};
+  const r = levels[level] ?? { right: 0, tries: 0, at: now };
+  const best = clean ? Math.max(r.best ?? 0, tempo) : r.best;
+  const next: LevelRecord = { right: r.right + (clean ? 1 : 0), tries: r.tries + 1, at: now, ...(best !== undefined && { best }) };
+  return { ...p, [id]: { ...tune, drills: { ...tune.drills, [drill]: { ...levels, [level]: next } } } };
+}
+
+export const markOpened = (id: string) => save(withOpened(readProgress(), id, Date.now()));
+export const recordAnswer = (id: string, drill: string, level: string, right: boolean) => save(withAnswer(readProgress(), id, drill, level, right, Date.now()));
+export const recordRun = (id: string, drill: string, level: string, clean: boolean, tempo: number) => save(withRun(readProgress(), id, drill, level, clean, tempo, Date.now()));
+
+/** Forget one tune's record. */
+export function forgetTune(id: string) {
+  const p = readProgress();
+  delete p[id];
+  save(p);
+}
+
+/** The last time a tune was practised: its learn page opened or any drill answered. */
+export function lastPractised(t: TuneProgress): number {
+  let at = t.opened;
+  for (const levels of Object.values(t.drills)) for (const r of Object.values(levels)) at = Math.max(at, r.at);
+  return at;
+}
