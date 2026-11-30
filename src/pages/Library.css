@@ -1,0 +1,327 @@
+/*
+ * The library, laid out like a fake book's index: the title on the page's left edge, the tune titles in a
+ * column, and each new initial in the margin where the chart prints its rehearsal letters (the same 56 px
+ * gutter, 32 px on phones). Columns line up so a style, key or tempo can be read down the page.
+ * Controls borrow the tune page's: bordered fields, the grey segmented switch, grey buttons.
+ */
+.app.library {
+  padding-bottom: 48px;
+}
+
+.library .head {
+  margin-bottom: 24px;
+}
+
+/* The two lists: plain links, the one shown in ink with an accent underline. */
+.sections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  margin-top: 12px;
+}
+
+.sections a {
+  padding: 4px 0;
+  color: var(--muted);
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+}
+
+.sections a:hover {
+  color: var(--ink);
+}
+
+.sections a[aria-current="page"] {
+  color: var(--ink);
+  border-bottom-color: var(--accent);
+}
+
+.not-found {
+  margin: 0 0 16px;
+  color: var(--muted);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.filters input,
+.filters select {
+  padding: 8px 12px;
+  border: 1px solid var(--control-line);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.filters input {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.filters .sort {
+  flex: none;
+}
+
+.tunes,
+.list-head {
+  --gutter: 56px;
+}
+
+/* "23 tunes" over the titles' column, and the way in to Import at the right. */
+.list-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin: 24px 0 8px;
+  padding: 0 8px 0 calc(var(--gutter) + 8px);
+}
+
+.count {
+  margin: 0;
+  color: var(--muted);
+}
+
+.list-head .quiet {
+  margin: 0;
+}
+
+.tunes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tunes li {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--gutter) minmax(0, 1fr);
+  align-items: baseline;
+}
+
+.tunes.removable li {
+  grid-template-columns: var(--gutter) minmax(0, 1fr) 80px;
+}
+
+/* Rules run under the titles' column only, so the letters stand in the margin. */
+.tunes li::after,
+.tunes li:first-child::before {
+  content: "";
+  position: absolute;
+  left: var(--gutter);
+  right: 0;
+  bottom: 0;
+  border-bottom: 1px solid var(--line);
+  pointer-events: none;
+}
+
+.tunes li:first-child::before {
+  top: 0;
+  bottom: auto;
+}
+
+.letter {
+  font-weight: 700;
+}
+
+.tunes a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 10em 3.5em 5.5em 6.5em;
+  align-items: baseline;
+  gap: 16px;
+  padding: 12px 8px;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.tunes a:hover {
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+}
+
+.tunes a:focus-visible {
+  outline-offset: -2px;
+}
+
+/* The tune Enter opens while the search has focus, marked like the bar playing on the chart. */
+.tunes li.first-match a {
+  background: var(--now-bg);
+}
+
+.tune-title {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.tune-who {
+  display: block;
+  margin-top: 2px;
+  font-size: 14px;
+}
+
+.tune-tempo {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.tunes .remove {
+  margin: 0;
+  justify-self: end;
+  padding: 0 8px;
+  color: var(--muted);
+}
+
+.tunes li.empty {
+  display: block;
+  padding: 12px 8px 12px calc(var(--gutter) + 8px);
+  color: var(--muted);
+}
+
+.tunes li.empty .quiet {
+  margin: 0 0 0 16px;
+  color: var(--ink);
+}
+
+/* Importing a tune: one plain panel, its two ways in labelled like the settings in More. */
+.import {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 24px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.import.dragging {
+  border-color: var(--ink);
+  background: var(--surface);
+}
+
+.import h2 {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.import-field {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.import-label {
+  color: var(--muted);
+}
+
+.import-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.import-hint {
+  color: var(--muted);
+}
+
+.import input[type="text"] {
+  flex: 1 1 200px;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--control-line);
+  border-radius: 4px;
+  background: var(--bg);
+}
+
+.import button:not(.quiet) {
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--bar-control);
+  white-space: nowrap;
+}
+
+.import .quiet,
+.import .error {
+  margin: 0;
+}
+
+/* Phones and touch screens: everything at least 44 px to hit. */
+@media (max-width: 760px), (pointer: coarse) {
+  .filters input,
+  .filters select,
+  .import button,
+  .import input[type="text"],
+  .tunes .remove {
+    min-height: 44px;
+  }
+  .tunes .remove {
+    min-width: 44px;
+  }
+  /* The two list links keep their looks; the hit area is larger. */
+  .sections a {
+    position: relative;
+  }
+  .sections a::after {
+    content: "";
+    position: absolute;
+    inset: -7px -12px;
+  }
+}
+
+/* Phones: the search on its own row, and each tune's style, key and tempo on one line under its title. */
+@media (max-width: 760px) {
+  .library .head {
+    margin-bottom: 16px;
+  }
+  .filters input {
+    flex-basis: 100%;
+  }
+  .filters select {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .tunes,
+  .list-head {
+    --gutter: 32px;
+  }
+  .list-head {
+    margin-top: 16px;
+  }
+  .tunes.removable li {
+    grid-template-columns: var(--gutter) minmax(0, 1fr) auto;
+  }
+  .tunes a {
+    display: block;
+    font-size: 14px;
+  }
+  .tune-name {
+    display: block;
+    margin-bottom: 2px;
+  }
+  .tune-style,
+  .tune-key,
+  .tune-tempo,
+  .tune-note {
+    /* A line breaks between them, never inside one ("Lead sheet" stays together). */
+    display: inline-block;
+  }
+  .tune-key::before,
+  .tune-tempo::before,
+  .tune-note:not(:empty)::before {
+    content: "·" / "";
+    margin: 0 8px;
+    color: var(--faint);
+  }
+  .import-field {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+}

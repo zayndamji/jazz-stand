@@ -78,11 +78,13 @@ The record's own rhythm section can come along, transcribed onto the same beats,
 
 With Band on "The record's" (the default, shown only when the file has them), each list plays in `span` bars in place of the band's bass or drums; a missing list leaves the band's part. `drum` is one of the kit's sounds (`brush`, a sweep; `brushTap`, a stroke; `pedal`, the hi-hat foot; `kick`, `snare`, `rim`, `hat`, `ride`, `bell`, `crash`, `tomHigh`, `tomLow`), `vel / 127` is the sampler's velocity, the scale the band's own notes use, and an optional `db` moves a hit's level past what the velocity reaches.
 
-You can also import a tune in the library: an uncompressed MusicXML file, or an `irealb://` link (a playlist adds every song). Imported tunes are kept in your browser.
+You can also import a tune with "Import a tune" in the library: an uncompressed MusicXML file (chosen or dropped), or an `irealb://` link (a playlist adds every song). Imported tunes are kept in your browser.
 
 ## Using it
 
-The player bar at the bottom has Play, the progress line, tempo, Loop, Metronome, Mute and More. More groups the rest:
+The library lists the tunes A to Z with their style, key and tempo, or by when you last opened them. Start typing anywhere on it to search (accents are ignored); Enter opens the first match, and Up and Down move through the list.
+
+On a tune, the player bar at the bottom has Play, the progress line, tempo, Loop, Metronome, Mute and More. More groups the rest:
 
 | Group | Settings |
 | --- | --- |

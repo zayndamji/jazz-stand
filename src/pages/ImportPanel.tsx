@@ -1,4 +1,4 @@
-import { useRef, useState, type DragEvent, type FormEvent } from "react";
+import { useId, useRef, useState, type DragEvent, type FormEvent } from "react";
 import type { Chart } from "../chart/types";
 import { importSource } from "../import";
 import { MXL_MESSAGE } from "../import/musicxml";
@@ -10,6 +10,7 @@ export function ImportPanel({ onDone, onCancel }: { onDone: (added: Chart[]) => 
   const [error, setError] = useState("");
   const [dragging, setDragging] = useState(false);
   const file = useRef<HTMLInputElement>(null);
+  const id = useId();
 
   const run = (text: string, name = "") => {
     try {
@@ -46,37 +47,62 @@ export function ImportPanel({ onDone, onCancel }: { onDone: (added: Chart[]) => 
   return (
     <section
       className={dragging ? "import dragging" : "import"}
-      aria-label="Import a tune"
+      aria-labelledby={`${id}-title`}
       onDragOver={(e) => {
         e.preventDefault();
         setDragging(true);
       }}
-      onDragLeave={() => setDragging(false)}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
+      }}
       onDrop={drop}
       onKeyDown={(e) => {
         if (e.key === "Escape") onCancel();
       }}
     >
-      <div className="import-row">
-        <button type="button" autoFocus onClick={() => file.current?.click()}>
-          Choose MusicXML file
-        </button>
-        <input ref={file} type="file" accept=".musicxml,.xml,text/xml,application/xml" hidden onChange={(e) => void readFile(e.target.files?.[0])} />
+      <h2 id={`${id}-title`}>Import a tune</h2>
+      <div className="import-field">
+        <span className="import-label" id={`${id}-file`}>
+          MusicXML file
+        </span>
+        <div className="import-row">
+          <button type="button" autoFocus aria-describedby={`${id}-file`} onClick={() => file.current?.click()}>
+            Choose file
+          </button>
+          <span className="import-hint">or drop it here</span>
+          <input ref={file} type="file" accept=".musicxml,.xml,text/xml,application/xml" hidden onChange={(e) => void readFile(e.target.files?.[0])} />
+        </div>
       </div>
-      <form className="import-row" onSubmit={submit}>
-        <input type="text" placeholder="Paste an irealb:// link" aria-label="iReal Pro link" value={link} onChange={(e) => setLink(e.target.value)} />
-        <button type="submit" disabled={!link.trim()}>
-          Import
-        </button>
-        <button type="button" className="quiet" onClick={onCancel}>
-          Cancel
-        </button>
+      <form className="import-field" onSubmit={submit}>
+        <label className="import-label" htmlFor={`${id}-link`}>
+          iReal Pro link
+        </label>
+        <div className="import-row">
+          <input
+            id={`${id}-link`}
+            type="text"
+            placeholder="irealb://…"
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            value={link}
+            onChange={(e) => setLink(e.target.value)}
+          />
+          <button type="submit" disabled={!link.trim()}>
+            Import
+          </button>
+        </div>
       </form>
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
+      <div>
+        <button type="button" className="quiet" onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
     </section>
   );
 }
