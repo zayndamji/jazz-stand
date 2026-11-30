@@ -451,7 +451,8 @@ input:disabled {
   line-height: 1;
 }
 
-.chords-hidden .chord {
+.chords-hidden .chord,
+.chords-hidden .osmd-chord-symbol {
   visibility: hidden;
 }
 

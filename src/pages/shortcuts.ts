@@ -79,8 +79,9 @@ export function shortcutFor(e: KeyboardEvent, singleKeys: boolean): ShortcutId |
   if (e.key === "?") return "help";
   if (e.key === "-" || e.key === "_" || e.code === "NumpadSubtract") return "slower";
   if (e.key === "=" || e.key === "+" || e.code === "NumpadAdd") return "faster";
-  if (e.code === "BracketLeft") return "transpose-down";
-  if (e.code === "BracketRight") return "transpose-up";
+  // By position (BracketLeft and BracketRight), or by the character from a keyboard that sends no position.
+  if (e.code === "BracketLeft" || (!e.code && e.key === "[")) return "transpose-down";
+  if (e.code === "BracketRight" || (!e.code && e.key === "]")) return "transpose-up";
   if (e.shiftKey) return null;
   return ({ l: "loop", c: "click", m: "mute", v: "view", h: "chords" } as Record<string, ShortcutId>)[letter(e)] ?? null;
 }

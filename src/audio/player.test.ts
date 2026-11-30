@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const loadSprite = vi.fn();
 vi.mock("./sprite", async (original) => ({ ...(await original<typeof import("./sprite")>()), loadSprite }));
 
-const { Player, swappedIn } = await import("./player");
+const { Player, swappedIn, chorusStarts } = await import("./player");
 const { buildSchedule } = await import("../engine/schedule");
 const { STYLES } = await import("../styles");
 const { latinForm } = await import("../fixtures");
@@ -76,5 +76,15 @@ describe("swapping a schedule in place", () => {
     expect(looped.loop).not.toBeNull();
     const at = looped.loop!.start + 5;
     expect(swappedIn(looped, at).events.length).toBe(looped.events.length);
+  });
+});
+
+describe("chorusStarts", () => {
+  it("marks each new chorus after the first, not the intro or the ending", () => {
+    const schedule = buildSchedule(latinForm, STYLES.latin, { choruses: 3, countIn: true, countInBars: 2, transpose: 0 });
+    const starts = chorusStarts(schedule);
+    const firstBars = schedule.bars.filter((b, i) => b.ref?.part === "form" && schedule.bars.slice(0, i).some((p) => p.ref?.part === "form" && p.chorus === b.chorus - 1) && !schedule.bars.slice(0, i).some((p) => p.chorus === b.chorus && p.ref?.part === "form"));
+    expect(starts).toEqual(firstBars.map((b) => b.startBeat));
+    expect(starts).toHaveLength(2);
   });
 });

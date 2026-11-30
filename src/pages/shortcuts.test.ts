@@ -43,6 +43,8 @@ describe("the key shortcuts", () => {
     expect(shortcutFor({ key: "[", code: "BracketLeft" } as KeyboardEvent, true)).toBe("transpose-down");
     expect(shortcutFor({ key: "]", code: "BracketRight" } as KeyboardEvent, true)).toBe("transpose-up");
     expect(shortcutFor({ key: "[", code: "BracketLeft" } as KeyboardEvent, false)).toBeNull();
+    // A keyboard that sends the character but no position.
+    expect(shortcutFor({ key: "]", code: "" } as KeyboardEvent, true)).toBe("transpose-up");
   });
 });
 

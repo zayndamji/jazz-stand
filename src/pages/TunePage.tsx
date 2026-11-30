@@ -130,7 +130,8 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
   speedUpNow.current = speedUp;
   const [keyStep, setKeyStep] = useState<KeyStep>(initial.keyStep);
   const [trade, setTrade] = useState<TradeMode>(initial.trade);
-  const [melody, setMelody] = useState<MelodyMode>(initial.melody);
+  // "Solo only" is a transcription's setting; a normal tune's Melody menu has no such choice.
+  const [melody, setMelody] = useState<MelodyMode>(initial.melody === "solos" && !chart.transcription ? "off" : initial.melody);
   /** The head's notes by printed measure, read when the melody is on. */
   const measures = useRef<MelodyNote[][] | null>(null);
   const [measuresReady, setMeasuresReady] = useState(false);
@@ -187,7 +188,9 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
   const pending = useRef<{ item: PlayItem; loop: Loop; countIn: boolean } | null>(null);
   const pendingTimer = useRef<number | null>(null);
   /** Read out to screen readers after a keyboard move. */
-  const [announce, setAnnounce] = useState("");
+  // A counter with the text, so saying the same thing twice (Home, then Home again) is read out again.
+  const [announced, setAnnounced] = useState({ text: "", n: 0 });
+  const setAnnounce = useCallback((text: string) => setAnnounced((a) => ({ text, n: a.n + 1 })), []);
 
   useEffect(() => {
     sharedPlayer?.setMasterMute(muted);
@@ -226,9 +229,15 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
     p.onPass = () => {
       if (speedUpNow.current > 0) setTempo((t) => raisedTempo(t, speedUpNow.current));
     };
+    // So does each new chorus of a run that doesn't loop (from a Transport event too, so it counts in a background tab).
+    p.onChorus = () => {
+      if (speedUpNow.current > 0) setTempo((t) => raisedTempo(t, speedUpNow.current));
+    };
     // A wrap goes back a whole key cycle of choruses, so the chorus count on screen moves on by that many.
     p.onLoop = () => setLoops((n) => n + (current.current?.schedule.cycle ?? 1));
     p.onEnd = (finished) => {
+      // A jump the arrows queued just before the end would start the band again.
+      cancelPending();
       positionNow.current = null;
       setArriving(null);
       setStatus("idle");
@@ -345,7 +354,7 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
       setCue(null);
       setStatus("playing");
     },
-    [chart, style, mix, repeat, countInBars, intro, ending, keyStep, trade, melody, headAvailable, perfAvailable, timing, dynamics, leftHand, hasLeftHand, recordBand, transpose, metronome, clickMode, tempo, twoFeel, variation, muted, volume],
+    [chart, style, mix, repeat, countInBars, intro, ending, keyStep, trade, melody, headAvailable, perfAvailable, perfReady, timing, dynamics, leftHand, hasLeftHand, recordBand, recordHas.length, transpose, metronome, clickMode, tempo, twoFeel, variation, muted, volume],
   );
 
 
@@ -425,13 +434,6 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
   );
   /** The bar sounding, in the schedule its beat came from (a jump's old schedule plays on until the next beat). */
   const nowBar = position ? (position.schedule.bars[position.bar] ?? null) : null;
-  // Speed up also counts the choruses of a run that doesn't loop (a loop's passes raise it from the player's pass event).
-  const chorusPlaying = playing && nowBar?.ref?.part === "form" && !current.current?.schedule.loop ? nowBar.chorus : null;
-  const lastChorus = useRef<number | null>(null);
-  useEffect(() => {
-    if (chorusPlaying !== null && lastChorus.current !== null && chorusPlaying > lastChorus.current && speedUp > 0) setTempo((t) => raisedTempo(t, speedUp));
-    if (chorusPlaying !== null || !playing) lastChorus.current = chorusPlaying;
-  }, [chorusPlaying, playing]);
 
   const looping = current.current?.opts.loopSection != null || current.current?.opts.loopRange != null;
   /**
@@ -1329,7 +1331,8 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
 
       {error && <p className="error">{error}</p>}
       <p className="sr-only" aria-live="polite">
-        {announce}
+        {announced.text}
+        {announced.n % 2 ? "\u00a0" : ""}
       </p>
 
       <main className={`view view-${view}`}>

@@ -125,6 +125,21 @@ export function wakeAudio() {
   if (Tone.getContext().state !== "running") void Tone.start().catch(() => {});
 }
 
+/**
+ * Where each new chorus of a schedule starts (beats): the first bar of a form chorus after another one, so not
+ * the first chorus the schedule plays, nor the intro or ending.
+ */
+export function chorusStarts(schedule: Pick<Schedule, "bars">): number[] {
+  const starts: number[] = [];
+  let last: number | null = null;
+  for (const bar of schedule.bars) {
+    if (bar.ref?.part !== "form") continue;
+    if (last !== null && bar.chorus > last) starts.push(bar.startBeat);
+    last = bar.chorus;
+  }
+  return starts;
+}
+
 export class Player {
   private channels!: Record<Mixable, Tone.Channel>;
   private piano!: SpriteSampler;
@@ -175,6 +190,8 @@ export class Player {
   onLoop: () => void = () => {};
   /** Called when a pass of a loop ends and the next begins (every chorus of a key cycle, and on each wrap). */
   onPass: () => void = () => {};
+  /** Called when a run that doesn't loop reaches a new chorus (not the first it plays). */
+  onChorus: () => void = () => {};
   /** Called when playback stops: `finished` is true when the song ran to its end, false when stopped. */
   onEnd: (finished: boolean) => void = () => {};
 
@@ -320,6 +337,9 @@ export class Player {
       );
     } else {
       transport.loop = false;
+      // Each new chorus, for Speed up. A Transport event and a plain timer, so it counts in a background tab too.
+      for (const beat of chorusStarts(schedule))
+        this.passIds.push(transport.schedule((time) => this.later(() => this.onChorus(), Math.max(0, (time - Tone.now()) * 1000)), ticks(origin + beat)));
       // Let the last chord and the crash ring out (`ringSeconds`, from the last bar's downbeat, at the
       // tempo the ritard slowed to), then fade gently and stop. Plain timers, not Tone's Draw queue:
       // Draw drops callbacks when animation frames are throttled.

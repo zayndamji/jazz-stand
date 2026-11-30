@@ -108,8 +108,6 @@ export function LeadSheet({ chartId, shift, bar, cue, loopBars, hideChords = fal
   const [error, setError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
 
-  const hide = useRef(hideChords);
-  hide.current = hideChords;
   const numberOf = useRef(barNumber);
   numberOf.current = barNumber;
   /** The width the page was last laid out at, and whether a change is waiting while the sheet is hidden. */
@@ -127,7 +125,6 @@ export function LeadSheet({ chartId, shift, bar, cue, loopBars, hideChords = fal
     }
     pending.current = false;
     drawnWidth.current = width;
-    o.EngravingRules.RenderChordSymbols = !hide.current;
     const ink = cssVar("--ink");
     // Four bars per line as printed (the file's line breaks); on a phone OSMD fits
     // as many bars as there's room for, so chords and notes don't collide.
@@ -236,11 +233,6 @@ export function LeadSheet({ chartId, shift, bar, cue, loopBars, hideChords = fal
     draw();
   }, [ready, shift]);
 
-  // Chord symbols are drawn with the page, so showing or hiding them draws it again.
-  useEffect(() => {
-    if (ready && osmd.current) draw();
-  }, [hideChords]);
-
   // Redraw when the width changes, or when it shows again after a change made while it was hidden.
   useEffect(() => {
     if (!ready || !host.current) return;
@@ -273,7 +265,8 @@ export function LeadSheet({ chartId, shift, bar, cue, loopBars, hideChords = fal
         {loopBars.map((n) => boxes[n - 1] && <div key={n} className="sheet-loop" style={at(boxes[n - 1])} />)}
         {box && <div ref={mark} className="sheet-now" style={at(box)} />}
         {cueBox && <div ref={mark} className="sheet-cued" style={at(cueBox)} />}
-        <div ref={host} className="sheet-music" />
+        {/* Hidden chords keep their place (CSS), so the bars don't move and nothing is engraved again mid-song. */}
+        <div ref={host} className={`sheet-music${hideChords ? " chords-hidden" : ""}`} />
         {boxes.map((b, i) => (
           <button type="button" key={i} className="sheet-bar" data-bar={i + 1} tabIndex={i + 1 === stop ? 0 : -1} style={at(b)} aria-label={`${barName ? barName(i + 1) : `Bar ${i + 1}`}. Play from here.`} {...press(i + 1)} />
         ))}

@@ -24,7 +24,13 @@ export function loadMelody(chartId: string): Promise<MelodyNote[][] | null> {
   let found = melodies.get(chartId);
   if (!found) {
     const xml = loadHead(chartId);
-    found = xml ? xml.then(parseMelody).catch(() => null) : Promise.resolve(null);
+    // A failed read (offline before the file was kept) is tried again next time, not kept.
+    found = xml
+      ? xml.then(parseMelody).catch(() => {
+          melodies.delete(chartId);
+          return null;
+        })
+      : Promise.resolve(null);
     melodies.set(chartId, found);
   }
   return found;
