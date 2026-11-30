@@ -16,6 +16,7 @@ export const TRACKS: { id: Mixable; name: string }[] = [
   { id: "drums", name: "Drums" },
   { id: "melody", name: "Melody" },
   { id: "left", name: "Left hand" },
+  { id: "guide", name: "Guide tones" },
   { id: "metronome", name: "Metronome" },
 ];
 

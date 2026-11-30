@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Player, type Mixable, type Position } from "../audio/player";
-import { isMinorKey, keyPitchClass, spellingPc } from "../chart/chords";
+import { isMinorKey, keyPitchClass, parseBar, spellingPc, transposeSymbol } from "../chart/chords";
 import { INSTRUMENTS } from "../chart/instruments";
 import { TEMPO, type Chart } from "../chart/types";
 import { hasHead, loadMelody } from "../charts/heads";
@@ -26,6 +26,7 @@ import { CHORDS_SHOWN, CHORDS_SHOWN_LABELS, clearSettings, countInBarsFor, defau
 import { leaveAlone, shortcutFor, type ShortcutId } from "./shortcuts";
 import { readStored, store } from "./storage";
 import { useWakeLock } from "./useWakeLock";
+import { chartGuide, GUIDE_LABELS, GUIDE_MODES, guideLabel, slotKey, type GuideMode } from "../engine/guide";
 import { hintsAt } from "./hints";
 
 const MUTE_KEY = "jazz-stand.muted";
@@ -153,6 +154,9 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
   const [showScales, setShowScales] = useState(initial.showScales);
   /** Chord tones and scales on a keyboard for the chord sounding and the next, above the player bar. */
   const [showHints, setShowHints] = useState(initial.hints);
+  /** The guide-tone line: printed under the chords, and played by the band's piano. */
+  const [guideMode, setGuideMode] = useState<GuideMode>(initial.guide);
+  const guideLine = useMemo(() => (guideMode === "off" ? null : chartGuide(chart)), [chart, guideMode]);
   const [view, setView] = useState<View>(initial.view);
   const [loop, setLoop] = useState<Loop>(null);
   const loopSection = loop && "section" in loop ? loop.section : null;
@@ -205,8 +209,8 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
   }, [volume]);
   // Each tune remembers its own settings.
   useEffect(() => {
-    saveSettings(chart, rememberable({ tempo, transpose, style: styleId, choruses: repeat, live, countIn: countInSetting, twoFeel, variation, intro, ending, view, click: clickMode, showScales, hints: showHints, speedUp, keyStep, trade, chords: chordsShown, melody, timing, dynamics, leftHand, recordBand, mix }, stored, linkNow.current));
-  }, [chart, tempo, transpose, styleId, repeat, live, countInSetting, twoFeel, variation, intro, ending, view, clickMode, showScales, showHints, speedUp, keyStep, trade, chordsShown, melody, timing, dynamics, leftHand, recordBand, mix]);
+    saveSettings(chart, rememberable({ tempo, transpose, style: styleId, choruses: repeat, live, countIn: countInSetting, twoFeel, variation, intro, ending, view, click: clickMode, showScales, hints: showHints, guide: guideMode, speedUp, keyStep, trade, chords: chordsShown, melody, timing, dynamics, leftHand, recordBand, mix }, stored, linkNow.current));
+  }, [chart, tempo, transpose, styleId, repeat, live, countInSetting, twoFeel, variation, intro, ending, view, clickMode, showScales, showHints, guideMode, speedUp, keyStep, trade, chordsShown, melody, timing, dynamics, leftHand, recordBand, mix]);
   useEffect(() => {
     // An instrument that came from a link isn't remembered until the player picks one.
     if (linkedInstrument.current === instrumentId) return;
@@ -335,7 +339,7 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
       });
       const bars = (shortCountIn.current ? Math.min(1, countInBars) : countInBars) as 0 | 1 | 2;
       shortCountIn.current = false;
-      const full: PlaybackOptions = { ...opts, countInBars: opts.countIn ? bars : 0, intro, ending, keyStep, trade, melody: melodyOpts(), performance: perfOpts(), choruses, transpose, tempo, twoFeel, variation };
+      const full: PlaybackOptions = { ...opts, countInBars: opts.countIn ? bars : 0, intro, ending, keyStep, trade, melody: melodyOpts(), performance: perfOpts(), guide: guideMode === "played", choruses, transpose, tempo, twoFeel, variation };
       const schedule = buildSchedule(chart, style, full);
       current.current = { opts: full, schedule, style, repeat };
       p.metronomeOn = metronome;
@@ -357,7 +361,7 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
       setCue(null);
       setStatus("playing");
     },
-    [chart, style, mix, repeat, countInBars, intro, ending, keyStep, trade, melody, headAvailable, perfAvailable, perfReady, timing, dynamics, leftHand, hasLeftHand, recordBand, recordHas.length, transpose, metronome, clickMode, tempo, twoFeel, variation, muted, volume],
+    [chart, style, mix, repeat, countInBars, intro, ending, keyStep, trade, melody, guideMode, headAvailable, perfAvailable, perfReady, timing, dynamics, leftHand, hasLeftHand, recordBand, recordHas.length, transpose, metronome, clickMode, tempo, twoFeel, variation, muted, volume],
   );
 
 
@@ -378,7 +382,7 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
     const p = perfOpts();
     const samePerf = c.opts.performance?.data === p?.data && c.opts.performance?.timing === p?.timing && c.opts.performance?.dynamics === p?.dynamics && c.opts.performance?.leftHand === p?.leftHand && c.opts.performance?.band === p?.band;
     const sameForm = (c.opts.intro !== false) === intro && (c.opts.ending !== false) === ending;
-    const sameShape = sameForm && samePerf && c.opts.melody?.mode === m?.mode && c.opts.melody?.measures === m?.measures && c.opts.transpose === transpose && c.opts.keyStep === keyStep && c.opts.trade === trade && c.style === style && c.opts.twoFeel === twoFeel && c.opts.variation === variation && c.repeat === repeat;
+    const sameShape = sameForm && samePerf && c.opts.melody?.mode === m?.mode && c.opts.melody?.measures === m?.measures && c.opts.transpose === transpose && c.opts.keyStep === keyStep && c.opts.trade === trade && !!c.opts.guide === (guideMode === "played") && c.style === style && c.opts.twoFeel === twoFeel && c.opts.variation === variation && c.repeat === repeat;
     if (sameShape && c.opts.tempo === tempo) return;
     const rebuild = () => {
       const now = current.current;
@@ -420,7 +424,7 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
       }
       // A different key step changes how many choruses a loop lays out, so the loop starts over from this bar.
       if (now.schedule.loop && now.opts.keyStep !== keyStep && keyCycle(now.opts.keyStep ?? 0) !== keyCycle(keyStep) && restart(now.opts.choruses)) return;
-      const opts = { ...now.opts, choruses, transpose, keyStep, trade, melody: melodyOpts(), performance: perfOpts(), tempo, twoFeel, variation };
+      const opts = { ...now.opts, choruses, transpose, keyStep, trade, melody: melodyOpts(), performance: perfOpts(), guide: guideMode === "played", tempo, twoFeel, variation };
       const schedule = buildSchedule(chart, style, opts);
       current.current = { opts, schedule, style, repeat };
       player.current.swapTo(schedule);
@@ -428,7 +432,7 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
     if (!sameShape) return rebuild();
     const id = window.setTimeout(rebuild, 400);
     return () => window.clearTimeout(id);
-  }, [chart, style, transpose, keyStep, trade, melody, measuresReady, perfReady, timing, dynamics, leftHand, recordBand, tempo, twoFeel, variation, repeat, intro, ending, playing]);
+  }, [chart, style, transpose, keyStep, trade, melody, guideMode, measuresReady, perfReady, timing, dynamics, leftHand, recordBand, tempo, twoFeel, variation, repeat, intro, ending, playing]);
 
   const schedule = current.current?.schedule ?? null;
   const totalBeats = useMemo(
@@ -785,6 +789,7 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
     setClickMode(d.click);
     setShowScales(d.showScales);
     setShowHints(d.hints);
+    setGuideMode(d.guide);
     setSpeedUp(d.speedUp);
     setKeyStep(d.keyStep);
     setTrade(d.trade);
@@ -966,6 +971,22 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
   const onSheetRange = (n: number) => {
     const ref = sheetRef(n);
     if (ref) onRange(ref);
+  };
+  /** The beat (in its bar) of the chord sounding in the lit bar, for the lit guide tone on the lead sheet. */
+  const soundingBeat = (() => {
+    if (jump || arriving || !nowBar?.ref || !position) return null;
+    let at: number | null = null;
+    for (const c of nowBar.chords) if (c.attack && c.beat <= position.beat + 1e-6) at = c.beat;
+    return at ?? 0;
+  })();
+  /** The guide tone under a chord of the lead sheet: the chart bar it prints, its chord at that beat, spelled as printed. */
+  const sheetGuide = (n: number, beat: number) => {
+    const b = sheetBarOf(n);
+    if (!b || !guideLine) return null;
+    const chords = parseBar(b.text, chart.beatsPerBar).chords;
+    const k = chords.findIndex((c) => Math.abs(c.beat - beat) < 0.01);
+    const tone = k >= 0 ? guideLine.get(slotKey(b.ref, k)) : undefined;
+    return tone ? guideLabel(transposeSymbol(chords[k].symbol, shift, printedSpellPc), tone) : null;
   };
   const loopSheetBars = loopRange
     ? rangeNumbers.map((b) => b.sheetNumber)
@@ -1254,6 +1275,16 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
               <option value="one">Beat 1 only</option>
             </select>
           </label>
+          <label className="field">
+            <span>Guide tones</span>
+            <select value={guideMode} onChange={(e) => setGuideMode(e.target.value as GuideMode)}>
+              {GUIDE_MODES.map((m) => (
+                <option key={m} value={m}>
+                  {GUIDE_LABELS[m]}
+                </option>
+              ))}
+            </select>
+          </label>
           <label className="check">
             <input type="checkbox" checked={showHints} onChange={(e) => setShowHints(e.target.checked)} />
             Show chord tones and scales
@@ -1275,7 +1306,7 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
           mix={mix}
           onChange={changeMix}
           onPreset={changePreset}
-          band={[...bandFor(chart, style), ...(melody !== "off" && headAvailable ? (["melody"] as const) : []), ...(transcription && leftHand && hasLeftHand ? (["left"] as const) : [])]}
+          band={[...bandFor(chart, style), ...(melody !== "off" && headAvailable ? (["melody"] as const) : []), ...(transcription && leftHand && hasLeftHand ? (["left"] as const) : []), ...(guideMode === "played" ? (["guide"] as const) : [])]}
           names={transcription ? { melody: transcription.instrument === "piano" ? "Right hand" : "Solo", piano: "Band piano" } : undefined}
         />,
       )}
@@ -1371,6 +1402,8 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
               barName={sheetName}
               onBar={onSheetBar}
               onRange={onSheetRange}
+              guideAt={guideLine ? sheetGuide : null}
+              soundingBeat={soundingBeat}
             />
           </div>
         )}
@@ -1390,6 +1423,7 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
             onRange={onRange}
             onSection={(s) => toggleLoop(s)}
             sectionStyles={sectionStyles}
+            guide={guideLine}
           />
         )}
       </main>

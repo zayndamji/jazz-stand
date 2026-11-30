@@ -1,7 +1,10 @@
 import type { TimelineBar } from "../engine/timeline";
 
-/** "melody" is the lead line (the head, or a transcribed solo's right hand); "left" a transcribed pianist's left hand. */
-export type Track = "bass" | "piano" | "guitar" | "drums" | "melody" | "left";
+/**
+ * "melody" is the lead line (the head, or a transcribed solo's right hand); "left" a transcribed pianist's left hand;
+ * "guide" the guide-tone line the piano can play (`src/engine/guide.ts`).
+ */
+export type Track = "bass" | "piano" | "guitar" | "drums" | "melody" | "left" | "guide";
 /** "bell" is the ride cymbal's bell. "brush" is a sweep across the snare, "brushTap" a brush stroke on it; both are synthesized. */
 export type DrumSound = "kick" | "rim" | "hat" | "pedal" | "ride" | "bell" | "snare" | "tomHigh" | "tomLow" | "crash" | "brush" | "brushTap";
 

@@ -53,6 +53,8 @@ const CHANNELS: Record<Mixable, { volume: number; pan: number }> = {
   melody: { volume: -1, pan: 0 },
   // A transcribed pianist's left hand, at the melody's level and place, so the hands' balance is the record's.
   left: { volume: -1, pan: 0 },
+  // The guide-tone line, a held note at a time: centred, under the melody, clear over the comping it sits above.
+  guide: { volume: -3, pan: 0 },
   metronome: { volume: -8, pan: 0 },
 };
 
@@ -60,7 +62,7 @@ const CHANNELS: Record<Mixable, { volume: number; pan: number }> = {
  * Each channel's send to the room, as a gain: 0.25 is the wet share the old 16% wet crossfade gave (its
  * equal-power curve, sin(0.16 x 90 degrees)); the bass sends less, and the click stays dry.
  */
-const ROOM_SEND: Record<Mixable, number> = { bass: 0.1, piano: 0.25, guitar: 0.25, drums: 0.25, melody: 0.25, left: 0.25, metronome: 0 };
+const ROOM_SEND: Record<Mixable, number> = { bass: 0.1, piano: 0.25, guitar: 0.25, drums: 0.25, melody: 0.25, left: 0.25, guide: 0.25, metronome: 0 };
 /** The room's send is high-passed here (Hz): the low end stays dry. */
 const ROOM_HIGHPASS = 220;
 
@@ -147,6 +149,7 @@ export class Player {
   private guitar!: SpriteSampler;
   private melody!: SpriteSampler;
   private left!: SpriteSampler;
+  private guide!: SpriteSampler;
   private drums!: DrumKit;
   private click!: Tone.Synth;
   /** What's playing: the schedule, its beat clock and the notes handed to Tone so far (`feed.ts`). */
@@ -178,10 +181,10 @@ export class Player {
   private muted = false;
   /** The master level (0 to 1) the gain returns to when not muted. */
   private masterLevel = 1;
-  private levels: Record<Mixable, number> = { bass: 1, piano: 1, guitar: 1, drums: 1, melody: 1, left: 1, metronome: 1 };
+  private levels: Record<Mixable, number> = { bass: 1, piano: 1, guitar: 1, drums: 1, melody: 1, left: 1, guide: 1, metronome: 1 };
   /** Muted or silenced by a solo: kept here, since Tone's channel mute is only its volume at -Infinity and setting the
    * volume again (a new schedule's style mix) would undo it. */
-  private mutes: Record<Mixable, boolean> = { bass: false, piano: false, guitar: false, drums: false, melody: false, left: false, metronome: false };
+  private mutes: Record<Mixable, boolean> = { bass: false, piano: false, guitar: false, drums: false, melody: false, left: false, guide: false, metronome: false };
 
   metronomeOn = false;
   /** Which beats the metronome clicks; the count-in always clicks every beat. */
@@ -234,6 +237,8 @@ export class Player {
       this.melody = new SpriteSampler({ buffer: piano, regions: sprites.piano.regions, release: 0.3, brightness: { low: 5000, high: 16000 } }).connect(channels.melody);
       // A transcribed left hand: a voice like the melody's, its lengths already the record's.
       this.left = new SpriteSampler({ buffer: piano, regions: sprites.piano.regions, release: 0.3, brightness: { low: 5000, high: 16000 } }).connect(channels.left);
+      // The guide-tone line: the band's piano, a voice of its own so it has its own strip; a little darker than the melody.
+      this.guide = new SpriteSampler({ buffer: piano, regions: sprites.piano.regions, release: 0.4, brightness: { low: 4000, high: 14000 } }).connect(channels.guide);
       this.bass = new SpriteSampler({ buffer: bass, regions: sprites.bass.regions, release: 0.25 }).connect(channels.bass);
       // A small treble lift for presence; each pluck is darker the softer it is (1.8 to 8 kHz by velocity),
       // as a nylon string played softly is, since the samples have one loudness.
@@ -556,6 +561,7 @@ export class Player {
     this.guitar?.releaseAll(fade, at);
     this.melody?.releaseAll(fade, at);
     this.left?.releaseAll(fade, at);
+    this.guide?.releaseAll(fade, at);
     this.drums?.stopAll(fade, at);
   }
 
@@ -567,7 +573,7 @@ export class Player {
     if (e.track === "drums" && e.drum) this.drums.play(e.drum, time, e.velocity, e.gain, cut ?? undefined);
     else if (e.notes) {
       const duration = Tone.Time(ticks(e.duration)).toSeconds();
-      const instrument = e.track === "piano" ? this.piano : e.track === "guitar" ? this.guitar : e.track === "melody" ? this.melody : e.track === "left" ? this.left : this.bass;
+      const instrument = e.track === "piano" ? this.piano : e.track === "guitar" ? this.guitar : e.track === "melody" ? this.melody : e.track === "left" ? this.left : e.track === "guide" ? this.guide : this.bass;
       e.notes.forEach((n, i) => {
         // Guitar strum: low string first, a few milliseconds apart, on top of any chord offsets.
         const strum = e.track === "guitar" ? (e.offsets ? 0 : i * 0.008) : 0;

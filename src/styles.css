@@ -462,6 +462,35 @@ input:disabled {
   white-space: nowrap;
 }
 
+/* The guide-tone line: a note name and which chord tone it is, under each chord; the sounding one in the accent. */
+.chord-guide,
+.sheet-guide {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+  white-space: nowrap;
+  line-height: 1;
+}
+
+.guide-role {
+  margin-left: 3px;
+  font-size: 10px;
+  font-weight: 400;
+}
+
+.bar.active:not(.split) .chord-guide,
+.bar.active .chord.sounding .chord-guide,
+.sheet-guide.sounding {
+  color: var(--accent);
+}
+
+.sheet-guide {
+  position: absolute;
+  transform: translateY(-50%);
+  font-family: var(--music-font);
+  pointer-events: none;
+}
+
 .simile {
   width: 22px;
   height: 22px;
@@ -1624,6 +1653,13 @@ kbd {
   }
   .hint-scale {
     font-size: 12px;
+  }
+  .chord-guide,
+  .sheet-guide {
+    font-size: 11px;
+  }
+  .guide-role {
+    font-size: 9px;
   }
   .hint-keyboard {
     width: 100%;
