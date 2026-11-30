@@ -5,6 +5,7 @@ import { TEMPO, type Chart } from "../chart/types";
 import { CLICK_MODES, type ClickMode, type Repeat } from "../engine/schedule";
 import { SOLO_PLAYS, type MelodyMode } from "../engine/melody";
 import { TRADE_MODES, type TradeMode } from "../engine/trading";
+import { GUIDE_MODES, type GuideMode } from "../engine/guide";
 import { KEY_STEPS, type KeyStep } from "../engine/timeline";
 import { STYLES, playableStyle } from "../styles";
 import { VARIATIONS, type Variation } from "../styles/types";
@@ -26,7 +27,7 @@ export const CHORDS_SHOWN: ChordsShown[] = ["always", "after-first", "hidden"];
 /** What the H key says it did. */
 export const CHORDS_SHOWN_LABELS: Record<ChordsShown, string> = { always: "Chords shown", "after-first": "Chords hidden after chorus 1", hidden: "Chords hidden" };
 
-export const MIXABLES: Mixable[] = ["bass", "guitar", "piano", "drums", "melody", "left", "metronome"];
+export const MIXABLES: Mixable[] = ["bass", "guitar", "piano", "drums", "melody", "left", "guide", "metronome"];
 
 export const initialMix = (): Record<Mixable, MixState> => ({
   bass: { level: 1, mute: false, solo: false },
@@ -35,6 +36,7 @@ export const initialMix = (): Record<Mixable, MixState> => ({
   drums: { level: 1, mute: false, solo: false },
   melody: { level: 1, mute: false, solo: false },
   left: { level: 1, mute: false, solo: false },
+  guide: { level: 1, mute: false, solo: false },
   metronome: { level: 1, mute: false, solo: false },
 });
 
@@ -57,6 +59,10 @@ export interface TuneSettings {
   view: View;
   click: ClickMode;
   showScales: boolean;
+  /** Chord tones and scales on a keyboard above the player bar. */
+  hints: boolean;
+  /** The guide-tone line under the chords: off, shown, or shown and played by the piano. */
+  guide: GuideMode;
   speedUp: SpeedUp;
   /** Half steps the key moves each chorus. */
   keyStep: KeyStep;
@@ -115,6 +121,8 @@ export function defaultSettings(chart: Chart): TuneSettings {
     view: chart.transcription ? "sheet" : "chords",
     click: "every",
     showScales: false,
+    hints: false,
+    guide: "off",
     speedUp: 0,
     keyStep: 0,
     trade: chart.trade ?? "off",
@@ -189,6 +197,8 @@ export function parseSettings(raw: unknown): Partial<TuneSettings> {
   if (isBool(raw.leftHand)) out.leftHand = raw.leftHand;
   if (isBool(raw.recordBand)) out.recordBand = raw.recordBand;
   if (isBool(raw.showScales)) out.showScales = raw.showScales;
+  if (isBool(raw.hints)) out.hints = raw.hints;
+  if (GUIDE_MODES.includes(raw.guide as GuideMode)) out.guide = raw.guide as GuideMode;
   const mix = parseMix(raw.mix);
   if (mix) out.mix = mix;
   return out;

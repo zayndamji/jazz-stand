@@ -2,6 +2,7 @@ import { memo, useEffect, useMemo, useRef, type CSSProperties, type RefObject } 
 import { BEAT, barTokens, displayParts, parseBar, parseChord, tokenBeats, transposeSymbol } from "../chart/chords";
 import { chordScale } from "../chart/scales";
 import type { Chart, Section } from "../chart/types";
+import { guideLabel, slotKey, type GuideLabel, type GuideTone } from "../engine/guide";
 import { chartBars, sameRef, type BarRef, type ChartBar } from "../engine/timeline";
 import { barName, sectionName, shownNumber } from "../pages/format";
 import { STYLES } from "../styles";
@@ -30,6 +31,8 @@ interface Props {
   onSection: (section: number) => void;
   /** Print each section's style under its letter: the tune plays in its own style, and its sections in more than one. */
   sectionStyles?: boolean;
+  /** The guide-tone line (`chartGuide`), printed under each chord; null when off. */
+  guide?: Map<string, GuideTone> | null;
 }
 
 /** The longest word a section name can have and still fit in the gutter beside the first barline ("Ending", "Tag ×2"); on a phone's narrower gutter, `PHONE_GUTTER_WORD` ("Coda"). */
@@ -39,7 +42,7 @@ const PHONE_GUTTER_WORD = 4;
 /** A style's name as printed under a rehearsal letter: "latin", "swing". */
 const styleName = (id: string) => (STYLES[id]?.name ?? id).toLowerCase();
 
-function ChordSymbol({ symbol, next, showScale, keyPc, sounding, style }: { symbol: string; /** The chord after it, which can choose the scale. */ next: string | null; showScale: boolean; keyPc: number; sounding: boolean; style?: CSSProperties }) {
+function ChordSymbol({ symbol, next, showScale, keyPc, sounding, style, guide }: { symbol: string; /** The chord after it, which can choose the scale. */ next: string | null; showScale: boolean; keyPc: number; sounding: boolean; style?: CSSProperties; guide?: GuideLabel | null }) {
   const { root, quality, bass } = displayParts(symbol);
   const scale = showScale ? chordScale(parseChord(symbol), symbol.match(/^[A-G][#b]?/)![0], keyPc, next ? parseChord(next) : null) : null;
   return (
@@ -50,11 +53,17 @@ function ChordSymbol({ symbol, next, showScale, keyPc, sounding, style }: { symb
         {bass && <span className="chord-bass">/{bass}</span>}
       </span>
       {scale && <span className="chord-scale">{scale.name}</span>}
+      {guide && (
+        <span className="chord-guide">
+          {guide.name}
+          <span className="guide-role">{guide.role}</span>
+        </span>
+      )}
     </span>
   );
 }
 
-export function ChordGrid({ chart, shift, keyPc, active, activeBeat = null, cued, showScales, hideChords = false, loopSection, loopRange, onBar, onRange, onSection, sectionStyles = false }: Props) {
+export function ChordGrid({ chart, shift, keyPc, active, activeBeat = null, cued, showScales, hideChords = false, loopSection, loopRange, onBar, onRange, onSection, sectionStyles = false, guide = null }: Props) {
   const press = useBarPress(onBar, onRange);
   const introBars = chart.intro?.bars.length ?? 0;
   const numbers = useMemo(() => new Map(chartBars(chart).map((b) => [`${b.ref.part}${b.ref.section}.${b.ref.bar}`, b])), [chart]);
@@ -182,6 +191,7 @@ export function ChordGrid({ chart, shift, keyPc, active, activeBeat = null, cued
                       numbered={numbers.get(`${part}${index}.${bar}`)!}
                       introBars={introBars}
                       nextChord={nextChord}
+                      guide={guide}
                       press={press}
                       activeEl={activeEl}
                     />
@@ -218,6 +228,7 @@ interface BarCellProps {
   numbered: ChartBar;
   introBars: number;
   nextChord: Map<string, string>;
+  guide: Map<string, GuideTone> | null;
   press: (ref: BarRef) => object;
   activeEl: RefObject<HTMLButtonElement | null>;
 }
@@ -244,6 +255,7 @@ const BarCell = memo(function BarCell(p: BarCellProps) {
   if (active && activeBeat !== null && parsed.chords.length > 1) parsed.chords.forEach((c, k) => c.beat <= activeBeat + 1e-6 && (sounding = k));
   let chordIndex = -1;
   const ref: BarRef = { part, section, bar };
+  const guideNames = p.guide ? parsed.chords.flatMap((c, k) => { const t = p.guide!.get(slotKey(ref, k)); return t ? [guideLabel(transposeSymbol(c.symbol, shift, keyPc), t).name] : []; }) : [];
   return (
     <button
       type="button"
@@ -253,7 +265,7 @@ const BarCell = memo(function BarCell(p: BarCellProps) {
       className={`bar${active ? " active" : ""}${cued ? " cued" : ""}${p.inRange ? " in-range" : ""}${tokens.length > 1 ? " split" : ""}${onBeats ? " beats" : ""}${p.sectionEnd ? " section-end" : ""}`}
       style={{ "--beats": columns } as CSSProperties}
       {...p.press(ref)}
-      aria-label={`${barName(p.numbered, p.introBars)}${parsed.beats !== undefined ? `, ${parsed.beats}/4` : ""}${p.hideChords ? "" : `: ${parsed.repeat ? "same chord" : parsed.chords.map((c) => c.symbol).join(", ")}`}. Play from here.`}
+      aria-label={`${barName(p.numbered, p.introBars)}${parsed.beats !== undefined ? `, ${parsed.beats}/4` : ""}${p.hideChords ? "" : `: ${parsed.repeat ? "same chord" : parsed.chords.map((c) => c.symbol).join(", ")}${guideNames.length ? `, guide ${guideNames.length > 1 ? "tones" : "tone"} ${guideNames.join(", ")}` : ""}`}. Play from here.`}
     >
       {p.first && number !== null && <span className="bar-number">{number}</span>}
       {parsed.beats !== undefined && <span className="bar-meter">{parsed.beats}/4</span>}
@@ -276,11 +288,14 @@ const BarCell = memo(function BarCell(p: BarCellProps) {
             );
           const c = ++chordIndex;
           const next = p.nextChord.get(`${part}${section}.${bar}:${c}`);
+          const symbol = transposeSymbol(token, shift, keyPc);
+          const tone = p.guide?.get(slotKey(ref, c));
           return (
             <ChordSymbol
               key={k}
               style={place}
-              symbol={transposeSymbol(token, shift, keyPc)}
+              guide={tone ? guideLabel(symbol, tone) : null}
+              symbol={symbol}
               next={next ? transposeSymbol(next, shift, keyPc) : null}
               showScale={p.showScales}
               keyPc={keyPc}

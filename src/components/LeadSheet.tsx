@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { OpenSheetMusicDisplay } from "opensheetmusicdisplay";
 import { loadHead } from "../charts/heads";
+import type { GuideLabel } from "../engine/guide";
 import { sectionName } from "../pages/format";
 import { followPlayhead, useBarPress, useFocusFollow } from "./barPress";
 
@@ -24,6 +25,18 @@ interface Props {
   onBar: (number: number) => void;
   /** Loop from the bar last clicked to this one (Shift-click, or press and hold on touch). */
   onRange: (number: number) => void;
+  /** The guide tone under a chord of a printed bar (from 1) at a beat of it, or null; left out when the line is off. */
+  guideAt?: ((bar: number, beat: number) => GuideLabel | null) | null;
+  /** The beat (in `bar`) of the chord sounding, whose guide tone is lit. */
+  soundingBeat?: number | null;
+}
+
+/** Where a chord symbol sits on the page: its printed bar (from 1), its beat in the bar, and the point under the staff. */
+interface ChordSpot {
+  bar: number;
+  beat: number;
+  left: number;
+  top: number;
 }
 
 interface Box {
@@ -32,6 +45,10 @@ interface Box {
   width: number;
   height: number;
 }
+
+/** Staff spaces under the lowest staff line where guide tones are centred, and how far that reaches the bars' boxes down. */
+const GUIDE_DROP = 3;
+const GUIDE_ROOM = 2.5;
 
 const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
 const cssVar = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -99,12 +116,15 @@ function restyle(svg: SVGElement) {
  * Renders the head from MusicXML with OpenSheetMusicDisplay, in the page's
  * own colours and font, with the same current-bar and loop marks as the chord chart.
  */
-export function LeadSheet({ chartId, shift, bar, cue, loopBars, hideChords = false, barNumber, barName, onBar, onRange }: Props) {
+export function LeadSheet({ chartId, shift, bar, cue, loopBars, hideChords = false, barNumber, barName, onBar, onRange, guideAt = null, soundingBeat = null }: Props) {
   const press = useBarPress(onBar, onRange);
   const host = useRef<HTMLDivElement>(null);
   const osmd = useRef<OpenSheetMusicDisplay | null>(null);
   const mark = useRef<HTMLDivElement>(null);
   const [boxes, setBoxes] = useState<Box[]>([]);
+  const [spots, setSpots] = useState<ChordSpot[]>([]);
+  /** Pixels per OSMD unit (a staff space) as last laid out. */
+  const [unit, setUnit] = useState(10);
   const [error, setError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
 
@@ -144,6 +164,7 @@ export function LeadSheet({ chartId, shift, bar, cue, loopBars, hideChords = fal
     const svg = host.current.querySelector("svg");
     if (svg) restyle(svg);
     const unit = 10 * o.zoom;
+    setUnit(unit);
     setBoxes(
       o.GraphicSheet.MeasureList.map((staves) => {
         // OSMD can leave a measure without a laid-out staff; keep its slot so the bars stay numbered.
@@ -153,6 +174,18 @@ export function LeadSheet({ chartId, shift, bar, cue, loopBars, hideChords = fal
         // A grand staff (a transcribed pianist's left hand on a second staff): the box covers every staff.
         const last = staves.filter(Boolean).at(-1)!.PositionAndShape.AbsolutePosition;
         return { left: p.x * unit, top: (p.y - 6) * unit, width: s.width * unit, height: (last.y - p.y + 12) * unit };
+      }),
+    );
+    // Each chord symbol's place, for the guide tones printed under the staff (under the lowest, on a grand staff).
+    setSpots(
+      o.GraphicSheet.MeasureList.flatMap((staves, i) => {
+        const first = staves[0];
+        if (!first) return [];
+        // Three units under the lowest staff line, below most stems; the bar's box grows to take it in (`GUIDE_ROOM`).
+        const bottom = (staves.filter(Boolean).at(-1)!.PositionAndShape.AbsolutePosition.y + 4 + GUIDE_DROP) * unit;
+        return first.staffEntries
+          .filter((e) => e.graphicalChordContainers?.length)
+          .map((e) => ({ bar: i + 1, beat: e.sourceStaffEntry.Timestamp.RealValue * 4, left: e.PositionAndShape.AbsolutePosition.x * unit, top: bottom }));
       }),
     );
   };
@@ -256,7 +289,9 @@ export function LeadSheet({ chartId, shift, bar, cue, loopBars, hideChords = fal
   const page = useRef<HTMLDivElement>(null);
   const follow = useFocusFollow(page, () => page.current?.querySelector<HTMLElement>(`[data-bar="${stop}"]`) ?? null, String(stop));
 
-  const at = (b: Box) => ({ left: b.left, top: b.top, width: b.width, height: b.height });
+  // With guide tones under the staff, each bar's box reaches down past them.
+  const room = guideAt && !hideChords ? GUIDE_ROOM * unit : 0;
+  const at = (b: Box) => ({ left: b.left, top: b.top, width: b.width, height: b.height + room });
   return (
     <div className="lead-sheet">
       {error && <p className="error">{error}</p>}
@@ -267,6 +302,19 @@ export function LeadSheet({ chartId, shift, bar, cue, loopBars, hideChords = fal
         {cueBox && <div ref={mark} className="sheet-cued" style={at(cueBox)} />}
         {/* Hidden chords keep their place (CSS), so the bars don't move and nothing is engraved again mid-song. */}
         <div ref={host} className={`sheet-music${hideChords ? " chords-hidden" : ""}`} />
+        {guideAt &&
+          !hideChords &&
+          spots.map((s) => {
+            const g = guideAt(s.bar, s.beat);
+            if (!g) return null;
+            const lit = s.bar === bar && soundingBeat !== null && Math.abs(s.beat - soundingBeat) < 0.01;
+            return (
+              <span key={`${s.bar}:${s.beat}`} className={`sheet-guide${lit ? " sounding" : ""}`} style={{ left: s.left, top: s.top }} aria-hidden="true">
+                {g.name}
+                <span className="guide-role">{g.role}</span>
+              </span>
+            );
+          })}
         {boxes.map((b, i) => (
           <button type="button" key={i} className="sheet-bar" data-bar={i + 1} tabIndex={i + 1 === stop ? 0 : -1} style={at(b)} aria-label={`${barName ? barName(i + 1) : `Bar ${i + 1}`}. Play from here.`} {...press(i + 1)} />
         ))}

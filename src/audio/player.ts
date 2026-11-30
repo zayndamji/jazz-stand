@@ -53,6 +53,8 @@ const CHANNELS: Record<Mixable, { volume: number; pan: number }> = {
   melody: { volume: -1, pan: 0 },
   // A transcribed pianist's left hand, at the melody's level and place, so the hands' balance is the record's.
   left: { volume: -1, pan: 0 },
+  // The guide-tone line, a held note at a time: centred, under the melody, clear over the comping it sits above.
+  guide: { volume: -3, pan: 0 },
   metronome: { volume: -8, pan: 0 },
 };
 
@@ -60,7 +62,7 @@ const CHANNELS: Record<Mixable, { volume: number; pan: number }> = {
  * Each channel's send to the room, as a gain: 0.25 is the wet share the old 16% wet crossfade gave (its
  * equal-power curve, sin(0.16 x 90 degrees)); the bass sends less, and the click stays dry.
  */
-const ROOM_SEND: Record<Mixable, number> = { bass: 0.1, piano: 0.25, guitar: 0.25, drums: 0.25, melody: 0.25, left: 0.25, metronome: 0 };
+const ROOM_SEND: Record<Mixable, number> = { bass: 0.1, piano: 0.25, guitar: 0.25, drums: 0.25, melody: 0.25, left: 0.25, guide: 0.25, metronome: 0 };
 /** The room's send is high-passed here (Hz): the low end stays dry. */
 const ROOM_HIGHPASS = 220;
 
@@ -93,7 +95,6 @@ const RESTRIKE_LEVEL = 0.8;
 /** Seconds the band fades over at the end of the song (a user's stop keeps `FADE`). How long it rings first: `ringSeconds` in schedule.ts. */
 export const END_FADE = 1.5;
 
-type SpriteName = "piano" | "bass" | "guitar" | "drums";
 const SPRITES: SpriteName[] = ["piano", "bass", "guitar", "drums"];
 
 const ticks =(beats: number) => `${Math.round(beats * Tone.getTransport().PPQ)}i`;
@@ -110,6 +111,91 @@ export function swappedIn(schedule: Schedule, at: number): Schedule {
     .filter((e) => e.track !== "drums" && e.notes?.length && e.time < at - 0.01 && e.time + e.duration > at + RESTRIKE_LEFT)
     .map((e): NoteEvent => ({ ...e, time: at, duration: e.time + e.duration - at, offsets: undefined, velocity: e.velocity * RESTRIKE_LEVEL }));
   return restruck.length ? { ...schedule, events: [...schedule.events, ...restruck].sort((a, b) => a.time - b.time) } : schedule;
+}
+
+export type SpriteName = "piano" | "bass" | "guitar" | "drums";
+
+/** The band's instruments on their channels: one sampler per pitched track, the drum kit and the click. */
+export interface Voices {
+  samplers: Record<Exclude<Track, "drums">, SpriteSampler>;
+  drums: DrumKit;
+  click: Tone.Synth;
+}
+
+/**
+ * The mixing desk in the current Tone context: a channel per track into the compressor, each sending a share
+ * (`ROOM_SEND`) through a high-pass to a fully wet reverb, so the bass and the low end of the kick stay dry, then the
+ * master gain (mute and volume) last, so tools can still listen just before it. The offline render builds the same.
+ */
+export function buildDesk(level: number): { master: Tone.Gain; out: Tone.Compressor; room: Tone.Reverb; channels: Record<Mixable, Tone.Channel> } {
+  const master = new Tone.Gain(level).toDestination();
+  const out = new Tone.Compressor({ threshold: -14, ratio: 1.8, attack: 0.01, release: 0.2 }).connect(master);
+  const room = new Tone.Reverb({ decay: 1.4, preDelay: 0.01, wet: 1 }).connect(out);
+  const send = new Tone.Filter({ type: "highpass", frequency: ROOM_HIGHPASS, rolloff: -12 }).connect(room);
+  const channels = {} as Record<Mixable, Tone.Channel>;
+  for (const [name, c] of Object.entries(CHANNELS)) {
+    const channel = new Tone.Channel(c).connect(out);
+    channel.connect(new Tone.Gain(ROOM_SEND[name as Mixable]).connect(send));
+    channels[name as Mixable] = channel;
+  }
+  return { master, out, room, channels };
+}
+
+/** The instruments, on the sample files, in the current Tone context, each into its channel. */
+export function buildVoices(files: Record<SpriteName, Tone.ToneAudioBuffer>, channels: Record<Mixable, Tone.Channel>): Voices {
+  const { piano, bass, guitar, drums } = files;
+  const keys = (release: number, low: number, high: number) => new SpriteSampler({ buffer: piano, regions: sprites.piano.regions, release, brightness: { low, high } });
+  // A small treble lift for presence; each pluck is darker the softer it is (1.8 to 8 kHz by velocity),
+  // as a nylon string played softly is, since the samples have one loudness.
+  const guitarTone = new Tone.Filter({ type: "highshelf", frequency: 2500, gain: 2 }).connect(channels.guitar);
+  const kit = new DrumKit(channels.drums);
+  kit.load(drums, sprites.drums.regions, sprites.drums.kit);
+  return {
+    samplers: {
+      piano: keys(0.9, 3500, 16000).connect(channels.piano),
+      // The melody is a second voice on the piano samples (the same buffer): brighter, with a shorter release so a line reads as legato.
+      melody: keys(0.3, 5000, 16000).connect(channels.melody),
+      // A transcribed left hand: a voice like the melody's, its lengths already the record's.
+      left: keys(0.3, 5000, 16000).connect(channels.left),
+      // The guide-tone line: the band's piano, a voice of its own so it has its own strip; a little darker than the melody.
+      guide: keys(0.4, 4000, 14000).connect(channels.guide),
+      bass: new SpriteSampler({ buffer: bass, regions: sprites.bass.regions, release: 0.25 }).connect(channels.bass),
+      guitar: new SpriteSampler({ buffer: guitar, regions: sprites.guitar.regions, release: 0.12, brightness: { low: 1800, high: 8000 } }).connect(guitarTone),
+    },
+    drums: kit,
+    click: new Tone.Synth({ oscillator: { type: "triangle" }, envelope: { attack: 0.001, decay: 0.05, sustain: 0, release: 0.02 } }).connect(channels.metronome),
+  };
+}
+
+/** A channel's level in dB: its place in the mix, the style's change, the mixer's fader; silent when muted or at zero. */
+export const channelDb = (track: Mixable, level: number, muted: boolean, styleMix: Partial<Record<Track, number>>) =>
+  level <= 0 || muted ? -Infinity : CHANNELS[track].volume + (track === "metronome" ? 0 : (styleMix[track] ?? 0)) + Tone.gainToDb(level);
+
+/**
+ * Sound one event at `time` (seconds) for `duration` seconds: a drum hit, or each note of a chord with its roll
+ * (`offsets`), its levels and, on the guitar, a strum. With `cut`, nothing of it starts or rings past that time.
+ */
+export function strike(voices: Voices, e: NoteEvent, time: number, duration: number, cut: number | null = null) {
+  if (e.track === "drums") {
+    if (e.drum) voices.drums.play(e.drum, time, e.velocity, e.gain, cut ?? undefined);
+    return;
+  }
+  if (!e.notes) return;
+  const instrument = voices.samplers[e.track];
+  e.notes.forEach((n, i) => {
+    // Guitar strum: low string first, a few milliseconds apart, on top of any chord offsets.
+    const strum = e.track === "guitar" ? (e.offsets ? 0 : i * 0.008) : 0;
+    const velocity = e.velocity * (e.levels?.[i] ?? 1) * (e.track === "guitar" && !e.levels ? 1 - i * 0.04 : 1);
+    const at = time + (e.offsets?.[i] ?? 0) + strum;
+    if (cut !== null && at >= cut) return;
+    if (cut !== null && at + duration > cut) instrument.triggerAttackRelease(n, cut - at, at, velocity, FADE, e.gain);
+    else instrument.triggerAttackRelease(n, duration, at, velocity, e.release, e.gain);
+  });
+}
+
+/** The click on a beat: higher on the downbeat. */
+export function clickAt(click: Tone.Synth, time: number, downbeat: boolean) {
+  click.triggerAttackRelease(downbeat ? "E6" : "A5", 0.03, time, downbeat ? 0.9 : 0.55);
 }
 
 /**
@@ -142,13 +228,7 @@ export function chorusStarts(schedule: Pick<Schedule, "bars">): number[] {
 
 export class Player {
   private channels!: Record<Mixable, Tone.Channel>;
-  private piano!: SpriteSampler;
-  private bass!: SpriteSampler;
-  private guitar!: SpriteSampler;
-  private melody!: SpriteSampler;
-  private left!: SpriteSampler;
-  private drums!: DrumKit;
-  private click!: Tone.Synth;
+  private voices: Voices | null = null;
   /** What's playing: the schedule, its beat clock and the notes handed to Tone so far (`feed.ts`). */
   private run: Run | null = null;
   private endId: number | null = null;
@@ -178,10 +258,10 @@ export class Player {
   private muted = false;
   /** The master level (0 to 1) the gain returns to when not muted. */
   private masterLevel = 1;
-  private levels: Record<Mixable, number> = { bass: 1, piano: 1, guitar: 1, drums: 1, melody: 1, left: 1, metronome: 1 };
+  private levels: Record<Mixable, number> = { bass: 1, piano: 1, guitar: 1, drums: 1, melody: 1, left: 1, guide: 1, metronome: 1 };
   /** Muted or silenced by a solo: kept here, since Tone's channel mute is only its volume at -Infinity and setting the
    * volume again (a new schedule's style mix) would undo it. */
-  private mutes: Record<Mixable, boolean> = { bass: false, piano: false, guitar: false, drums: false, melody: false, left: false, metronome: false };
+  private mutes: Record<Mixable, boolean> = { bass: false, piano: false, guitar: false, drums: false, melody: false, left: false, guide: false, metronome: false };
 
   metronomeOn = false;
   /** Which beats the metronome clicks; the count-in always clicks every beat. */
@@ -228,23 +308,7 @@ export class Player {
       await Tone.start();
       if (!this.channels) this.buildMixer();
       const channels = this.channels;
-      const { piano, bass, guitar, drums } = await files;
-      this.piano = new SpriteSampler({ buffer: piano, regions: sprites.piano.regions, release: 0.9, brightness: { low: 3500, high: 16000 } }).connect(channels.piano);
-      // The melody is a second voice on the piano samples (the same buffer): brighter, with a shorter release so a line reads as legato.
-      this.melody = new SpriteSampler({ buffer: piano, regions: sprites.piano.regions, release: 0.3, brightness: { low: 5000, high: 16000 } }).connect(channels.melody);
-      // A transcribed left hand: a voice like the melody's, its lengths already the record's.
-      this.left = new SpriteSampler({ buffer: piano, regions: sprites.piano.regions, release: 0.3, brightness: { low: 5000, high: 16000 } }).connect(channels.left);
-      this.bass = new SpriteSampler({ buffer: bass, regions: sprites.bass.regions, release: 0.25 }).connect(channels.bass);
-      // A small treble lift for presence; each pluck is darker the softer it is (1.8 to 8 kHz by velocity),
-      // as a nylon string played softly is, since the samples have one loudness.
-      const guitarTone = new Tone.Filter({ type: "highshelf", frequency: 2500, gain: 2 }).connect(channels.guitar);
-      this.guitar = new SpriteSampler({ buffer: guitar, regions: sprites.guitar.regions, release: 0.12, brightness: { low: 1800, high: 8000 } }).connect(guitarTone);
-      this.drums = new DrumKit(channels.drums);
-      this.drums.load(drums, sprites.drums.regions, sprites.drums.kit);
-      this.click = new Tone.Synth({
-        oscillator: { type: "triangle" },
-        envelope: { attack: 0.001, decay: 0.05, sustain: 0, release: 0.02 },
-      }).connect(channels.metronome);
+      this.voices = buildVoices(await files, channels);
       Tone.getTransport().on("loop", () => this.later(() => this.onLoop(), 0));
       await Tone.loaded();
     })();
@@ -258,22 +322,15 @@ export class Player {
 
   /** The master gain, compressor, room and channels: built once, so a load tried again doesn't build a second set. */
   private buildMixer() {
-    // Master mute and volume are the last stage, so tools can still listen just before it.
-    this.master = new Tone.Gain(this.muted ? 0 : this.masterLevel).toDestination();
-    const out = new Tone.Compressor({ threshold: -14, ratio: 1.8, attack: 0.01, release: 0.2 }).connect(this.master);
-    if (import.meta.env.DEV) (window as unknown as { __jazzStand: unknown }).__jazzStand = { preMute: out, Tone, player: this };
-    // The room is a send: every channel goes to the compressor dry, and a share of it (`ROOM_SEND`) through a
-    // high-pass to a fully wet reverb, so the bass and the low end of the kick and piano stay clean (before,
-    // the whole band went through the reverb at 16% wet, the bass's 40 to 110 Hz smeared with the rest).
-    const room = new Tone.Reverb({ decay: 1.4, preDelay: 0.01, wet: 1 }).connect(out);
-    const send = new Tone.Filter({ type: "highpass", frequency: ROOM_HIGHPASS, rolloff: -12 }).connect(room);
-    const channels = {} as Record<Mixable, Tone.Channel>;
-    for (const [name, c] of Object.entries(CHANNELS)) {
-      const channel = new Tone.Channel(c).connect(out);
-      channel.connect(new Tone.Gain(ROOM_SEND[name as Mixable]).connect(send));
-      channels[name as Mixable] = channel;
-    }
-    this.channels = channels;
+    const desk = buildDesk(this.muted ? 0 : this.masterLevel);
+    this.master = desk.master;
+    if (import.meta.env.DEV) (window as unknown as { __jazzStand: unknown }).__jazzStand = { preMute: desk.out, Tone, player: this };
+    this.channels = desk.channels;
+  }
+
+  /** The decoded sample files (fetched once, as `preload` does), for the offline render. */
+  files(): Promise<Record<SpriteName, Tone.ToneAudioBuffer>> {
+    return this.fetchSprites();
   }
 
   /** What's playing, for the dev tools (scripts/record-site.js). */
@@ -473,7 +530,7 @@ export class Player {
     // Swapped in place: the old clock still ticks and draws up to the swap's beat.
     if (this.from && run.generation === this.from.generation && time < this.from.time) return;
     if (mark.click && (mark.countIn || (this.metronomeOn && clicksOn(this.clickMode, mark.beat, schedule.beatsPerBar)))) {
-      this.click.triggerAttackRelease(mark.beat === 0 ? "E6" : "A5", 0.03, time, mark.beat === 0 ? 0.9 : 0.55);
+      if (this.voices) clickAt(this.voices.click, time, mark.beat === 0);
     }
     const origin = run.origin;
     Tone.getDraw().schedule(() => {
@@ -551,12 +608,9 @@ export class Player {
 
   /** Fade out whatever is sounding (or about to) at `at`, over `fade` seconds: quickly but not as a click, unless the song is ending. */
   private releaseAll(fade = FADE, at?: number) {
-    this.piano?.releaseAll(fade, at);
-    this.bass?.releaseAll(fade, at);
-    this.guitar?.releaseAll(fade, at);
-    this.melody?.releaseAll(fade, at);
-    this.left?.releaseAll(fade, at);
-    this.drums?.stopAll(fade, at);
+    if (!this.voices) return;
+    for (const sampler of Object.values(this.voices.samplers)) sampler.releaseAll(fade, at);
+    this.voices.drums.stopAll(fade, at);
   }
 
   private playNote(time: number, e: NoteEvent, generation: number) {
@@ -564,20 +618,8 @@ export class Player {
     const cut = this.cut && generation < this.cut.generation ? this.cut.time : null;
     if (cut !== null && time >= cut) return;
     if (this.from && generation === this.from.generation && time < this.from.time) return;
-    if (e.track === "drums" && e.drum) this.drums.play(e.drum, time, e.velocity, e.gain, cut ?? undefined);
-    else if (e.notes) {
-      const duration = Tone.Time(ticks(e.duration)).toSeconds();
-      const instrument = e.track === "piano" ? this.piano : e.track === "guitar" ? this.guitar : e.track === "melody" ? this.melody : e.track === "left" ? this.left : this.bass;
-      e.notes.forEach((n, i) => {
-        // Guitar strum: low string first, a few milliseconds apart, on top of any chord offsets.
-        const strum = e.track === "guitar" ? (e.offsets ? 0 : i * 0.008) : 0;
-        const velocity = e.velocity * (e.levels?.[i] ?? 1) * (e.track === "guitar" && !e.levels ? 1 - i * 0.04 : 1);
-        const at = time + (e.offsets?.[i] ?? 0) + strum;
-        if (cut !== null && at >= cut) return;
-        if (cut !== null && at + duration > cut) instrument.triggerAttackRelease(n, cut - at, at, velocity, FADE, e.gain);
-        else instrument.triggerAttackRelease(n, duration, at, velocity, e.release, e.gain);
-      });
-    }
+    if (!this.voices) return;
+    strike(this.voices, e, time, Tone.Time(ticks(e.duration)).toSeconds(), cut);
   }
 
   /** Start from the top of a schedule (the one set already when none is given). */
@@ -634,8 +676,7 @@ export class Player {
   setVolume(track: Mixable, level: number) {
     this.levels[track] = level;
     if (!this.channels) return;
-    const style = track === "metronome" ? 0 : (this.styleMix[track] ?? 0);
-    this.channels[track].volume.value = level <= 0 || this.mutes[track] ? -Infinity : CHANNELS[track].volume + style + Tone.gainToDb(level);
+    this.channels[track].volume.value = channelDb(track, level, this.mutes[track], this.styleMix);
   }
 
   /** Silence everything without stopping (the band keeps its place). */

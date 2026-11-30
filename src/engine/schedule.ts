@@ -2,6 +2,7 @@ import { barLength, isMinorKey, keyPitchClass, spellingPc } from "../chart/chord
 import type { Chart } from "../chart/types";
 import { STYLES } from "../styles";
 import type { Feel, NoteEvent, Style, Track, Variation } from "../styles/types";
+import { chartGuide, guideEvents } from "./guide";
 import { fitUnderMelody, melodyEvents, melodySwing, type MelodyMode, type MelodyNote } from "./melody";
 import { inSpan, partEvents, performanceEvents, recordParts, type Performance } from "./performance";
 import { applyTrading, markTrading, type TradeMode } from "./trading";
@@ -69,6 +70,8 @@ export interface PlaybackOptions {
    * `drums`) over those bars in place of the band's, each part the performance holds.
    */
   performance?: { data: Performance; timing: "played" | "written"; dynamics: "played" | "even"; leftHand: boolean; band?: boolean };
+  /** The band's piano plays the guide-tone line (`guideEvents`) on its own track, the comping stepping under it. */
+  guide?: boolean;
 }
 
 /** One beat on the clock, for the metronome and the playhead. */
@@ -250,6 +253,7 @@ export function buildSchedule(chart: Chart, style: Style, opts: PlaybackOptions)
     events = events.filter((e) => !(record as string[]).includes(e.track) || !solo(barAtBeat(bars, e.time + 0.12)));
     events = [...events, ...record.flatMap((p) => partEvents(chart, bars, perf!.data, solo, p))].sort((a, b) => a.time - b.time);
   }
+  const tune: NoteEvent[] = [];
   if (melody) {
     // The head choruses are the first and, when the song ends, the last (as `playOrder` has it). A looped
     // section or range plays the melody on every pass, since looping a section is how the head is learned.
@@ -261,16 +265,18 @@ export function buildSchedule(chart: Chart, style: Style, opts: PlaybackOptions)
     const played = perf?.timing === "played";
     const written = melodyEvents(chart, bars, melody.measures, (b) => plays(b) && !(played && solo(b)), { swing: (b) => melodySwing(b.style ?? style.id, tempo), bpm: tempo });
     const performed = played ? performanceEvents(chart, bars, perf!.data, (b) => plays(b) && solo(b), { hands: ["rh"], dynamics: perf!.dynamics }) : [];
-    const tune = [...written, ...performed];
-    // The comping steps under the melody wherever both sound.
-    events = [...fitUnderMelody(events, tune), ...tune].sort((a, b) => a.time - b.time);
+    tune.push(...written, ...performed);
   }
+  // The guide-tone line: the chart's line (what the chart prints), moved into each bar's key.
+  const line = opts.guide ? guideEvents(bars, chartGuide(chart), beatsPerBar) : [];
+  // The comping steps under the melody and the guide tones wherever they sound.
+  if (tune.length || line.length) events = [...fitUnderMelody(events, [...tune, ...line]), ...tune, ...line].sort((a, b) => a.time - b.time);
   if (perf?.leftHand) {
     const left = performanceEvents(chart, bars, perf.data, solo, { hands: ["lh"], dynamics: perf.dynamics });
     events = [...events, ...left].sort((a, b) => a.time - b.time);
   }
   events = holdFinalChord(events, bars, totalBeats, tempo);
-  const parts: Track[] = [...band, ...(melody ? (["melody"] as const) : []), ...(perf?.leftHand ? (["left"] as const) : [])];
+  const parts: Track[] = [...band, ...(melody ? (["melody"] as const) : []), ...(perf?.leftHand ? (["left"] as const) : []), ...(opts.guide ? (["guide"] as const) : [])];
   return { bars, events, beats, totalBeats, beatsPerBar, loop, passes, cycle, mix: mixFor(chart, style), band: parts };
 }
 
@@ -329,7 +335,7 @@ export function ritardAt(r: Ritard, bpm: number, beat: number): { bpm: number; s
 }
 
 /** The parts whose last chord is held under the final ring (the drums ring by themselves). */
-const HELD: Track[] = ["piano", "guitar", "bass"];
+const HELD: Track[] = ["piano", "guitar", "bass", "guide"];
 
 /**
  * The styles write the final chord's length in beats, which at a fast tempo (or for a short final bass

@@ -96,6 +96,8 @@ export class DrumKit {
   private layers = new Map<DrumSound, Take[][]>();
   private last = new Map<DrumSound, number>();
   private playing = new Set<{ amp: GainNode; start: number }>();
+  /** In an offline render, hits that have ended by the time given, waiting for `prune`. */
+  private ended: { end: number; amp: GainNode }[] = [];
 
   constructor(private output: Tone.ToneAudioNode) {}
 
@@ -141,11 +143,21 @@ export class DrumKit {
     this.playing.add(hit);
     source.onended = () => {
       this.playing.delete(hit);
-      amp.disconnect();
-      source.dispose();
+      // In an offline render this comes before the audio is rendered (see `SpriteSampler.prune`): the hit stays
+      // connected until the render has passed its end.
+      if (source.context.isOffline) this.ended.push({ end: time + (take.length ?? take.buffer.duration) + 0.05, amp });
+      else {
+        amp.disconnect();
+        source.dispose();
+      }
     };
     source.start(time, take.offset, take.length, gain * TRIM[sound] * (0.45 + 0.55 * v));
     if (until !== undefined) fadeVoice(amp, time, until, 0.08);
+  }
+
+  /** In an offline render, disconnect the hits that have rung out by `at` (seconds). */
+  prune(at: number) {
+    this.ended = this.ended.filter((h) => (h.end <= at ? (h.amp.disconnect(), false) : true));
   }
 
   /** Fade out every hit sounding at `at` (ride, crash and brush tails) over `fade` seconds; one queued to start later never sounds. */

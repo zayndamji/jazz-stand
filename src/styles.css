@@ -391,6 +391,35 @@ input:disabled {
   white-space: nowrap;
 }
 
+/* The guide-tone line: a note name and which chord tone it is, under each chord; the sounding one in the accent. */
+.chord-guide,
+.sheet-guide {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+  white-space: nowrap;
+  line-height: 1;
+}
+
+.guide-role {
+  margin-left: 3px;
+  font-size: 10px;
+  font-weight: 400;
+}
+
+.bar.active:not(.split) .chord-guide,
+.bar.active .chord.sounding .chord-guide,
+.sheet-guide.sounding {
+  color: var(--accent);
+}
+
+.sheet-guide {
+  position: absolute;
+  transform: translateY(-50%);
+  font-family: var(--music-font);
+  pointer-events: none;
+}
+
 .simile {
   width: 22px;
   height: 22px;
@@ -489,6 +518,111 @@ input:disabled {
   color: var(--bar-ink);
   border-top: 1px solid var(--line);
   padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Chord tones and scales for the chord sounding and the next, above the progress line: a keyboard each. */
+.hints {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 8px max(24px, env(safe-area-inset-right)) 8px max(24px, env(safe-area-inset-left));
+  border-bottom: 1px solid var(--line);
+  color: var(--bar-muted);
+  font-size: 13px;
+}
+
+.hint-column {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.hint-column + .hint-column {
+  border-left: 1px solid var(--line);
+  padding-left: 24px;
+}
+
+.hint-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  order: 2;
+}
+
+.hint-label {
+  font-size: 12px;
+}
+
+.hint-chord {
+  color: var(--bar-ink);
+  font-family: var(--music-font);
+  white-space: nowrap;
+  line-height: 1.1;
+}
+
+.hint-chord .chord-root {
+  font-size: 20px;
+}
+
+.hint-chord .chord-quality {
+  font-size: 12px;
+  vertical-align: 7px;
+}
+
+.hint-chord .chord-bass {
+  font-size: 15px;
+}
+
+.hint-scale {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hint-keyboard {
+  flex: none;
+  height: 64px;
+  width: auto;
+}
+
+.key-white {
+  fill: #fff;
+  stroke: var(--control-line);
+}
+
+.key-black {
+  fill: var(--ink);
+}
+
+.key-tone {
+  fill: var(--ink);
+}
+
+.key-root {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.4;
+}
+
+.key-scale {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.3;
+}
+
+.key-tone.on-black,
+.key-root.on-black,
+.key-scale.on-black {
+  fill: none;
+  stroke: #fff;
+}
+
+.key-tone.on-black {
+  fill: #fff;
 }
 
 .progress {
@@ -799,6 +933,7 @@ input:disabled {
 }
 
 .settings-group + .settings-group,
+.settings > .export-row,
 .settings > .quiet-row {
   padding-top: 16px;
   border-top: 1px solid var(--line);
@@ -846,6 +981,35 @@ input:disabled {
   border: 1px solid var(--control-line);
   border-radius: 4px;
   background: var(--bg);
+}
+
+/* Export: two buttons in one bordered control, like the Transpose stepper. */
+.export-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border: 1px solid var(--control-line);
+  border-radius: 4px;
+  background: var(--bg);
+}
+
+.export-buttons button {
+  padding: 4px 8px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+}
+
+.export-buttons button + button {
+  border-left: 1px solid var(--line);
+}
+
+.export-buttons button:hover:not(:disabled) {
+  background: var(--bar-control);
+}
+
+.export-buttons button:disabled {
+  color: var(--muted);
 }
 
 .stepper button {
@@ -1296,5 +1460,46 @@ kbd {
   }
   .bar.section-end {
     padding-right: 8px;
+  }
+}
+/* A phone: the chord and scale above a smaller keyboard, the two columns side by side. */
+@media (max-width: 760px) {
+  .hints {
+    gap: 12px;
+    padding: 6px max(16px, env(safe-area-inset-right)) 6px max(16px, env(safe-area-inset-left));
+  }
+  .hint-column {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+  .hint-column + .hint-column {
+    padding-left: 12px;
+  }
+  .hint-head {
+    order: 0;
+    flex-direction: row;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0 8px;
+    max-width: 100%;
+  }
+  .hint-chord .chord-root {
+    font-size: 17px;
+  }
+  .hint-scale {
+    font-size: 12px;
+  }
+  .chord-guide,
+  .sheet-guide {
+    font-size: 11px;
+  }
+  .guide-role {
+    font-size: 9px;
+  }
+  .hint-keyboard {
+    width: 100%;
+    max-width: 132px;
+    height: auto;
   }
 }
