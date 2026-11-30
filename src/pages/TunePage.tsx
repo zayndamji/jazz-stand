@@ -1272,6 +1272,13 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
     </div>
   );
 
+
+  // The lead sheet stays laid out once it has been shown (hidden under the chord chart), so switching back doesn't
+  // read and engrave the score again.
+  const showSheet = view === "sheet" && headAvailable;
+  const sheetSeen = useRef(false);
+  if (showSheet) sheetSeen.current = true;
+  const sheetMounted = headAvailable && sheetSeen.current;
   return (
     <div className="app">
       <a
@@ -1326,20 +1333,23 @@ export function TunePage({ chart, link = {} }: { chart: Chart; /** Settings from
       </p>
 
       <main className={`view view-${view}`}>
-        {view === "sheet" && headAvailable ? (
-          <LeadSheet
-            chartId={chart.id}
-            shift={shift}
-            bar={sheetBar}
-            cue={cueSheetBar}
-            loopBars={loopSheetBars}
-            hideChords={chordsHidden}
-            barNumber={sheetNumber}
-            barName={sheetName}
-            onBar={onSheetBar}
-            onRange={onSheetRange}
-          />
-        ) : (
+        {sheetMounted && (
+          <div hidden={!showSheet}>
+            <LeadSheet
+              chartId={chart.id}
+              shift={shift}
+              bar={sheetBar}
+              cue={cueSheetBar}
+              loopBars={loopSheetBars}
+              hideChords={chordsHidden}
+              barNumber={sheetNumber}
+              barName={sheetName}
+              onBar={onSheetBar}
+              onRange={onSheetRange}
+            />
+          </div>
+        )}
+        {!showSheet && (
           <ChordGrid
             chart={chart}
             shift={shift}

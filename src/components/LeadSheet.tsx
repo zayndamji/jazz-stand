@@ -112,13 +112,23 @@ export function LeadSheet({ chartId, shift, bar, cue, loopBars, hideChords = fal
   hide.current = hideChords;
   const numberOf = useRef(barNumber);
   numberOf.current = barNumber;
+  /** The width the page was last laid out at, and whether a change is waiting while the sheet is hidden. */
+  const drawnWidth = useRef(0);
+  const pending = useRef(false);
 
   const draw = () => {
     const o = osmd.current;
     if (!o || !host.current) return;
+    const width = host.current.clientWidth;
+    // Hidden (the chord chart is showing): lay it out when it shows again.
+    if (width === 0) {
+      pending.current = true;
+      return;
+    }
+    pending.current = false;
+    drawnWidth.current = width;
     o.EngravingRules.RenderChordSymbols = !hide.current;
     const ink = cssVar("--ink");
-    const width = host.current.clientWidth;
     // Four bars per line as printed (the file's line breaks); on a phone OSMD fits
     // as many bars as there's room for, so chords and notes don't collide.
     o.setOptions({ defaultColorMusic: ink, defaultColorLabel: ink, defaultColorTitle: ink });
@@ -153,10 +163,19 @@ export function LeadSheet({ chartId, shift, bar, cue, loopBars, hideChords = fal
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const xml = await loadHead(chartId);
-      if (!xml || !host.current) return;
-      const { OpenSheetMusicDisplay, TransposeCalculator, ChordSymbolEnum } = await import("opensheetmusicdisplay");
-      if (cancelled || !host.current) return;
+      let xml: string | null;
+      let lib: typeof import("opensheetmusicdisplay");
+      try {
+        xml = await loadHead(chartId);
+        lib = await import("opensheetmusicdisplay");
+      } catch (e) {
+        // The file or the notation code didn't load (offline before it was kept, or an old tab after a new version).
+        console.error(e);
+        if (!cancelled) setError("Couldn't load the lead sheet. Reload the page to try again.");
+        return;
+      }
+      if (!xml || cancelled || !host.current) return;
+      const { OpenSheetMusicDisplay, TransposeCalculator, ChordSymbolEnum } = lib;
       const o = new OpenSheetMusicDisplay(host.current, {
         backend: "svg",
         autoResize: false,
@@ -189,8 +208,13 @@ export function LeadSheet({ chartId, shift, bar, cue, loopBars, hideChords = fal
       try {
         await o.load(xml);
       } catch (e) {
-        setError("Couldn't read the lead sheet file.");
+        if (!cancelled) setError("Couldn't read the lead sheet file.");
         console.error(e);
+        return;
+      }
+      // Left while it loaded: this sheet isn't the page's any more.
+      if (cancelled) {
+        o.clear();
         return;
       }
       osmd.current = o;
@@ -208,7 +232,7 @@ export function LeadSheet({ chartId, shift, bar, cue, loopBars, hideChords = fal
     const o = osmd.current;
     if (!ready || !o) return;
     o.Sheet.Transpose = shift;
-    o.updateGraphic();
+    // draw() lays the transposed sheet out (its updateGraphic).
     draw();
   }, [ready, shift]);
 
@@ -217,14 +241,12 @@ export function LeadSheet({ chartId, shift, bar, cue, loopBars, hideChords = fal
     if (ready && osmd.current) draw();
   }, [hideChords]);
 
-  // Redraw when the width changes.
+  // Redraw when the width changes, or when it shows again after a change made while it was hidden.
   useEffect(() => {
     if (!ready || !host.current) return;
-    let width = host.current.clientWidth;
     const observer = new ResizeObserver(() => {
       const w = host.current?.clientWidth ?? 0;
-      if (Math.abs(w - width) < 8) return;
-      width = w;
+      if (w === 0 || (!pending.current && Math.abs(w - drawnWidth.current) < 8)) return;
       draw();
     });
     observer.observe(host.current);
