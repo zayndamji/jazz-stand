@@ -7,6 +7,35 @@ export function loadSprite(url: string): Promise<Tone.ToneAudioBuffer> {
   return Tone.ToneAudioBuffer.load(url).then((audio) => new Tone.ToneAudioBuffer(audio));
 }
 
+/**
+ * Seconds of the grid every scheduled time is put on (`snapTime`), counted from the Transport's start. Tone hands a
+ * note its time from its clock's ticks, stepping tick by tick from the start of each clock window, so the same note's
+ * time came out a few last-digit roundings apart on the page and in an offline render (their windows differ). Where a
+ * time fell on a frame boundary (a take started on a frame, a beat on a whole frame), that decided which frame a gain
+ * step landed on, and one sample differed. On the grid both get the very same number, and every take the same times
+ * from its start. The step is no whole or simple fraction of a frame (root 2 tenths of a millisecond), and the points
+ * sit a quarter step after each multiple of it, so none lies near a frame boundary, where a rounding could still tip
+ * it (a note right on the Transport's start, a whole frame, was one); 0.07 ms at most moves nothing anyone hears.
+ */
+export const TIME_GRID = Math.SQRT2 * 1e-4;
+
+/** Where the grid points sit in each step: a quarter after its start, so a time on the start itself is a quarter step from a rounding edge. */
+const GRID_PHASE = 0.25;
+
+/** Each Tone context's Transport start (`setTimeOrigin`): where its grid is counted from. */
+const origins = new WeakMap<object, number>();
+
+/** The Transport of `context` started at `time` (the player tells it on Tone's "start" event). */
+export function setTimeOrigin(context: object, time: number) {
+  origins.set(context, time);
+}
+
+/** `time` on the `TIME_GRID` from the Transport's start in `context` (Tone's current one by default). */
+export function snapTime(time: number, context: object = Tone.getContext()): number {
+  const origin = origins.get(context) ?? 0;
+  return origin + (Math.round((time - origin) / TIME_GRID - GRID_PHASE) + GRID_PHASE) * TIME_GRID;
+}
+
 const SEMITONE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 } as const;
 
 /** "D#3" to MIDI 51 (C4 = 60). */
@@ -132,6 +161,7 @@ export class SpriteSampler {
    * scales the level and leaves the velocity's brightness alone.
    */
   triggerAttackRelease(midi: number, duration: number, time: number, velocity = 1, release = this.options.release, gain = 1) {
+    time = snapTime(time);
     const { midi: sampled, rate } = pickSample(midi, this.names);
     const region = this.byMidi.get(sampled)!;
     const { offset, maxLen } = voiceSpan(region, rate);
@@ -160,7 +190,7 @@ export class SpriteSampler {
     // region fades out over `CLAMP_FADE` before the region ends (about 2.7 s into a bass note).
     const { hold, fade } = noteSpan(duration, maxLen, release);
     source.fadeOut = fade;
-    source.stop(time + hold);
+    source.stop(snapTime(time + hold));
 
     const voice: Voice = { source, amp, start: time };
     this.voices.add(voice);

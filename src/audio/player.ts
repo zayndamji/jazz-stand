@@ -4,7 +4,7 @@ import { beatAfter, byTime, firstAtOrAfter, marksByBeat } from "./feed";
 import { clicksOn, ringSeconds, ritardAt, ritardFor, type BeatMark, type ClickMode, type Schedule } from "../engine/schedule";
 import type { NoteEvent, Track } from "../styles/types";
 import { DrumKit } from "./drumkit";
-import { SpriteSampler, loadSprite } from "./sprite";
+import { SpriteSampler, loadSprite, setTimeOrigin, snapTime, whenRendered } from "./sprite";
 import { roomImpulse } from "./room";
 import { seededRandom } from "../styles/random";
 import sprites from "./sprites.json";
@@ -126,6 +126,44 @@ export function swappedIn(schedule: Schedule, at: number): Schedule {
 }
 
 /**
+ * The metronome's click: a triangle through one amplitude envelope, as Tone.Synth plays it, but with each click's own
+ * oscillator at its pitch outright. Chrome renders an oscillator whose frequency comes in from a connected signal (as
+ * Tone.Synth's does) differently with where in the context it plays (the same click came out -17 to -29 dB apart on
+ * the page and in an offline render, or after the page had clicked before); with the pitch set on the oscillator
+ * itself, it is the same click wherever it falls.
+ */
+export class Click {
+  private readonly envelope: Tone.AmplitudeEnvelope;
+
+  constructor() {
+    this.envelope = new Tone.AmplitudeEnvelope({ attack: 0.001, decay: 0.05, sustain: 0, release: 0.02 });
+  }
+
+  connect(node: Tone.InputNode): this {
+    this.envelope.connect(node);
+    return this;
+  }
+
+  /** A click of `note` (a pitch name, as Tone.Synth takes it) held `duration` seconds from `time`, at `velocity`. */
+  triggerAttackRelease(note: string, duration: number, time: number, velocity: number) {
+    const context = Tone.getContext();
+    const oscillator = context.createOscillator();
+    oscillator.type = "triangle";
+    oscillator.frequency.setValueAtTime(Tone.Frequency(note).toFrequency(), 0);
+    Tone.connect(oscillator, this.envelope);
+    oscillator.start(time);
+    oscillator.stop(time + duration + 0.1);
+    oscillator.onended = () => whenRendered(context, () => oscillator.disconnect());
+    this.envelope.triggerAttackRelease(duration, time, velocity);
+  }
+}
+
+/** The click on a beat: higher on the downbeat. */
+export function clickAt(click: Click, time: number, downbeat: boolean) {
+  click.triggerAttackRelease(downbeat ? "E6" : "A5", 0.03, snapTime(time), downbeat ? 0.9 : 0.55);
+}
+
+/**
  * Plays a Schedule with Tone.js. All times are in beats on the Transport, so
  * tempo changes take effect right away, even while playing.
  */
@@ -161,7 +199,7 @@ export class Player {
   private melody!: SpriteSampler;
   private left!: SpriteSampler;
   private drums!: DrumKit;
-  private click!: Tone.Synth;
+  private click!: Click;
   /** What's playing: the schedule, its beat clock and the notes handed to Tone so far (`feed.ts`). */
   private run: Run | null = null;
   private endId: number | null = null;
@@ -280,11 +318,11 @@ export class Player {
     this.guitar = new SpriteSampler({ buffer: guitar, regions: sprites.guitar.regions, release: 0.12, brightness: { low: 1800, high: 8000 } }).connect(guitarTone);
     this.drums = new DrumKit(channels.drums);
     this.drums.load(drums, sprites.drums.regions, sprites.drums.kit);
-    this.click = new Tone.Synth({
-      oscillator: { type: "triangle" },
-      envelope: { attack: 0.001, decay: 0.05, sustain: 0, release: 0.02 },
-    }).connect(channels.metronome);
+    this.click = new Click().connect(channels.metronome);
     Tone.getTransport().on("loop", () => this.later(() => this.onLoop(), 0));
+    // The grid the instruments put their times on is counted from the Transport's start (`snapTime`).
+    const context = Tone.getContext();
+    Tone.getTransport().on("start", (time: number) => setTimeOrigin(context, time));
   }
 
   /** The decoded sample files, for an offline render on the same audio (`offline.ts`). */
@@ -532,7 +570,7 @@ export class Player {
     // Swapped in place: the old clock still ticks and draws up to the swap's beat.
     if (this.from && run.generation === this.from.generation && time < this.from.time) return;
     if (mark.click && (mark.countIn || (this.metronomeOn && clicksOn(this.clickMode, mark.beat, schedule.beatsPerBar)))) {
-      this.click.triggerAttackRelease(mark.beat === 0 ? "E6" : "A5", 0.03, time, mark.beat === 0 ? 0.9 : 0.55);
+      clickAt(this.click, time, mark.beat === 0);
     }
     const origin = run.origin;
     Tone.getDraw().schedule(() => {

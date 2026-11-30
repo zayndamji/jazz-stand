@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CLAMP_FADE, fadeVoice, noteSpan, noteToMidi, pickSample, voiceSpan } from "./sprite";
+import { CLAMP_FADE, fadeVoice, noteSpan, noteToMidi, pickSample, setTimeOrigin, snapTime, TIME_GRID, voiceSpan } from "./sprite";
 import sprites from "./sprites.json";
 
 describe("pickSample", () => {
@@ -122,5 +122,43 @@ describe("fadeVoice", () => {
     const { node, calls } = amp();
     fadeVoice(node, 2.05, 2, 0.1);
     expect(calls).toEqual(["cancel 2", "set 0 2"]);
+  });
+});
+
+describe("snapTime", () => {
+  const context = {};
+  it("gives the same number for times a few roundings apart, and moves a time by at most half the grid", () => {
+    // A take started on a frame, and a beat on a whole frame: the case where the paths' roundings mattered.
+    const start = 348607 / 44100;
+    setTimeOrigin(context, start);
+    for (const beat of [0, 0.375, 56.25, 91.7008]) {
+      // Beat 0 is the Transport's start itself, on a frame.
+      const t = start + beat;
+      const a = snapTime(t, context);
+      for (const noise of [-1e-12, -3e-14, 3e-14, 1e-12]) expect(snapTime(t + noise, context)).toBe(a);
+      expect(Math.abs(a - t)).toBeLessThanOrEqual(TIME_GRID / 2 + 1e-12);
+    }
+  });
+
+  it("puts a note the same distance from the Transport's start in every take", () => {
+    const other = {};
+    setTimeOrigin(context, 348607 / 44100);
+    setTimeOrigin(other, 0.05);
+    for (const beat of [0.375, 56.25, 91.7008]) {
+      expect(snapTime(348607 / 44100 + beat, context) - 348607 / 44100).toBeCloseTo(snapTime(0.05 + beat, other) - 0.05, 9);
+    }
+  });
+
+  it("keeps grid points away from frame boundaries", () => {
+    // Ten minutes of grid points at 44.1 and 48 kHz: none within 1e-8 of a frame of a whole frame (the closest is
+    // about 2e-8), well clear of the roundings left once times are on the grid (adding the start: about 5e-10).
+    for (const rate of [44100, 48000]) {
+      let closest = 1;
+      for (let m = 0; m < 600 / TIME_GRID; m++) {
+        const frames = (snapTime(m * TIME_GRID, {}) ) * rate;
+        closest = Math.min(closest, Math.abs(frames - Math.round(frames)));
+      }
+      expect(closest).toBeGreaterThan(1e-8);
+    }
   });
 });

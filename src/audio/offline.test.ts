@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { songSeconds } from "./offline";
+import { clockTicks, defaultStart, songSeconds } from "./offline";
 import { END_FADE } from "./player";
 import { buildSchedule, ringSeconds, ritardFor } from "../engine/schedule";
 import { STYLES } from "../styles";
@@ -34,5 +34,35 @@ describe("songSeconds", () => {
   it("is null for a schedule that never ends by itself", () => {
     expect(songSeconds(buildSchedule(swingForm, STYLES.swing, { ...options, choruses: "loop" }), 140)).toBeNull();
     expect(songSeconds(buildSchedule(swingForm, STYLES.swing, { ...options, loopSection: 0 }), 140)).toBeNull();
+  });
+});
+
+describe("clockTicks", () => {
+  it("ticks on every render quantum once, through one tick past each chunk's end", () => {
+    const chunk = 128 * 64;
+    let next = 0;
+    const all: number[] = [];
+    for (let end = chunk; end <= 40 * chunk; end += chunk) {
+      const ticks = clockTicks(next, end);
+      // Every note up to the chunk's end is handed over before it renders, whatever the frame count.
+      expect(ticks.at(-1)).toBe(end + 128);
+      all.push(...ticks);
+      next = ticks.at(-1)! + 128;
+    }
+    expect(all).toEqual(Array.from({ length: all.length }, (_, i) => i * 128));
+  });
+});
+
+describe("defaultStart", () => {
+  it("is about a second in, on the frame of a quantum a Play on the page starts on", () => {
+    for (const [rate, lookAhead] of [[44100, 0.1], [44100, 0.5], [48000, 0.1]] as const) {
+      const start = defaultStart(rate, lookAhead);
+      // A Play: the audio clock (a quantum's first frame) plus the lookahead plus 0.05.
+      const page = 4096 * (128 / rate) + lookAhead + 0.05;
+      const phase = (t: number) => ((t * rate) % 128 + 128) % 128;
+      expect(phase(start)).toBeCloseTo(phase(page), 6);
+      expect(start).toBeGreaterThanOrEqual(1);
+      expect(start).toBeLessThan(1 + 128 / rate);
+    }
   });
 });

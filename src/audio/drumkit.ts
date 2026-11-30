@@ -1,6 +1,6 @@
 import * as Tone from "tone";
 import type { DrumSound } from "../styles/types";
-import { fadeVoice, whenRendered, type Regions } from "./sprite";
+import { fadeVoice, snapTime, whenRendered, type Regions } from "./sprite";
 
 /**
  * Sampled acoustic kit (Virtuosity Drums, CC0), all in one file. The kit table in
@@ -129,6 +129,8 @@ export class DrumKit {
    * last crash to ring out before it fades the band at the end of a song (`ringSeconds` in schedule.ts).
    */
   play(sound: DrumSound, time: number, velocity: number, gain = 1, until?: number) {
+    time = snapTime(time);
+    if (until !== undefined) until = snapTime(until);
     const layers = this.layers.get(sound);
     if (!layers?.length) return;
     const v = Math.min(1, Math.max(0, velocity));

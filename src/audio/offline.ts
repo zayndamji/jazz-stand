@@ -20,8 +20,36 @@ import { ringSeconds, ritardAt, ritardFor, type Schedule } from "../engine/sched
 /** Frames rendered between two runs of the clock (64 render quanta, about 0.2 s: from about 0.3 s up, the longer graph renders more slowly). */
 const CHUNK = 128 * 64;
 
-/** Seconds the Transport starts after the context does, as `Player.play` starts it ("+0.05"). */
-const START = 0.05;
+/**
+ * The frames Tone's clock ticks on so that every note up to frame `to` has been handed over: from `next` (the first
+ * tick not yet run) in steps of a render quantum, through one tick past `to` (a tick hands over the notes from the
+ * clock's last update up to it, so the tick on `to` itself might leave a note exactly there for the next).
+ * Whole frames, not a running sum of seconds: the sum drifted, and when it put the last tick a hair past a chunk's
+ * end, that tick's notes (up to 2.9 ms of them) were handed over after the chunk had rendered, and started late.
+ */
+export function clockTicks(next: number, to: number): number[] {
+  const ticks: number[] = [];
+  for (let tick = next; tick <= to + 128; tick += 128) ticks.push(tick);
+  return ticks;
+}
+
+/** Seconds after Tone's now that `Player.play` starts the Transport ("+0.05"). */
+const PLAY_DELAY = 0.05;
+
+/**
+ * Where in the render the Transport starts by default (the files start there): about a second in, on the same frame
+ * of a render quantum as a Play on the page.
+ * - A second, not 0.05 s: the compressor settles from its creation over about its release (0.2 s), and a take
+ *   started 0.05 s in had its first click compressed differently (-22 dB); on the page the mixer has long been running.
+ * - On the page's phase: there Tone starts the Transport `PLAY_DELAY` after its now, the audio clock (on a quantum's
+ *   first frame) plus the lookahead, so every Play starts on the same frame of a quantum; and Chrome's compressor works
+ *   in 32-frame divisions counted from the quanta, so a take on another phase differs where the band is compressed
+ *   (up to -88 dB, at the final hit of a swing take).
+ */
+export function defaultStart(sampleRate: number, lookAhead: number): number {
+  const quantum = 128 / sampleRate;
+  return Math.ceil((1 - lookAhead - PLAY_DELAY) / quantum) * quantum + lookAhead + PLAY_DELAY;
+}
 
 /** Seconds a user's stop fades over (`FADE` in player.ts), and a little air after it. */
 const STOP_FADE = 0.08;
@@ -53,7 +81,7 @@ export interface OfflineOptions {
   sampleRate?: number;
   /**
    * The context time the Transport starts at, to line a render up sample for sample with a real-time take (the same
-   * float as there, so every note lands on the same time). Default 0.05, as a play from a fresh context.
+   * float as there, so every note lands on the same time). Default `defaultStart` (about 1 s, on the page's phase).
    */
   startTime?: number;
   /** Frames rendered between runs of the clock (`CHUNK`, a multiple of 128). */
@@ -73,15 +101,27 @@ export interface OfflineRender {
 
 /** Render `schedule` offline (see the module comment). Nothing on the page is touched; the page's player can be stopped or playing. */
 export async function renderOffline(schedule: Schedule, opts: OfflineOptions): Promise<OfflineRender> {
-  const sampleRate = opts.sampleRate ?? Tone.getContext().sampleRate;
-  const start = opts.startTime ?? START;
+  const page = Tone.getContext();
+  const sampleRate = opts.sampleRate ?? page.sampleRate;
+  // The page's lookahead: where its Play starts the Transport (`defaultStart`), and how far `currentTime` trails the clock (below).
+  const lead = page.lookAhead || 0.1;
+  const start = opts.startTime ?? defaultStart(sampleRate, lead);
   const seconds = opts.seconds ?? songSeconds(schedule, opts.settings.tempo);
   if (seconds === null) throw new Error("a schedule that loops needs `seconds`");
   const chunk = opts.chunkFrames ?? CHUNK;
-  const page = Tone.getContext();
   const native = new OfflineAudioContext(2, Math.ceil((start + seconds + TAIL) * sampleRate), sampleRate);
   const context = new Tone.OfflineContext(native);
   const clock = context as unknown as { _currentTime: number; _duration: number };
+  // Tone's offline context reports its clock as `currentTime` too (no lookahead), and a clock tick hands over a note
+  // at or just after the note's time, so code that starts no earlier than `currentTime` started late there: a
+  // Tone.Source (the click's oscillator, the ConstantSource that sets a voice's filter cutoff, which left the cutoff
+  // at 0 Hz for up to a tick of a note's attack). On the page `currentTime` is a lookahead behind the clock. Do the
+  // same here: `currentTime` trails the clock by the page's lookahead, and the lookahead puts a node's `now()`
+  // (currentTime + lookAhead) back on the clock. The context's own `now()`, which the clock and timeouts run on, stays.
+  // Not clamped at 0: a node's `now()` must stay the clock (clamped, the player's `position = 0` landed after a
+  // Transport started at 0.05, and the whole take came out 50 ms late).
+  context.lookAhead = lead;
+  Object.defineProperty(context, "currentTime", { configurable: true, get: () => clock._currentTime - lead });
   const cleanups: { time: number; run: () => void }[] = [];
   afterRender.set(context, cleanups);
   let clockSeconds = 0;
@@ -96,12 +136,17 @@ export async function renderOffline(schedule: Schedule, opts: OfflineOptions): P
       clockSeconds += (performance.now() - t) / 1000;
     }
   };
-  /** Tone's clock up to `time`, tick by tick as its own offline render runs it (`OfflineContext._renderClock`). */
-  const clockTo = (time: number) => {
-    while (clock._duration - clock._currentTime >= 0 && clock._currentTime <= time) {
+  /** The first frame of Tone's clock not yet ticked on. */
+  let nextTick = 0;
+  /** Tone's clock through frame `frame`, tick by tick as its own offline render runs it (`OfflineContext._renderClock`). */
+  const clockTo = (frame: number) => {
+    for (const tick of clockTicks(nextTick, frame)) {
+      if (tick / sampleRate > clock._duration) break;
+      clock._currentTime = tick / sampleRate;
       context.emit("tick");
-      clock._currentTime += 128 / sampleRate;
+      nextTick = tick + 128;
     }
+    clock._currentTime = nextTick / sampleRate;
   };
   inContext(() => {
     const player = new Player();
@@ -114,14 +159,14 @@ export async function renderOffline(schedule: Schedule, opts: OfflineOptions): P
     const startTransport = transport.start.bind(transport);
     transport.start = ((_time?: Tone.Unit.Time, offset?: Tone.Unit.TransportTime) => startTransport(start, offset)) as typeof transport.start;
     player.play(schedule);
-    clockTo(chunk / sampleRate);
+    clockTo(chunk);
   });
   const t0 = performance.now();
   const step = (frame: number) => {
     if (frame >= native.length) return;
     void native.suspend(frame / sampleRate).then(() => {
       const now = frame / sampleRate;
-      inContext(() => clockTo(now + chunk / sampleRate));
+      inContext(() => clockTo(frame + chunk));
       // Voices whose audio is rendered can go (Tone ended them on its clock, which runs a chunk ahead).
       for (let i = cleanups.length - 1; i >= 0; i--) {
         if (cleanups[i].time > now) continue;

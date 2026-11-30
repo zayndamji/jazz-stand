@@ -59,20 +59,34 @@ window.__checkStatus = "starting";
       log.push(["drums", t(time), sound, velocity, gain ?? null, until === undefined ? null : t(until)]);
       return play(sound, time, velocity, gain, until);
     });
-    wrap(p.click, "triggerAttackRelease", (click) => (note, duration, time, velocity) => {
-      log.push(["click", t(time), note, duration, velocity]);
-      return click(note, duration, time, velocity);
-    });
+  };
+  // The clicks, on the Click class (each click plays in Tone's current context: the page's, or the render's).
+  const { Click } = await import("/src/audio/player.ts");
+  const clickProto = Click.prototype;
+  const clickCall = clickProto.triggerAttackRelease;
+  clickProto.triggerAttackRelease = function (note, duration, time, velocity) {
+    const log = traces.get(Tone.getContext());
+    const s = log === traces.get(page) ? startAt : log?.start;
+    if (log && s !== null && s !== undefined) log.push(["click", time - s, note, duration, velocity]);
+    return clickCall.call(this, note, duration, time, velocity);
   };
   // Every buffer source Tone starts (which sample region, rate, level), in either context.
   // Sources the real-time take started after their time had passed on the audio clock (its main thread was late by
   // more than Tone's lookahead): they sound late there, so the audio differs from the render around them.
   const late = [];
+  // How far ahead of the audio clock the real-time take handed each source over: [seconds into the take, margin].
+  const margins = [];
+  const lateOffline = [];
   const proto = Tone.ToneBufferSource.prototype;
   const startSource = proto.start;
   proto.start = function (time, offset, duration, gain) {
     const log = traces.get(this.context);
-    if (this.context === page && startAt !== null && time < page.rawContext.currentTime) late.push(Number((time - startAt).toFixed(3)));
+    // An offline source started for a time its render has already passed (it starts late there).
+    if (this.context !== page && this.context.isOffline && time < this.context.rawContext.currentTime) lateOffline.push(Number((time - startAt).toFixed(4)));
+    if (this.context === page && startAt !== null) {
+      if (time < page.rawContext.currentTime) late.push(Number((time - startAt).toFixed(3)));
+      margins.push([time - startAt, time - page.rawContext.currentTime]);
+    }
     const s = log === traces.get(page) ? startAt : log?.start;
     log?.push(["source", time - s, this.buffer.duration, offset ?? 0, duration ?? null, gain ?? 1, this.playbackRate.value, this.fadeOut]);
     return startSource.call(this, time, offset, duration, gain);
@@ -85,6 +99,8 @@ window.__checkStatus = "starting";
     const startTransport = transport.start;
     transport.start = function (time, offset) {
       startAt = this.toSeconds(time);
+      // CHECK_START_FRAC: start on this fraction of a frame (0 to 1), so two real-time takes line up sample for sample.
+      if (window.CHECK_START_FRAC !== undefined) startAt = (Math.ceil(startAt * rate) + window.CHECK_START_FRAC) / rate;
       return startTransport.call(this, startAt, offset);
     };
     player.seed = SEED;
@@ -93,16 +109,27 @@ window.__checkStatus = "starting";
     traced(player, page, () => startAt);
     // A lossless capture: blocks of the band before Mute, with the frame each starts on.
     const worklet = `registerProcessor("jazz-capture", class extends AudioWorkletProcessor {
-      constructor() { super(); this.on = true; this.port.onmessage = () => (this.on = false); this.buf = []; this.first = null; }
+      constructor() { super(); this.on = true; this.port.onmessage = () => { this.on = false; if (this.buf.length) this.flush(); }; this.buf = []; this.first = null; this.next = null; this.stale = 0; }
       process(inputs) {
         const input = inputs[0];
         if (!this.on) return false;
         const l = input[0] ?? new Float32Array(128), r = input[1] ?? l;
-        if (this.first === null) this.first = currentFrame;
+        // Where the block goes: Chrome's currentFrame, except that it can read a quantum stale while the page changes
+        // the graph (it is updated only when the audio thread gets the graph lock), which put a block on top of the
+        // last one: a block never goes before the end of the one before. A real skip (process not called) stays a gap.
+        let at = currentFrame;
+        if (this.next !== null && at < this.next) {
+          at = this.next;
+          this.stale++;
+        }
+        if (this.next !== null && at > this.next && this.buf.length) this.flush();
+        if (this.first === null) this.first = at;
+        this.next = at + 128;
         this.buf.push(l.slice(), r.slice());
-        if (this.buf.length >= 64) { this.port.postMessage({ first: this.first, blocks: this.buf }); this.buf = []; this.first = null; }
+        if (this.buf.length >= 128) this.flush();
         return true;
       }
+      flush() { this.port.postMessage({ first: this.first, blocks: this.buf, stale: this.stale }); this.buf = []; this.first = null; }
     });`;
     await page.addAudioWorkletModule(URL.createObjectURL(new Blob([worklet], { type: "text/javascript" })));
     const capture = page.createAudioWorkletNode("jazz-capture", { numberOfInputs: 1, numberOfOutputs: 0, channelCount: 2, channelCountMode: "explicit" });
@@ -162,7 +189,7 @@ window.__checkStatus = "starting";
     const offlineTrace = inTake([...traces.entries()].find(([c]) => c !== page)[1]);
     const realtimeTrace = inTake(traces.get(page));
 
-    if (window.CHECK_KEEP) window.__checkData = { captured, render, startAt, rate };
+    if (window.CHECK_KEEP) window.__checkData = { captured, render, startAt, rate, realtimeTrace, offlineTrace, margins };
     // (a) The traces, entry by entry.
     const same = (a, b) => a.length === b.length && a.every((x, i) => (typeof x === "number" ? Math.abs(x - b[i]) <= 1e-9 : x === b[i]));
     let mismatches = 0;
@@ -213,6 +240,8 @@ window.__checkStatus = "starting";
     const audio = {
       frames: to - from,
       captureGaps: gaps,
+      // Blocks where Chrome's currentFrame disagreed with the capture's own count (read stale; placed by the count).
+      staleFrameReadings: chunks.at(-1)?.stale ?? 0,
       identicalFrames: differing === 0,
       differingSamples: differing,
       maxDiff,
@@ -223,6 +252,26 @@ window.__checkStatus = "starting";
       secondsDiffering: perSecond.map((d, s) => [s, db(d)]).filter(([, d]) => d > -Infinity),
       tenthsDiffering: perTenth.map((d, s) => [s / 10, db(d)]).filter(([, d]) => d > -Infinity).slice(0, 40),
     };
+
+    // (c) The fast take as record-fast.js renders it, from its own start (`defaultStart`: about 1 s, on the frame of a
+    // quantum a Play starts on), against the capture, lined up by the Transport's start: a whole number of quanta
+    // apart, so equal audio is equal frame for frame.
+    status("rendering the fast take");
+    const fastRender = await renderOffline(schedule, { settings, samples: await player.samples(), seed: SEED, seconds });
+    const fastFrom = Math.round(fastRender.start * rate);
+    const wholeFrames = Math.abs(startAt * rate - Math.round(startAt * rate)) < 1e-6 && Math.abs(fastRender.start * rate - fastFrom) < 1e-6;
+    const fastPerSecond = [];
+    let fastMax = 0;
+    for (let c = 0; c < 2; c++) {
+      const fast = fastRender.buffer.getChannelData(c);
+      for (let i = 0; i < to - from && fastFrom + i < fast.length; i++) {
+        const d = Math.abs(captured[c][from + i] - fast[fastFrom + i]);
+        const s = Math.floor(i / rate);
+        fastPerSecond[s] = Math.max(fastPerSecond[s] ?? 0, d);
+        fastMax = Math.max(fastMax, d);
+      }
+    }
+    audio.fastVsCapture = { wholeFrames, maxDiffDb: db(fastMax), secondsDiffering: fastPerSecond.map((d, s) => [s, db(d)]).filter(([, d]) => d > -Infinity) };
 
     // Files for compare_takes.py: the capture and the aligned render through the same encoder, and a fast take.
     status("saving files");
@@ -252,7 +301,7 @@ window.__checkStatus = "starting";
       seed: SEED,
       seconds,
       startAt,
-      events: { realtime: realtimeTrace.length, offline: offlineTrace.length, kinds, mismatches, firstMismatch, maxNumberDiff: maxTime },
+      events: { realtime: realtimeTrace.length, offline: offlineTrace.length, kinds, mismatches, firstMismatch, maxNumberDiff: maxTime, lateOffline: lateOffline.filter((t) => t < seconds) },
       audio,
       offlineSpeed: { wallSeconds: Number(wall.toFixed(2)), timesRealTime: Number((seconds / wall).toFixed(1)) },
       files: { ...files, realtime: realtimeTake.saved, fast: fast.saved },
@@ -263,6 +312,7 @@ window.__checkStatus = "starting";
     proto.start = startSource;
     if (lookAhead !== null) page.lookAhead = lookAhead;
     for (const [obj, key] of wrapped) delete obj[key];
+    clickProto.triggerAttackRelease = clickCall;
     player.seed = null;
   }
 })().then(
