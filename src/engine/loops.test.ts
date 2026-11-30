@@ -200,3 +200,18 @@ describe("the repeating copies are each their own pass", () => {
     for (const r of repeats) expect(Math.abs(20 * Math.log10(r / repeats[0]))).toBeLessThan(1.5);
   });
 });
+
+describe("a loop that starts on a % bar", () => {
+  it("plays the chord the bar carries, in every style", async () => {
+    const { swingForm } = await import("../fixtures");
+    const { STYLES } = await import("../styles");
+    // A1 bar 4 is "%", holding bar 3's D7.
+    const range = { from: form(0, 3), to: form(0, 3) };
+    for (const style of Object.values(STYLES).filter((st) => (st.meters ?? [4]).includes(4))) {
+      const s = buildSchedule(swingForm, style, { ...base, choruses: 1, loopRange: range, start: { ref: form(0, 3), chorus: 1 } });
+      const first = music(s)[0];
+      expect(first.chords[0]?.chord.symbol, style.id).toBe("D7");
+      expect(first.chords[0].attack).toBe(true);
+    }
+  });
+});

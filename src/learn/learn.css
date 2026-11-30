@@ -30,121 +30,86 @@
   font-weight: 650;
 }
 
-/* The chord panel: the chord sounding, what it keeps and moves, the next chord. */
+/* The chord panel: the chord sounding over the next, as two keyboards joined note to note, names beside them. */
 .chord-panel {
   display: grid;
-  gap: 12px;
 }
 
-/* Name, tones and scale on the left, the keyboard on the right. */
-.panel-chord {
+.lead {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px 16px;
+  grid-template-rows: auto auto;
+  gap: 0 16px;
   align-items: start;
 }
 
-.panel-chord > :not(.panel-keyboard) {
-  grid-column: 1;
+.lead-keys {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  width: 200px;
+  height: auto;
 }
 
-.panel-chord-head {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
+.lead.single .lead-keys {
+  grid-row: 1;
 }
 
-.panel-chord-head .hint-label {
-  min-width: 56px;
+.lead.names-only {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Each name sits level with its own keyboard: the chord now at the top, the next one at the bottom. */
+.lead-label {
+  display: grid;
+  gap: 2px;
+}
+
+.lead-label.next {
+  grid-row: 2;
+  align-self: end;
+}
+
+.lead.names-only .lead-label.next {
+  margin-top: 12px;
+}
+
+.panel-label {
   color: var(--muted);
   font-size: 13px;
 }
 
 .panel-name .chord-root {
-  font-size: 28px;
+  font-size: 32px;
 }
 
 .panel-name .chord-quality {
-  font-size: 16px;
-  vertical-align: 11px;
+  font-size: 18px;
+  vertical-align: 13px;
 }
 
 .panel-name .chord-bass {
-  font-size: 21px;
+  font-size: 24px;
 }
 
-.panel-tones {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.panel-name-small .chord-root {
+  font-size: 22px;
 }
 
-.panel-tones li {
-  display: grid;
-  justify-items: center;
-  gap: 2px;
-  min-width: 28px;
-}
-
-.tone-name {
-  font-size: 17px;
-}
-
-.tone-degree {
-  color: var(--muted);
-  font-size: 12px;
-}
-
-/* A tone the chord shares with the one before or after: underlined here, a square on the keyboard. */
-.panel-tones li.kept .tone-name {
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 4px;
-}
-
-.panel-scale {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 8px;
-  margin: 0;
-  font-size: 14px;
+.panel-name-small .chord-quality {
+  font-size: 13px;
+  vertical-align: 8px;
 }
 
 .panel-scale-name {
-  font-weight: 600;
-}
-
-.panel-scale-notes {
   color: var(--muted);
-}
-
-.panel-keyboard {
-  grid-column: 2;
-  grid-row: 1 / span 3;
-  height: 72px;
-  width: auto;
-}
-
-.panel-move {
-  display: grid;
-  grid-template-columns: 72px 1fr;
-  gap: 4px 12px;
-  margin: 0;
-  padding: 12px 0;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
   font-size: 14px;
 }
 
-.panel-move dt {
-  color: var(--muted);
-}
-
-.panel-move dd {
-  margin: 0;
+/* A note that carries over, or steps a half step, from one chord to the next. */
+.lead-line {
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linecap: round;
 }
 
 .panel-empty {
@@ -152,24 +117,109 @@
   color: var(--muted);
 }
 
-/* Drills */
+/* Above the player bar on a narrow screen: the same, smaller, beside the names. */
+.chord-panel.compact {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 8px max(16px, env(safe-area-inset-right)) 8px max(16px, env(safe-area-inset-left));
+  border-bottom: 1px solid var(--line);
+}
+
+.chord-panel.compact .lead-keys {
+  width: 120px;
+}
+
+.chord-panel.compact .panel-name .chord-root {
+  font-size: 22px;
+}
+
+.chord-panel.compact .panel-name .chord-quality {
+  font-size: 13px;
+  vertical-align: 8px;
+}
+
+.chord-panel.compact .panel-name-small .chord-root {
+  font-size: 17px;
+}
+
+/* Practice: a list of drills, then the one open with its few controls. */
 .drills {
   display: grid;
   gap: 12px;
 }
 
-.drills .field {
-  grid-template-columns: 112px 1fr;
+.drill-list,
+.item-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.drill-list li,
+.item-list li {
+  border-bottom: 1px solid var(--line);
+}
+
+.drill-list button,
+.drills .item {
+  display: grid;
+  width: 100%;
+  padding: 10px 4px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  text-align: left;
+}
+
+.drill-list button {
+  grid-template-columns: 1fr auto;
+  gap: 0 12px;
+}
+
+.drill-list button:hover,
+.drills .item:hover {
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+}
+
+.drill-name {
+  font-weight: 600;
+}
+
+.drill-progress {
+  color: var(--muted);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.drill-skill {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.drills .drill-back {
+  justify-self: start;
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.drills .drill-back::before {
+  content: "‹";
+  margin-right: 0.3em;
 }
 
 .drill-task,
-.drill-hint,
 .drill-record {
   margin: 0;
 }
 
+.drill-record,
 .drill-hint,
-.drill-record {
+.drill-done {
   color: var(--muted);
   font-size: 14px;
 }
@@ -179,15 +229,37 @@
   font-weight: 600;
 }
 
+/* One row an item: a checkmark once learned, its name, where it is. The one in hand is tinted like the bar playing. */
+.drills .item {
+  grid-template-columns: 20px 1fr auto;
+  align-items: baseline;
+  gap: 8px;
+  padding: 8px 4px;
+}
+
+.drills .item[aria-pressed="true"] {
+  background: var(--now-bg);
+}
+
+.item-check {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.item-label {
+  font-weight: 600;
+}
+
+.item-detail {
+  color: var(--muted);
+  font-size: 14px;
+}
+
 .drill-choices {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-}
-
-.drill-choices .drill-prompt {
-  flex-basis: 100%;
 }
 
 .drill-actions {
@@ -196,15 +268,17 @@
   gap: 16px;
 }
 
-.drills button:not(.quiet) {
-  padding: 8px 12px;
+.drill-actions > button:not(.quiet),
+.drill-choices button {
+  padding: 8px 14px;
   border: 0;
   border-radius: 4px;
   background: var(--bar-control);
   white-space: nowrap;
 }
 
-.drills button.primary {
+.drill-actions > button.primary {
+  min-width: 88px;
   background: var(--ink);
   color: var(--bg);
 }
@@ -218,6 +292,29 @@
   font-family: var(--music-font);
 }
 
+/* Two or three choices side by side, the chosen one pressed in. */
+.segmented {
+  display: inline-flex;
+  justify-self: start;
+  padding: 2px;
+  border-radius: 6px;
+  background: var(--bar-control);
+}
+
+.segmented button {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--muted);
+}
+
+.segmented button[aria-pressed="true"] {
+  background: var(--bg);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--line);
+}
+
 .drill-result {
   margin: 0;
   min-height: 1.4em;
@@ -226,31 +323,6 @@
 .drill-result.right,
 .drill-result.wrong {
   font-weight: 600;
-}
-
-/* All keys: one button a key, with the best clean tempo under it. */
-.key-grid {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 4px;
-}
-
-.drills .key-cell {
-  display: grid;
-  justify-items: center;
-  gap: 0;
-  padding: 4px 0;
-}
-
-.drills .key-cell[aria-pressed="true"] {
-  background: var(--accent);
-  color: var(--accent-ink);
-}
-
-.key-cell-best {
-  min-height: 1.2em;
-  font-size: 12px;
-  opacity: 0.8;
 }
 
 /* The keyboard strip above the player bar stands in for the panel on narrow screens. */
@@ -282,8 +354,11 @@
 }
 
 @media (max-width: 1119px), (pointer: coarse) {
-  .drills button:not(.quiet),
-  .drills .field select {
+  .drill-actions > button,
+  .drill-choices button,
+  .segmented button,
+  .drills .item,
+  .drill-list button {
     min-height: 44px;
   }
 }

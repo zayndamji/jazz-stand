@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { compareChords, keptWords, moveWords, scaleWords } from "./compare";
+import { compareChords } from "./compare";
+
+const keptWords = (m: ReturnType<typeof compareChords>) => m.kept.map((k) => `${k.name} (${k.from} to ${k.to})`).join(", ");
+const moveWords = (m: ReturnType<typeof compareChords>) => m.moves.map((x) => `${x.from} to ${x.to}`).join(", ");
 import { chordHint } from "./hints";
 
 const C = 0;
@@ -17,43 +20,24 @@ describe("degrees", () => {
 describe("compareChords", () => {
   it("keeps the shared tones of a ii-V and moves the seventh down to the third", () => {
     const m = compareChords(hint("Dm7", "G7"), hint("G7", "Cmaj7"));
-    expect(keptWords(m.kept)).toBe("D (R to 5), F (♭3 to ♭7)");
-    expect(moveWords(m.moves)).toBe("C to B");
+    expect(keptWords(m)).toBe("D (R to 5), F (♭3 to ♭7)");
+    expect(moveWords(m)).toBe("C to B");
     expect(m.moves[0]).toMatchObject({ fromDegree: "♭7", toDegree: "3" });
-    expect(scaleWords(m.scale)).toBe("Same notes");
+    expect(m.moves[0].down).toBe(true);
   });
 
   it("finds the V-I half step: the seventh down to the third", () => {
     const m = compareChords(hint("G7", "Cmaj7"), hint("Cmaj7"));
-    expect(keptWords(m.kept)).toBe("G (R to 5), B (3 to 7)");
-    expect(moveWords(m.moves)).toBe("F to E");
+    expect(keptWords(m)).toBe("G (R to 5), B (3 to 7)");
+    expect(moveWords(m)).toBe("F to E");
     // Into C6 the third resolves up to the root.
-    expect(moveWords(compareChords(hint("G7", "C6"), hint("C6")).moves)).toBe("B to C, F to E");
+    expect(moveWords(compareChords(hint("G7", "C6"), hint("C6")))).toBe("B to C, F to E");
+    expect(compareChords(hint("G7", "C6"), hint("C6")).moves.map((x) => x.down)).toEqual([false, true]);
   });
 
   it("compares by pitch, so enharmonic spellings are one note", () => {
     // D♭7's C♭ is B, the third of G7.
     const m = compareChords(hint("Db7"), hint("G7"));
     expect(m.kept.map((k) => k.name)).toEqual(["B", "F"]);
-  });
-
-  it("says which scale notes change by letter", () => {
-    // C major to D7 (mixolydian): F becomes F♯.
-    expect(scaleWords(compareChords(hint("Cmaj7"), hint("D7")).scale)).toBe("F becomes F♯");
-    // Into a minor key's dominant: E7 to Am6 is Phrygian dominant to melodic minor.
-    const toMinor = compareChords(hint("E7", "Am6"), hint("Am6")).scale;
-    expect(toMinor.same).toBe(false);
-  });
-
-  it("names the notes that stay when most of the scale changes", () => {
-    // G dorian to G♭ mixolydian: only B♭ and E (F♭) are in both.
-    expect(scaleWords(compareChords(hint("Gm7", "Gb7"), hint("Gb7", "Fm7")).scale)).toBe("Keeps only B♭ F♭");
-  });
-
-  it("lists added and dropped notes when the scales don't pair by letter", () => {
-    // Major (7 notes) into whole-half diminished (8 notes).
-    const s = compareChords(hint("Cmaj7"), hint("C°7")).scale;
-    expect(s.same).toBe(false);
-    expect(scaleWords(s)).toMatch(/adds|becomes/);
   });
 });

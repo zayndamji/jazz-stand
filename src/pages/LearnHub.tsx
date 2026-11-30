@@ -64,7 +64,7 @@ export function LearnHub() {
               <li key={chart.id}>
                 <a href={learnHref(chart)}>
                   <span className="tune-title">{chart.title}</span>
-                  <span className="hub-record">{progressWords(t)}</span>
+                  <span className="hub-record">{progressWords(t, chart)}</span>
                   <span className="hub-when">{when(lastPractised(t))}</span>
                 </a>
                 <button type="button" className="quiet remove" aria-label={`Forget your record for ${chart.title}`} onClick={() => forget(chart)}>

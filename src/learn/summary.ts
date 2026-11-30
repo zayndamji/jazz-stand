@@ -1,24 +1,34 @@
 import type { Chart } from "../chart/types";
-import { DRILLS, drillById } from "./drillDefs";
+import { DRILLS, drillById, type DrillDef } from "./drillDefs";
 import type { Progress, TuneProgress } from "./progress";
+import { chordItems, phrases, scaleItems } from "./questions";
 
-/** A tune's record in a line: each drill practised, with its count or tempo. */
-export function progressWords(t: TuneProgress): string {
-  const parts: string[] = [];
-  for (const def of DRILLS) {
-    const levels = Object.values(t.drills[def.id] ?? {});
-    if (!levels.length) continue;
-    if (def.id === "keys") parts.push(`${def.name} ${levels.filter((r) => r.best).length} of 12`);
-    else if (def.kind === "question") parts.push(`${def.name} ${levels.reduce((n, r) => n + r.right, 0)} of ${levels.reduce((n, r) => n + r.tries, 0)} right`);
-    else {
-      const best = Math.max(0, ...levels.map((r) => r.best ?? 0));
-      parts.push(best ? `${def.name} ${best} BPM` : `${def.name} not clean yet`);
-    }
-  }
-  return parts.join(" · ") || "Opened, no drills yet";
+/** How many things an item drill has for a chart: its scales, chords or 2-bar solo phrases. */
+export function itemCount(def: DrillDef, chart: Chart): number {
+  if (def.id === "scales") return scaleItems(chart).length;
+  if (def.id === "chords") return chordItems(chart).length;
+  if (def.id === "phrases") return chart.transcription ? phrases(chart, 2).length : 0;
+  return 0;
 }
 
-/** Levels answered at least this often, and right less than this share of the time, are worth more work. */
+const learnedIn = (levels: TuneProgress["drills"][string]) => Object.values(levels).filter((r) => r.right > 0).length;
+
+/** A tune's record in a line: each drill practised, with what's learned or how many are right. */
+export function progressWords(t: TuneProgress, chart: Chart): string {
+  const parts: string[] = [];
+  for (const def of DRILLS) {
+    const levels = t.drills[def.id];
+    if (!levels || !Object.keys(levels).length) continue;
+    if (def.kind === "items") parts.push(`${def.name} ${Math.min(learnedIn(levels), itemCount(def, chart))} of ${itemCount(def, chart)}`);
+    else {
+      const all = Object.values(levels);
+      parts.push(`${def.name} ${all.reduce((n, r) => n + r.right, 0)} of ${all.reduce((n, r) => n + r.tries, 0)} right`);
+    }
+  }
+  return parts.join(" · ") || "Opened, no practice yet";
+}
+
+/** Questions answered at least this often, and right less than this share of the time, are worth more work. */
 const MIN_TRIES = 3;
 const WEAK = 0.75;
 
@@ -28,7 +38,7 @@ export interface Weak {
   score: number;
 }
 
-/** The levels you get wrong most, and keys still to play, across tunes. */
+/** Across tunes: the questions you get wrong most, and item drills started but not finished. */
 export function weakSpots(progress: Progress, charts: Chart[]): Weak[] {
   const out: Weak[] = [];
   for (const chart of charts) {
@@ -37,17 +47,16 @@ export function weakSpots(progress: Progress, charts: Chart[]): Weak[] {
     for (const [drillId, levels] of Object.entries(t.drills)) {
       const def = drillById(drillId);
       if (!def) continue;
-      if (def.id === "keys") {
-        const done = Object.values(levels).filter((r) => r.best).length;
-        if (done > 0 && done < 12) out.push({ chart, text: `${def.name}: ${done} of 12 keys clean`, score: done / 12 });
+      if (def.kind === "items") {
+        const total = itemCount(def, chart);
+        const done = Math.min(learnedIn(levels), total);
+        if (done > 0 && done < total) out.push({ chart, text: `${def.name}: ${done} of ${total} learned`, score: done / total });
         continue;
       }
-      if (def.kind !== "question") continue;
-      const names = Object.fromEntries(def.levels(chart, true).map((l) => [l.id, l.name]));
-      for (const [level, r] of Object.entries(levels)) {
-        if (r.tries < MIN_TRIES || r.right / r.tries >= WEAK) continue;
-        out.push({ chart, text: `${def.name}, ${(names[level] ?? level).toLowerCase()}: ${r.right} of ${r.tries} right`, score: r.right / r.tries });
-      }
+      const all = Object.values(levels);
+      const right = all.reduce((n, r) => n + r.right, 0);
+      const tries = all.reduce((n, r) => n + r.tries, 0);
+      if (tries >= MIN_TRIES && right / tries < WEAK) out.push({ chart, text: `${def.name}: ${right} of ${tries} right`, score: right / tries });
     }
   }
   return out.sort((a, b) => a.score - b.score).slice(0, 5);

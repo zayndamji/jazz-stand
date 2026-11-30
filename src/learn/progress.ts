@@ -77,6 +77,18 @@ export function withRun(p: Progress, id: string, drill: string, level: string, c
   return { ...p, [id]: { ...tune, drills: { ...tune.drills, [drill]: { ...levels, [level]: next } } } };
 }
 
+/** The progress with one level of a drill forgotten (an item unmarked). */
+export function withoutLevel(p: Progress, id: string, drill: string, level: string): Progress {
+  const tune = p[id];
+  if (!tune?.drills[drill]?.[level]) return p;
+  const { [level]: _, ...levels } = tune.drills[drill];
+  return { ...p, [id]: { ...tune, drills: { ...tune.drills, [drill]: levels } } };
+}
+
+/** Whether an item of an item drill is marked learned. */
+export const isLearned = (p: Progress, id: string, drill: string, item: string) => (p[id]?.drills[drill]?.[item]?.right ?? 0) > 0;
+
+export const forgetLevel = (id: string, drill: string, level: string) => save(withoutLevel(readProgress(), id, drill, level));
 export const markOpened = (id: string) => save(withOpened(readProgress(), id, Date.now()));
 export const recordAnswer = (id: string, drill: string, level: string, right: boolean) => save(withAnswer(readProgress(), id, drill, level, right, Date.now()));
 export const recordRun = (id: string, drill: string, level: string, clean: boolean, tempo: number) => save(withRun(readProgress(), id, drill, level, clean, tempo, Date.now()));

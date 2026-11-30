@@ -10,44 +10,57 @@ const BLACK: [pc: number, after: number][] = [
   [8, 5],
   [10, 6],
 ];
-const KEY_W = 16;
-const KEY_H = 52;
+export const KEY_W = 16;
+export const KEY_H = 52;
 const BLACK_W = 10;
 const BLACK_H = 32;
+/** The drawing's width: seven white keys and the outer line. */
+export const KEYS_W = KEY_W * 7 + 1;
+
+/** Where a pitch class's key is across the octave, at its middle. */
+export function keyX(pc: number): number {
+  const white = WHITE.indexOf(pc);
+  if (white >= 0) return white * KEY_W + KEY_W / 2 + 0.5;
+  return BLACK.find(([p]) => p === pc)![1] * KEY_W + 0.5;
+}
 
 /**
- * One octave from C: the chord's tones as filled dots (the root ringed), the rest of its scale as open rings, so the
- * shapes read at a glance. Tones in `kept` (shared with the chord before or after) are squares instead of dots.
+ * One octave from C as keys lit like a piano's: the chord's keys filled in the accent colour, the rest of its scale
+ * tinted, the others plain. With `names`, each chord key carries its note's name. Drawn at `y` inside an SVG.
  */
-export function Keyboard({ hint, kept, scale: withScale = true, className = "hint-keyboard" }: { hint: ChordHint; kept?: Set<number>; scale?: boolean; className?: string }) {
-  const tones = new Set(hint.tones.map((t) => t.pc));
+export function KeyRow({ hint, scale: withScale = true, names = false, y = 0 }: { hint: ChordHint; scale?: boolean; names?: boolean; y?: number }) {
+  const tone = new Map(hint.tones.map((t) => [t.pc, t.name]));
   const scale = new Set(withScale ? hint.scale.pcs : []);
-  const root = hint.tones[0]?.pc;
-  const mark = (pc: number, x: number, y: number, black: boolean) => {
-    const on = black ? " on-black" : "";
-    if (tones.has(pc))
-      return (
-        <>
-          {pc === root && <circle cx={x} cy={y} r={6.6} className={`key-root${on}`} />}
-          {kept?.has(pc) ? <rect x={x - 4} y={y - 4} width={8} height={8} className={`key-tone key-kept${on}`} /> : <circle cx={x} cy={y} r={4.4} className={`key-tone${on}`} />}
-        </>
-      );
-    return scale.has(pc) ? <circle cx={x} cy={y} r={3.4} className={`key-scale${on}`} /> : null;
-  };
+  const fill = (pc: number, black: boolean) => (tone.has(pc) ? "key-on" : scale.has(pc) ? "key-in-scale" : black ? "key-black" : "key-white");
+  const label = (pc: number, x: number, ly: number, size: number) =>
+    names && tone.has(pc) ? (
+      <text x={x} y={ly} className="key-name" fontSize={size} textAnchor="middle">
+        {tone.get(pc)}
+      </text>
+    ) : null;
   return (
-    <svg className={className} viewBox={`0 0 ${KEY_W * 7 + 1} ${KEY_H + 1}`} aria-hidden="true">
+    <g transform={`translate(0 ${y})`}>
       {WHITE.map((pc, i) => (
         <g key={pc}>
-          <rect x={i * KEY_W + 0.5} y={0.5} width={KEY_W} height={KEY_H} className="key-white" />
-          {mark(pc, i * KEY_W + KEY_W / 2 + 0.5, KEY_H - 10, false)}
+          <rect x={i * KEY_W + 0.5} y={0.5} width={KEY_W} height={KEY_H} className={`key ${fill(pc, false)}`} />
+          {label(pc, i * KEY_W + KEY_W / 2 + 0.5, KEY_H - 6, 7)}
         </g>
       ))}
       {BLACK.map(([pc, after]) => (
         <g key={pc}>
-          <rect x={after * KEY_W - BLACK_W / 2 + 0.5} y={0.5} width={BLACK_W} height={BLACK_H} className="key-black" />
-          {mark(pc, after * KEY_W + 0.5, BLACK_H - 8, true)}
+          <rect x={after * KEY_W - BLACK_W / 2 + 0.5} y={0.5} width={BLACK_W} height={BLACK_H} className={`key black ${fill(pc, true)}`} />
+          {label(pc, after * KEY_W + 0.5, BLACK_H - 5, 5.2)}
         </g>
       ))}
+    </g>
+  );
+}
+
+/** One octave, lit for a chord (see `KeyRow`). */
+export function Keyboard({ hint, scale = true, names = false, className = "hint-keyboard" }: { hint: ChordHint; scale?: boolean; names?: boolean; className?: string }) {
+  return (
+    <svg className={className} viewBox={`0 0 ${KEYS_W} ${KEY_H + 1}`} aria-hidden="true">
+      <KeyRow hint={hint} scale={scale} names={names} />
     </svg>
   );
 }
@@ -72,7 +85,7 @@ export function nextLabel(when: string | null) {
   return when === "next bar" ? "Next bar" : when?.startsWith("in ") ? `In ${when.slice(3)}` : `Next, ${when}`;
 }
 
-function Column({ label, hint, kept, note }: { label: string; hint: ChordHint; kept?: Set<number>; note?: string }) {
+function Column({ label, hint }: { label: string; hint: ChordHint }) {
   const name = scaleName(hint);
   return (
     <div className="hint-column">
@@ -80,27 +93,23 @@ function Column({ label, hint, kept, note }: { label: string; hint: ChordHint; k
         <span className="hint-label">{label}</span>
         <ChordName hint={hint} />
         <span className="hint-scale" aria-hidden="true">
-          {note ?? name}
+          {name}
         </span>
       </div>
-      <Keyboard hint={hint} kept={kept} />
+      <Keyboard hint={hint} />
       <span className="sr-only">
         {hint.symbol}: chord tones {hint.tones.map((t) => t.name).join(" ")}; {name}, {hint.scale.notes.join(" ")}
-        {note && `; ${note}`}
       </span>
     </div>
   );
 }
 
-/**
- * The chord sounding and the next one on a keyboard each, with the scale that fits, above the player bar. With
- * `kept`, the notes the two share are squares, and `note` replaces the next chord's scale name (what moves).
- */
-export function Hints({ hints, kept, note }: { hints: BarHints; kept?: Set<number>; note?: string }) {
+/** The chord sounding and the next one on a keyboard each, with the scale that fits, above the player bar. */
+export function Hints({ hints }: { hints: BarHints }) {
   return (
     <div className="hints" role="group" aria-label="Chord tones and scales">
-      <Column label="Now" hint={hints.now} kept={kept} />
-      {hints.next ? <Column label={nextLabel(hints.nextWhen)} hint={hints.next} kept={kept} note={note} /> : <div className="hint-column" />}
+      <Column label="Now" hint={hints.now} />
+      {hints.next ? <Column label={nextLabel(hints.nextWhen)} hint={hints.next} /> : <div className="hint-column" />}
     </div>
   );
 }

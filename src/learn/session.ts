@@ -1,4 +1,5 @@
 import type { Mixable } from "../audio/player";
+import type { ChordHint } from "../chart/hints";
 import type { Chart } from "../chart/types";
 import type { MelodyMode } from "../engine/melody";
 import type { BarRange, BarRef, ChartBar } from "../engine/timeline";
@@ -26,6 +27,8 @@ export interface LearnView {
   transpose?: number;
   /** How much the chord panel shows. */
   panel?: PanelLevel;
+  /** Hold the panel on one chord (concert symbol, with the chord after it) instead of following the band. */
+  pin?: { symbol: string; next: string | null };
   /** A click on a bar answers the drill instead of playing from it. */
   onBar?: (ref: BarRef) => void;
 }
@@ -37,13 +40,10 @@ export interface Session {
   headAvailable: boolean;
   status: "idle" | "loading" | "playing";
   tempo: number;
-  setTempo: (bpm: number) => void;
-  /** Transpose as set (the drill's override aside). */
-  transpose: number;
   /** A concert chord symbol as the page prints it: transposed, for the instrument, spelled in the key. */
-  spell: (symbol: string, transpose?: number) => string;
-  /** The key a transposition puts the tune in, as the header names it ("E♭", "Gm"). */
-  keyName: (transpose: number) => string;
+  spell: (symbol: string) => string;
+  /** A concert chord's tones and scale as the page prints them, the scale chosen with the chord after it. */
+  hintFor: (symbol: string, next: string | null) => ChordHint;
   /** The chord sounding (or the band will start on) and the next, as printed. */
   hints: BarHints | null;
   /** Play a loop from its start, with the count-in; null plays the form from the top, choruses until stopped. */

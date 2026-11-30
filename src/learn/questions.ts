@@ -1,4 +1,5 @@
-import { barTokens, parseBar, parseChord } from "../chart/chords";
+import { barTokens, isMinorKey, keyPitchClass, parseBar, parseChord, spellingPc } from "../chart/chords";
+import { chordHint } from "../chart/hints";
 import type { Chart } from "../chart/types";
 import { chartBars, sameRef, type BarRange, type BarRef } from "../engine/timeline";
 
@@ -167,3 +168,50 @@ export function phrases(chart: Chart, size: number): BarRange[] {
     return out;
   });
 }
+
+/** One thing to learn on its own: a scale or a chord of the tune, the bar the band holds it in, and the chord after. */
+export interface Item {
+  /** What it is, in concert: "G Dorian", "Cm7". */
+  key: string;
+  symbol: string;
+  /** The chord after it, which can choose its scale (a dominant into minor). */
+  next: string | null;
+  bar: BarRef;
+}
+
+/** Every chord of the head in order, each with the chord after it and its bar. */
+function slots(runs: DrillBar[][]) {
+  const out: { symbol: string; next: string | null; bar: DrillBar }[] = [];
+  for (const run of runs)
+    for (const bar of run)
+      for (const symbol of bar.chords) {
+        if (out.length) out[out.length - 1].next ??= symbol;
+        out.push({ symbol, next: null, bar });
+      }
+  return out;
+}
+
+/** Group the chords by `keyOf`, in the order they first come, each held in a bar where it is the only chord if one has it. */
+function items(runs: DrillBar[][], keyOf: (symbol: string, next: string | null) => string): Item[] {
+  const found = new Map<string, Item & { alone: boolean }>();
+  for (const s of slots(runs)) {
+    const key = keyOf(s.symbol, s.next);
+    const alone = s.bar.chords.length === 1;
+    const had = found.get(key);
+    if (!had) found.set(key, { key, symbol: s.symbol, next: s.next, bar: s.bar.ref, alone });
+    else if (!had.alone && alone) found.set(key, { ...had, symbol: s.symbol, next: s.next, bar: s.bar.ref, alone });
+  }
+  return [...found.values()].map(({ alone: _, ...item }) => item);
+}
+
+/** The scales of the head, one each: a chord's root and the scale that fits it (with the chord after it). */
+export function scaleItems(chart: Chart): Item[] {
+  const keyPc = spellingPc(keyPitchClass(chart.key), isMinorKey(chart.key));
+  return items(drillRuns(chart), (symbol, next) => {
+    const h = chordHint(symbol, keyPc, next);
+    return `${h.parts.root} ${h.scale.name}`;
+  });
+}
+
+/** The chords of the head, one each by symbol. */
+export const chordItems = (chart: Chart): Item[] => items(drillRuns(chart), (symbol) => symbol);

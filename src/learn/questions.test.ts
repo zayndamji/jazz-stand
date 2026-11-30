@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { swingForm, transcriptionForm, waltzForm } from "../fixtures";
 import { FIXTURES } from "../fixtures";
-import { chordFamily, chordQuestion, drillRuns, isRightStart, nextQuestion, phrases, whereQuestion } from "./questions";
+import { chordFamily, chordItems, chordQuestion, drillRuns, isRightStart, nextQuestion, phrases, scaleItems, whereQuestion } from "./questions";
 
 /** A repeatable stand-in for Math.random. */
 function seeded(seed: number) {
@@ -125,5 +125,26 @@ describe("phrases", () => {
   it("splits a transcription's solo into runs of bars", () => {
     expect(phrases(transcriptionForm, 1)).toHaveLength(2);
     expect(phrases(transcriptionForm, 4)).toEqual([{ from: { part: "form", section: 1, bar: 0 }, to: { part: "form", section: 1, bar: 1 } }]);
+  });
+});
+
+describe("items", () => {
+  it("lists each scale of the head once, in the order it first comes", () => {
+    const keys = scaleItems(swingForm).map((i) => i.key);
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(keys[0]).toBe("C Major");
+    expect(keys).toContain("D Dorian");
+  });
+
+  it("holds an item in a bar where it is the only chord when it has one", () => {
+    const g7 = chordItems(swingForm).find((i) => i.symbol === "G7")!;
+    // G7 first comes in A1 bar 8 with Dm7; bar 6 has it alone.
+    expect(g7.bar).toEqual({ part: "form", section: 0, bar: 5 });
+  });
+
+  it("lists each chord symbol once", () => {
+    const symbols = chordItems(swingForm).map((i) => i.symbol);
+    expect(symbols).toEqual([...new Set(symbols)]);
+    expect(symbols.slice(0, 3)).toEqual(["C6", "A7", "D7"]);
   });
 });

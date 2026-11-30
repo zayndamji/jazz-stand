@@ -1,39 +1,28 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { displayParts } from "../chart/chords";
+import { scaleName } from "../components/Hints";
 import { sameRef, type BarRange, type BarRef } from "../engine/timeline";
 import { barName, barsLabel } from "../pages/format";
 import { readStored, store } from "../pages/storage";
-import { CHORD_LEVELS, drillById, drillsFor, type DrillDef, type Level } from "./drillDefs";
-import { chordQuestion, drillRuns, FAMILY_NAMES, isRightStart, nextQuestion, phrases, whereQuestion, type ChordQuestion, type Family, type NextQuestion, type WhereQuestion } from "./questions";
-import { readProgress, recordAnswer, recordRun, type LevelRecord } from "./progress";
-import type { LearnView, Session, SessionLoop } from "./session";
-
-/** The drill and level last chosen for a tune, and the "Where are we?" length. */
-interface Choice {
-  drill: string;
-  level: string;
-  bars: number;
-  section: string;
-  phrase: number;
-  phraseBars: number;
-}
-const choiceKey = (id: string) => `jazz-stand.drill.${id}`;
-function readChoice(id: string): Choice {
-  const fallback: Choice = { drill: "", level: "", bars: 4, section: "form", phrase: 0, phraseBars: 2 };
-  try {
-    const raw = JSON.parse(readStored(choiceKey(id)) ?? "null");
-    return raw && typeof raw === "object" ? { ...fallback, ...raw } : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-type Question = { kind: "where"; q: WhereQuestion } | { kind: "chord"; q: ChordQuestion } | { kind: "next"; q: NextQuestion };
-type Result = { right: boolean; text: string };
-
-const BAR_LENGTHS = [2, 4, 8];
-/** How much a clean run suggests speeding up by. */
-const TEMPO_STEP = 5;
+import { drillById, drillsFor, type DrillDef, type DrillId } from "./drillDefs";
+import {
+  chordFamily,
+  chordItems,
+  chordQuestion,
+  drillRuns,
+  FAMILY_NAMES,
+  isRightStart,
+  nextQuestion,
+  phrases,
+  scaleItems,
+  whereQuestion,
+  type ChordQuestion,
+  type Family,
+  type NextQuestion,
+  type WhereQuestion,
+} from "./questions";
+import { forgetLevel, isLearned, readProgress, recordAnswer, recordRun, type Progress } from "./progress";
+import type { LearnView, Session } from "./session";
 
 /** A chord symbol in text as the chart prints it: "B♭Δ7", "F♯m7♭5". */
 function chordText(symbol: string) {
@@ -53,367 +42,389 @@ function ChordSymbol({ symbol }: { symbol: string }) {
   );
 }
 
-/** "7 of 9 right", or a tempo, for one level's record. */
-function recordWords(def: DrillDef, r: LevelRecord | undefined) {
-  if (!r) return null;
-  if (def.kind === "question") return `${r.right} of ${r.tries} right`;
-  return r.best ? `Best clean: ${r.best} BPM` : `${r.tries} ${r.tries === 1 ? "run" : "runs"}, none clean yet`;
+/** Bar names for sentences ("bar 9") and runs of bars ("Bars 9-12"), as the chart numbers them. */
+function useBarWords(session: Session) {
+  const introBars = session.chart.intro?.bars.length ?? 0;
+  const find = (ref: BarRef) => session.bars.find((x) => sameRef(x.ref, ref));
+  return {
+    bar: (ref: BarRef) => {
+      const b = find(ref);
+      const name = b ? barName(b, introBars) : "";
+      return name.charAt(0).toLowerCase() + name.slice(1);
+    },
+    range: (r: BarRange) => {
+      const from = find(r.from);
+      const to = find(r.to);
+      return from && to ? barsLabel(from, to, introBars) : "";
+    },
+  };
 }
 
-/** The learn page's drills: choose one and a level, then answer or play along, with your record for each level. */
-export function Drills({ session }: { session: Session }) {
-  const { chart } = session;
+/** Stop the band and give the page back its own view when a drill closes. */
+function useCleanup(session: Session) {
   const s = useRef(session);
   s.current = session;
-  const defs = drillsFor(chart);
-  const [choice, setChoiceState] = useState(() => readChoice(chart.id));
-  const setChoice = (c: Partial<Choice>) =>
-    setChoiceState((old) => {
-      const next = { ...old, ...c };
-      store(choiceKey(chart.id), JSON.stringify(next));
-      return next;
+  useEffect(
+    () => () => {
+      s.current.stop();
+      s.current.setView(null);
+    },
+    [],
+  );
+  return s;
+}
+
+/** One thing an item drill goes through: a scale, a chord or a phrase, and the bars the band holds it in. */
+interface Entry {
+  key: string;
+  label: string;
+  detail: string;
+  range: BarRange;
+  pin?: { symbol: string; next: string | null };
+}
+
+type Mode = "listen" | "echo" | "alone";
+const MODES: { id: Mode; name: string }[] = [
+  { id: "listen", name: "Listen" },
+  { id: "echo", name: "Echo" },
+  { id: "alone", name: "Alone" },
+];
+
+/** The scales, chords or phrases of the tune as a list to work down, one held by the band at a time. */
+function ItemDrill({ session, def, progress, onChange }: { session: Session; def: DrillDef; progress: Progress; onChange: () => void }) {
+  const { chart } = session;
+  const s = useCleanup(session);
+  const words = useBarWords(session);
+  const [size, setSize] = useState(2);
+  // Spelled as the page prints them (Transpose, Instrument), so worked out each render: a few dozen chords at most.
+  const entries: Entry[] = (() => {
+    if (def.id === "scales")
+      return scaleItems(chart).map((it) => ({
+        key: it.key,
+        label: scaleName(session.hintFor(it.symbol, it.next)),
+        detail: `over ${chordText(session.spell(it.symbol))}`,
+        range: { from: it.bar, to: it.bar },
+        pin: { symbol: it.symbol, next: it.next },
+      }));
+    if (def.id === "chords")
+      return chordItems(chart).map((it) => ({
+        key: it.key,
+        label: chordText(session.spell(it.symbol)),
+        detail: words.bar(it.bar),
+        range: { from: it.bar, to: it.bar },
+        pin: { symbol: it.symbol, next: it.next },
+      }));
+    return phrases(chart, size).map((r) => {
+      const label = words.range(r);
+      return { key: `${size}:${label}`, label, detail: "", range: r };
     });
-  const def = drillById(choice.drill);
-  const active = def && defs.includes(def) ? def : null;
-  const levels = useMemo(() => (active ? active.levels(chart, session.headAvailable) : []), [active, chart, session.headAvailable]);
-  const level: Level | undefined = levels.find((l) => l.id === choice.level) ?? levels[0];
+  })();
+  const learned = (key: string) => isLearned(progress, chart.id, def.id, key);
+  const [selected, setSelected] = useState<string | null>(null);
+  const entry = entries.find((e) => e.key === selected) ?? entries.find((e) => !learned(e.key)) ?? entries[0];
+  const [hide, setHide] = useState(false);
+  const [mode, setMode] = useState<Mode>("listen");
+  const playing = session.status !== "idle";
+
+  // Echo: the soloist plays the odd passes of the loop, you the even ones.
+  const yours = def.id === "phrases" && mode === "echo" && session.pass !== null && session.pass % 2 === 0;
+  const view: LearnView =
+    def.id === "phrases"
+      ? { melody: "every", mute: mode === "alone" || yours ? ["melody"] : [] }
+      : { melody: "off", pin: entry?.pin, panel: hide ? "hidden" : def.id === "scales" ? "full" : "tones" };
+  const viewKey = JSON.stringify({ ...view, at: entry?.key });
+  useEffect(() => {
+    s.current.setView(view);
+  }, [viewKey]);
+  // The chosen item is shown looped on the chart, so Space plays it too; while playing the band moves to it.
+  useEffect(() => {
+    if (!entry) return;
+    if (s.current.status !== "idle") s.current.play({ range: entry.range });
+    else s.current.showLoop({ range: entry.range });
+  }, [entry?.key]);
+
+  if (!entry) return <p className="drill-task">This tune has nothing for this drill.</p>;
+  const done = entries.filter((e) => learned(e.key)).length;
+
+  const choose = (key: string) => setSelected(key);
+  const play = () => {
+    if (playing) {
+      s.current.stop();
+      s.current.showLoop({ range: entry.range });
+    } else s.current.play({ range: entry.range });
+  };
+  const gotIt = () => {
+    recordRun(chart.id, def.id, entry.key, true, session.tempo);
+    onChange();
+    const at = entries.indexOf(entry);
+    const rest = [...entries.slice(at + 1), ...entries.slice(0, at)];
+    const next = rest.find((e) => e.key !== entry.key && !learned(e.key));
+    if (next) setSelected(next.key);
+  };
+  const notYet = () => {
+    forgetLevel(chart.id, def.id, entry.key);
+    onChange();
+  };
+  const kind = def.id === "scales" ? "scales" : def.id === "chords" ? "chords" : "phrases";
+
+  return (
+    <>
+      {def.id === "phrases" && (
+        <div className="segmented" role="group" aria-label="Phrase length">
+          {[2, 4].map((n) => (
+            <button key={n} type="button" aria-pressed={size === n} onClick={() => setSize(n)}>
+              {n} bars
+            </button>
+          ))}
+        </div>
+      )}
+      {def.id === "phrases" ? (
+        <div className="segmented" role="group" aria-label="How you practise it">
+          {MODES.map((m) => (
+            <button key={m.id} type="button" aria-pressed={mode === m.id} onClick={() => setMode(m.id)}>
+              {m.name}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <label className="check">
+          <input type="checkbox" checked={hide} onChange={(e) => setHide(e.target.checked)} />
+          Hide the notes
+        </label>
+      )}
+      {def.id === "phrases" && mode === "echo" && playing && (
+        <p className="drill-prompt" aria-live="polite">
+          {session.pass === null ? " " : yours ? "Your turn" : `${chart.transcription?.soloist ?? "The soloist"} plays`}
+        </p>
+      )}
+      <div className="drill-actions">
+        <button type="button" className="primary" onClick={play}>
+          {playing ? "Stop" : "Play"}
+        </button>
+        {learned(entry.key) ? (
+          <span className="drill-done">
+            Learned ·{" "}
+            <button type="button" className="quiet" onClick={notYet}>
+              not yet
+            </button>
+          </span>
+        ) : (
+          <button type="button" onClick={gotIt}>
+            Got it
+          </button>
+        )}
+      </div>
+      <ol className="item-list">
+        {entries.map((e) => (
+          <li key={e.key}>
+            <button type="button" className="item" aria-pressed={e.key === entry.key} onClick={() => choose(e.key)}>
+              <span className="item-check" aria-label={learned(e.key) ? "Learned" : undefined}>
+                {learned(e.key) ? "✓" : ""}
+              </span>
+              <span className="item-label">{e.label}</span>
+              <span className="item-detail">{e.detail}</span>
+            </button>
+          </li>
+        ))}
+      </ol>
+      <p className="drill-record">
+        {done} of {entries.length} {kind} learned
+      </p>
+    </>
+  );
+}
+
+type Question = { kind: "where"; q: WhereQuestion } | { kind: "name"; q: ChordQuestion } | { kind: "next"; q: NextQuestion };
+const FAMILY_ORDER: Family[] = ["major", "minor", "dominant", "half", "diminished"];
+const WHERE_BARS = 4;
+
+/** A question the site asks and checks, one at a time, with the score of this sitting and of all of them. */
+function QuestionDrill({ session, def, progress, onChange }: { session: Session; def: DrillDef; progress: Progress; onChange: () => void }) {
+  const { chart } = session;
+  const s = useCleanup(session);
+  const words = useBarWords(session);
   const runs = useMemo(() => drillRuns(chart), [chart]);
-  const solo = useMemo(() => (chart.transcription ? phrases(chart, choice.phraseBars) : []), [chart, choice.phraseBars]);
-  const [progress, setProgress] = useState(() => readProgress());
-  const record = active && level ? progress[chart.id]?.drills[active.id]?.[level.id] : undefined;
-
-  const [phase, setPhase] = useState<"idle" | "asking" | "answered" | "playing" | "rate">("idle");
+  // Only the kinds of chord the tune has, so every choice could be right.
+  const families = useMemo(() => FAMILY_ORDER.filter((f) => chordItems(chart).some((it) => chordFamily(it.symbol) === f)), [chart]);
+  const [hideChords, setHideChords] = useState(false);
+  const level = def.id === "where" ? (hideChords ? "hidden" : "shown") : "all";
+  const [phase, setPhase] = useState<"idle" | "asking" | "answered">("idle");
   const [question, setQuestion] = useState<Question | null>(null);
-  const [result, setResult] = useState<Result | null>(null);
-  const [rated, setRated] = useState<"clean" | "not-yet" | null>(null);
-  const introBars = chart.intro?.bars.length ?? 0;
-  const barWords = (ref: BarRef) => {
-    const b = session.bars.find((x) => sameRef(x.ref, ref));
-    const name = b ? barName(b, introBars) : "";
-    // In a sentence: "they start at bar 9".
-    return name.charAt(0).toLowerCase() + name.slice(1);
-  };
-  const rangeWords = (r: BarRange) => {
-    const from = session.bars.find((x) => sameRef(x.ref, r.from));
-    const to = session.bars.find((x) => sameRef(x.ref, r.to));
-    return from && to ? barsLabel(from, to, introBars) : "";
-  };
+  const [result, setResult] = useState<{ right: boolean; text: string } | null>(null);
+  const [score, setScore] = useState({ right: 0, tries: 0 });
+  const all = Object.values(progress[chart.id]?.drills[def.id] ?? {}).reduce((a, r) => ({ right: a.right + r.right, tries: a.tries + r.tries }), { right: 0, tries: 0 });
 
-  /** Back to the tune as set: no drill view, the band stopped. */
-  const reset = () => {
-    s.current.stop();
-    s.current.setView(null);
-    setPhase("idle");
-    setQuestion(null);
-    setResult(null);
-    setRated(null);
+  if (def.id === "name" && families.length < 2)
+    return <p className="drill-task">Every chord in this tune is {FAMILY_NAMES[families[0] ?? "dominant"].toLowerCase()}, so there is nothing to tell apart.</p>;
+
+  const views: Record<string, LearnView> = {
+    where: { hidePlace: true, melody: "off", hideChords },
+    name: { hideChords: true, melody: "off", panel: "hidden" },
+    next: { hideChords: true, panel: "hidden" },
   };
-  // A new drill or level starts over; leaving the page does too.
-  useEffect(() => reset, [active?.id, level?.id]);
-  useEffect(() => {
-    if (active?.kind === "play" && level) s.current.setView(level.view);
-  }, [active, level]);
-
-  // The band stopped from the player bar (Space, the play button) while a run plays: time to mark it.
-  const wasPlaying = useRef(false);
-  useEffect(() => {
-    if (session.status === "playing") wasPlaying.current = true;
-    else if (session.status === "idle" && wasPlaying.current) {
-      wasPlaying.current = false;
-      if (phase === "playing") setPhase("rate");
-    }
-  }, [session.status, phase]);
-
-  const sectionLoop = (): SessionLoop | null => (choice.section === "form" ? null : { section: Number(choice.section) });
 
   const ask = () => {
-    if (!active || !level) return;
-    const last = question ? (question.kind === "where" ? question.q.range.from : question.kind === "chord" ? question.q.range.from : question.q.at) : null;
-    const rand = Math.random;
+    const last = question ? (question.kind === "next" ? question.q.at : question.q.range.from) : null;
     let next: Question | null = null;
-    if (active.id === "where") {
-      const q = whereQuestion(runs, choice.bars, rand, last);
+    if (def.id === "where") {
+      const q = whereQuestion(runs, WHERE_BARS, Math.random, last);
       if (q) next = { kind: "where", q };
-    } else if (active.id === "chord") {
-      const q = chordQuestion(runs, CHORD_LEVELS[level.id] ?? CHORD_LEVELS.three, rand, last);
-      if (q) next = { kind: "chord", q };
-    } else if (active.id === "next") {
-      const q = nextQuestion(runs, level.id === "same-root" ? "same-root" : "mixed", rand, last);
+    } else if (def.id === "name") {
+      const q = chordQuestion(runs, families, Math.random, last);
+      if (q) next = { kind: "name", q };
+    } else {
+      const q = nextQuestion(runs, "mixed", Math.random, last);
       if (q) next = { kind: "next", q };
     }
     setResult(null);
     if (!next) {
-      setQuestion(null);
       setPhase("idle");
-      setResult({ right: false, text: "This tune has no bars for this drill at this level." });
+      setResult({ right: false, text: "This tune has no bars for this drill." });
       return;
     }
     setQuestion(next);
     setPhase("asking");
-    const view: LearnView = next.kind === "where" ? { ...level.view, onBar: (ref) => answerWhere(next.q as WhereQuestion, ref) } : level.view;
-    s.current.setView(view);
-    s.current.play({ range: next.q.range });
+    const q = next;
+    s.current.setView(q.kind === "where" ? { ...views.where, onBar: (ref) => answerWhere(q.q, ref) } : views[def.id]);
+    s.current.play({ range: q.q.range });
   };
 
   const finish = (right: boolean, text: string, show: BarRange) => {
-    if (!active || !level) return;
-    recordAnswer(chart.id, active.id, level.id, right);
-    setProgress(readProgress());
+    recordAnswer(chart.id, def.id, level, right);
+    onChange();
+    setScore((sc) => ({ right: sc.right + (right ? 1 : 0), tries: sc.tries + 1 }));
     setResult({ right, text });
     setPhase("answered");
     s.current.stop();
     // The answer on the chart: chords back, the bars looped, so Space plays them.
-    s.current.setView({ melody: level.view.melody });
+    s.current.setView({ melody: "off" });
     s.current.showLoop({ range: show });
   };
 
   const answerWhere = (q: WhereQuestion, ref: BarRef) => {
     const right = isRightStart(q, ref);
-    const others = q.starts.length > 1 ? ` The same bars come ${q.starts.length} times; any of them is right.` : "";
-    finish(right, right ? `Right: ${barWords(ref)}.${others}` : `Not quite: they start at ${barWords(q.range.from)}.${others}`, right ? { from: ref, to: shiftTo(q, ref) } : q.range);
-  };
-  /** The run of bars a right answer starts, as long as the one played. */
-  const shiftTo = (q: WhereQuestion, from: BarRef) => {
     const flat = runs.flat();
-    const at = flat.findIndex((b) => sameRef(b.ref, from));
-    return flat[Math.min(flat.length - 1, at + q.length - 1)].ref;
+    const at = flat.findIndex((b) => sameRef(b.ref, ref));
+    const end = flat[Math.min(flat.length - 1, at + q.length - 1)]?.ref ?? ref;
+    const also = q.starts.length > 1 ? ` The same bars come ${q.starts.length} times; any of them counts.` : "";
+    finish(right, right ? `Right: ${words.bar(ref)}.${also}` : `Not quite: they start at ${words.bar(q.range.from)}.${also}`, right ? { from: ref, to: end } : q.range);
   };
-
-  const answerChord = (q: ChordQuestion, family: Family) => {
-    const right = family === q.family;
+  const answerName = (q: ChordQuestion, f: Family) => {
     const name = chordText(session.spell(q.symbol));
     const kind = FAMILY_NAMES[q.family].toLowerCase();
-    finish(right, right ? `Right: ${name}, ${kind}.` : `Not quite: it's ${name}, ${kind}.`, q.range);
+    finish(f === q.family, f === q.family ? `Right: ${name}, ${kind}.` : `Not quite: it's ${name}, ${kind}.`, q.range);
   };
-
   const answerNext = (q: NextQuestion, symbol: string) => {
-    const right = symbol === q.answer;
     const name = chordText(session.spell(q.answer));
-    finish(right, right ? `Right: ${name}.` : `Not quite: it's ${name}.`, { from: q.range.from, to: q.at });
+    finish(symbol === q.answer, symbol === q.answer ? `Right: ${name}.` : `Not quite: it's ${name}.`, { from: q.range.from, to: q.at });
   };
 
-  // Phrase by phrase, Echo: the soloist plays the odd passes of the loop, you the even ones.
-  const echo = phase === "playing" && active?.id === "phrases" && level?.id === "echo";
-  const yours = echo && session.pass !== null && session.pass % 2 === 0;
-  useEffect(() => {
-    if (echo && level) s.current.setView({ ...level.view, mute: yours ? ["melody"] : [] });
-  }, [echo, yours, level]);
-  const startRun = () => {
-    if (!active || !level) return;
-    setRated(null);
-    setPhase("playing");
-    if (active.id === "phrases") {
-      const range = solo[Math.min(choice.phrase, solo.length - 1)];
-      if (!range) return;
-      s.current.setView(level.view);
-      s.current.play({ range });
-      return;
-    }
-    s.current.setView(level.view);
-    s.current.play(sectionLoop());
-  };
-  const stopRun = () => {
-    s.current.stop();
-    if (level) s.current.setView(level.view);
-    setPhase("rate");
-  };
-  const rate = (clean: boolean) => {
-    if (!active || !level) return;
-    recordRun(chart.id, active.id, level.id, clean, session.tempo);
-    setProgress(readProgress());
-    setRated(clean ? "clean" : "not-yet");
-    setPhase("idle");
-  };
-
-  const levelSelect = active && active.id !== "keys" && (
-    <label className="field">
-      <span>Level</span>
-      <select value={level?.id ?? ""} onChange={(e) => setChoice({ level: e.target.value })}>
-        {levels.map((l) => (
-          <option key={l.id} value={l.id}>
-            {l.name}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-
-  const keyGrid = active?.id === "keys" && (
-    <div className="key-grid" role="group" aria-label="Key">
-      {levels.map((l) => {
-        const t = Number(l.name);
-        const r = progress[chart.id]?.drills.keys?.[l.id];
-        return (
-          <button key={l.id} type="button" className="key-cell" aria-pressed={level?.id === l.id} onClick={() => setChoice({ level: l.id })}>
-            <span className="key-cell-name">{session.keyName(t)}</span>
-            <span className="key-cell-best">{r?.best ? `${r.best}` : r ? "·" : ""}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
-
-  const body = (() => {
-    if (!active || !level) return <p className="drill-task">Choose a drill to practise this tune. The panel above follows the band.</p>;
-    if (active.kind === "question") {
-      const q = question;
-      return (
-        <>
-          <p className="drill-task">{active.task}</p>
-          {active.id === "where" && (
-            <label className="field">
-              <span>Bars</span>
-              <select value={choice.bars} onChange={(e) => setChoice({ bars: Number(e.target.value) })} disabled={phase === "asking"}>
-                {BAR_LENGTHS.map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          {phase === "asking" && q?.kind === "where" && <p className="drill-prompt">Which bar do they start on? Click it on the chart.</p>}
-          {phase === "asking" && q?.kind === "chord" && (
-            <div className="drill-choices" role="group" aria-label="What kind of chord?">
-              {(CHORD_LEVELS[level.id] ?? CHORD_LEVELS.three).map((f) => (
-                <button key={f} type="button" onClick={() => answerChord(q.q, f)}>
-                  {FAMILY_NAMES[f]}
-                </button>
-              ))}
-            </div>
-          )}
-          {phase === "asking" && q?.kind === "next" && (
-            <div className="drill-choices" role="group" aria-label="Which chord comes next?">
-              {q.q.choices.map((c) => (
-                <button key={c} type="button" className="chord-choice" onClick={() => answerNext(q.q, c)}>
-                  <ChordSymbol symbol={session.spell(c)} />
-                </button>
-              ))}
-            </div>
-          )}
-          <p className={`drill-result${result ? (result.right ? " right" : " wrong") : ""}`} aria-live="polite">
-            {result?.text}
-          </p>
-          <div className="drill-actions">
-            {phase === "asking" ? (
-              <>
-                <button type="button" onClick={ask}>
-                  Skip
-                </button>
-                <button type="button" className="quiet" onClick={reset}>
-                  Stop
-                </button>
-              </>
-            ) : (
-              <button type="button" className="primary" onClick={ask}>
-                {phase === "answered" ? "Next question" : "Start"}
-              </button>
-            )}
-          </div>
-          {phase === "answered" && <p className="drill-hint">The answer is looped on the chart: press Space to hear it.</p>}
-        </>
-      );
-    }
-    const sections = chart.form.map((sec, i) => ({ i, label: sec.label })).filter((x) => !chart.form[x.i].play || chart.form[x.i].play === "head");
-    return (
-      <>
-        <p className="drill-task">{active.task}</p>
-        {keyGrid}
-        {active.id === "phrases" ? (
-          <>
-            <label className="field">
-              <span>Phrase</span>
-              <select value={Math.min(choice.phrase, Math.max(0, solo.length - 1))} onChange={(e) => setChoice({ phrase: Number(e.target.value) })} disabled={phase === "playing"}>
-                {solo.map((r, i) => (
-                  <option key={i} value={i}>
-                    {rangeWords(r)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="field">
-              <span>Phrase length</span>
-              <select value={choice.phraseBars} onChange={(e) => setChoice({ phraseBars: Number(e.target.value), phrase: 0 })} disabled={phase === "playing"}>
-                <option value={2}>2 bars</option>
-                <option value={4}>4 bars</option>
-              </select>
-            </label>
-          </>
-        ) : (
-          <label className="field">
-            <span>Play</span>
-            <select value={choice.section} onChange={(e) => setChoice({ section: e.target.value })} disabled={phase === "playing"}>
-              <option value="form">The whole form</option>
-              {sections.map((x) => (
-                <option key={x.i} value={String(x.i)}>
-                  Section {x.label}
-                  {chart.form.filter((f) => f.label === x.label).length > 1 ? ` (bar ${session.bars.find((b) => b.ref.part === "form" && b.ref.section === x.i)?.number ?? ""})` : ""}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        {echo && session.pass !== null && (
-          <p className="drill-prompt" aria-live="polite">
-            {yours ? "Your turn" : `${chart.transcription?.soloist ?? "The solo"} plays`}
-          </p>
-        )}
-        {phase === "rate" ? (
-          <div className="drill-choices" role="group" aria-label={`How did it go at ${session.tempo} BPM?`}>
-            <span className="drill-prompt">How did it go at {session.tempo} BPM?</span>
-            <button type="button" onClick={() => rate(true)}>
-              Clean
+  return (
+    <>
+      {def.id === "where" && (
+        <label className="check">
+          <input type="checkbox" checked={hideChords} disabled={phase === "asking"} onChange={(e) => setHideChords(e.target.checked)} />
+          Hide the chords (harder)
+        </label>
+      )}
+      {phase === "asking" && question?.kind === "where" && <p className="drill-prompt">Which bar do they start on?</p>}
+      {phase === "asking" && question?.kind === "name" && (
+        <div className="drill-choices" role="group" aria-label="What kind of chord?">
+          {families.map((f) => (
+            <button key={f} type="button" onClick={() => answerName(question.q, f)}>
+              {FAMILY_NAMES[f]}
             </button>
-            <button type="button" onClick={() => rate(false)}>
-              Not yet
+          ))}
+        </div>
+      )}
+      {phase === "asking" && question?.kind === "next" && (
+        <div className="drill-choices" role="group" aria-label="Which chord comes next?">
+          {question.q.choices.map((c) => (
+            <button key={c} type="button" className="chord-choice" onClick={() => answerNext(question.q, c)}>
+              <ChordSymbol symbol={session.spell(c)} />
             </button>
-          </div>
-        ) : (
-          <div className="drill-actions">
-            {phase === "playing" ? (
-              <button type="button" className="primary" onClick={stopRun}>
-                Stop
-              </button>
-            ) : (
-              <button type="button" className="primary" onClick={startRun}>
-                Start
-              </button>
-            )}
-            {rated === "clean" && (
-              <button type="button" className="quiet" onClick={() => session.setTempo(session.tempo + TEMPO_STEP)}>
-                Try {session.tempo + TEMPO_STEP} BPM
-              </button>
-            )}
-          </div>
-        )}
-        <p className="drill-result" aria-live="polite">
-          {rated === "clean" ? "Marked clean." : rated === "not-yet" ? "Marked not yet. Try it slower." : ""}
+          ))}
+        </div>
+      )}
+      <p className={`drill-result${result ? (result.right ? " right" : " wrong") : ""}`} aria-live="polite">
+        {result?.text}
+      </p>
+      <div className="drill-actions">
+        <button type="button" className="primary" onClick={ask}>
+          {phase === "idle" ? "Start" : phase === "asking" ? "Skip" : "Next question"}
+        </button>
+        {phase === "answered" && <span className="drill-hint">Space plays the answer.</span>}
+      </div>
+      {all.tries > 0 && (
+        <p className="drill-record">
+          {score.tries > 0 && `${score.right} of ${score.tries} right now · `}
+          {all.right} of {all.tries} in all
         </p>
-      </>
+      )}
+    </>
+  );
+}
+
+const openKey = (id: string) => `jazz-stand.drill.${id}`;
+
+/** How far a tune's drill has come, for the list: "3 of 7", "12 of 15 right", or nothing yet. */
+function drillSummary(def: DrillDef, progress: Progress, chartId: string, total: number) {
+  const levels = progress[chartId]?.drills[def.id] ?? {};
+  if (def.kind === "items") {
+    const done = Object.values(levels).filter((r) => r.right > 0).length;
+    return total ? `${Math.min(done, total)} of ${total}` : "";
+  }
+  const r = Object.values(levels).reduce((a, x) => ({ right: a.right + x.right, tries: a.tries + x.tries }), { right: 0, tries: 0 });
+  return r.tries ? `${r.right} of ${r.tries} right` : "";
+}
+
+/** The learn page's drills: a list of skills, and the one open with its own few controls. */
+export function Drills({ session }: { session: Session }) {
+  const { chart } = session;
+  const defs = drillsFor(chart);
+  const [open, setOpenState] = useState<DrillId | null>(() => {
+    const id = readStored(openKey(chart.id));
+    const def = id ? drillById(id) : undefined;
+    return def && defs.includes(def) ? def.id : null;
+  });
+  const setOpen = (id: DrillId | null) => {
+    store(openKey(chart.id), id ?? "");
+    setOpenState(id);
+  };
+  const [progress, setProgress] = useState(() => readProgress());
+  const refresh = () => setProgress(readProgress());
+  const totals = useMemo(() => ({ scales: scaleItems(chart).length, chords: chordItems(chart).length, phrases: chart.transcription ? phrases(chart, 2).length : 0 }), [chart]);
+  const def = open ? drillById(open) : undefined;
+
+  if (!def)
+    return (
+      <section className="drills" aria-labelledby="drills-title">
+        <h2 id="drills-title">Practice</h2>
+        <ul className="drill-list">
+          {defs.map((d) => (
+            <li key={d.id}>
+              <button type="button" onClick={() => setOpen(d.id)}>
+                <span className="drill-name">{d.name}</span>
+                <span className="drill-progress">{drillSummary(d, progress, chart.id, totals[d.id as keyof typeof totals] ?? 0)}</span>
+                <span className="drill-skill">{d.skill}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
     );
-  })();
 
   return (
     <section className="drills" aria-labelledby="drills-title">
-      <h2 id="drills-title">Drills</h2>
-      <label className="field">
-        <span>Drill</span>
-        <select value={active?.id ?? ""} onChange={(e) => setChoice({ drill: e.target.value, level: "" })}>
-          <option value="">None</option>
-          {defs.map((d) => (
-            <option key={d.id} value={d.id}>
-              {d.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      {levelSelect}
-      {body}
-      {active && level && (
-        <p className="drill-record">
-          {active.id === "keys" ? `${session.keyName(Number(level.name))}: ` : ""}
-          {recordWords(active, record) ?? "Not practised at this level yet."}
-        </p>
+      <button type="button" className="quiet drill-back" onClick={() => setOpen(null)}>
+        All practice
+      </button>
+      <h2 id="drills-title">{def.name}</h2>
+      <p className="drill-task">{def.task}</p>
+      {def.kind === "items" ? (
+        <ItemDrill key={def.id} session={session} def={def} progress={progress} onChange={refresh} />
+      ) : (
+        <QuestionDrill key={def.id} session={session} def={def} progress={progress} onChange={refresh} />
       )}
     </section>
   );

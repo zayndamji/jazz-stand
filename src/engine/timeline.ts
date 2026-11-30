@@ -163,6 +163,19 @@ function barText(chart: Chart, ref: BarRef): string {
   return sectionOf(chart, ref)?.bars[ref.bar] ?? "%";
 }
 
+/**
+ * The chord a "%" bar holds when nothing played before it in the run (a loop or a start on that bar): the last chord
+ * of the nearest written bar before it on the chart. Null when there is none (the chart's checks refuse that).
+ */
+function carriedChord(chart: Chart, ref: BarRef): string | null {
+  const all = chartBars(chart);
+  for (let i = all.findIndex((b) => sameRef(b.ref, ref)) - 1; i >= 0; i--) {
+    const chords = parseBar(all[i].text, chart.beatsPerBar).chords;
+    if (chords.length) return chords.at(-1)!.symbol;
+  }
+  return null;
+}
+
 /** True when a form section plays in a head chorus (`head`) or a solo chorus; `first` and `last` say which head it is. */
 export const playsIn = (section: Section, head: boolean, first = head, last = false) =>
   !section.play || (section.play === "first" ? first : section.play === "last" ? last : (section.play === "head") === head);
@@ -273,6 +286,15 @@ export function buildTimeline(chart: Chart, items: PlayItem[], transpose: number
     const chords: TimelineChord[] = [];
     if (parsed.repeat) {
       if (previous) chords.push({ beat: 0, length: beats, chord: previous, attack: false });
+      else {
+        // The run starts on a "%" bar: it sounds the chord it carries, struck, as a bar's first chord is.
+        const carried = carriedChord(chart, item.ref);
+        if (carried) {
+          const chord = { ...parseChord(transposeSymbol(carried, barTranspose, barKeyPc)), key: barKeyPc };
+          chords.push({ beat: 0, length: beats, chord, attack: true });
+          previous = chord;
+        }
+      }
     } else {
       parsed.chords.forEach((slot, i) => {
         const next = parsed.chords[i + 1];

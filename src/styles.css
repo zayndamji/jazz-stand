@@ -604,40 +604,43 @@ input:disabled {
   width: auto;
 }
 
+/* A keyboard lit like a piano's: the chord's keys in the accent colour, the rest of the scale tinted, the rest plain. */
+.key {
+  stroke: var(--control-line);
+  stroke-width: 1;
+}
+
 .key-white {
   fill: #fff;
-  stroke: var(--control-line);
 }
 
 .key-black {
   fill: var(--ink);
-}
-
-.key-tone {
-  fill: var(--ink);
-}
-
-.key-root {
-  fill: none;
   stroke: var(--ink);
-  stroke-width: 1.4;
 }
 
-.key-scale {
-  fill: none;
-  stroke: var(--muted);
-  stroke-width: 1.3;
+.key-on {
+  fill: var(--accent);
 }
 
-.key-tone.on-black,
-.key-root.on-black,
-.key-scale.on-black {
-  fill: none;
-  stroke: #fff;
+.key.black.key-on {
+  stroke: var(--ink);
 }
 
-.key-tone.on-black {
-  fill: #fff;
+.key-in-scale {
+  fill: var(--now-bg);
+}
+
+/* A black key in the scale: a paler accent than a chord key, still plainly not black. */
+.key.black.key-in-scale {
+  fill: color-mix(in srgb, var(--accent) 40%, #fff);
+  stroke: var(--ink);
+}
+
+.key-name {
+  fill: var(--accent-ink);
+  font-family: var(--music-font);
+  font-weight: 600;
 }
 
 .progress {

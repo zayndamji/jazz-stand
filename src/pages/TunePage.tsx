@@ -29,6 +29,7 @@ import { useWakeLock } from "./useWakeLock";
 import { EXPORT_PASSES, exportName } from "../audio/export";
 import { chartGuide, GUIDE_LABELS, GUIDE_MODES, guideLabel, slotKey, type GuideMode } from "../engine/guide";
 import { hintsAt } from "./hints";
+import { chordHint } from "../chart/hints";
 import type { LearnView, Session, SessionLoop } from "../learn/session";
 
 const MUTE_KEY = "jazz-stand.muted";
@@ -199,6 +200,8 @@ export function TunePage({
     setArrivingState(item);
   };
   const [loops, setLoops] = useState(0);
+  /** Where the band was last sent, so the chord hints show it while the sounds load, not after. */
+  const [heading, setHeading] = useState<PlayItem | null>(null);
   const hidePlace = !!learnView?.hidePlace;
   const [muted, setMuted] = useState(() => readMuted());
   const [volume, setVolume] = useState(() => readVolume());
@@ -506,6 +509,7 @@ export function TunePage({
     // Loops and choruses until stopped number their choruses from the one they start in, so a later one starts as itself.
     if (from && toLoop !== null) from = { ...from, chorus: from.ref.part === "form" ? Math.max(1, from.chorus) : 0 };
     else if (from && typeof choruses === "number" && from.chorus > choruses) from = { ...from, chorus: choruses };
+    setHeading(from);
     void start(
       {
         countIn: how === "count-in" || withCountIn,
@@ -1017,19 +1021,26 @@ export function TunePage({
 
   /** How the page prints chords: for the instrument, each bar spelled in its key. */
   const printing = useMemo(() => ({ offset: instrument.offset, spellFor: (t: number) => spellingPc((chartKeyPc + fold(t + instrument.offset) + 12) % 12, minor) }), [instrument.offset, chartKeyPc, minor]);
-  /** Stopped or paused: the bar the band will start from and the two after it, laid out to read their chords. */
+  /**
+   * Where the hints read from instead of the bar sounding, so they move with a click at once: a jump on its way
+   * (the band gets there on the next beat), a start still loading or not at its first beat yet (the audio clock's
+   * lookahead), or, stopped, the bar the band will start from. Undefined while the band plays on where it is.
+   */
+  const lookAt: PlayItem | null | undefined =
+    jump ?? arriving ?? (status === "loading" || (playing && !nowBar) ? heading : !playing ? (cue ?? (loopRange ? loopStart(loop) : null)) : undefined);
+  /** That place and the two bars after it, laid out to read their chords. */
   const restingBars = useMemo(() => {
-    if (playing || status === "loading") return null;
-    // With no place kept, a looped run of bars starts the band at its first bar.
-    const at = cue ?? (loopRange ? loopStart(loop) : null);
+    if (lookAt === undefined) return null;
+    const at = lookAt;
     const order = navOrder(chart, repeat, loopSection, at?.chorus || 1, intro, ending);
     const exact = at ? order.findIndex((i) => sameRef(i.ref, at.ref) && i.chorus === at.chorus) : 0;
     const from = Math.max(0, exact >= 0 ? exact : order.findIndex((i) => sameRef(i.ref, at!.ref)));
     return buildTimeline(chart, order.slice(from, from + 3), transpose, spellingPc((chartKeyPc + transpose + 12) % 12, minor), keyStep);
-  }, [playing, status, chart, repeat, loopSection, loopRange, cue, intro, ending, transpose, chartKeyPc, minor, keyStep]);
+  }, [lookAt, chart, repeat, loopSection, intro, ending, transpose, chartKeyPc, minor, keyStep]);
   /** The chord sounding (or the one the band will start on) and the next, with their tones and scales. */
   const barHints = useMemo(() => {
     if (chordsHidden || hidePlace) return null;
+    if (restingBars) return hintsAt(restingBars, 0, 0, printing);
     if (position && nowBar) {
       const loopAt = position.schedule.loop;
       const loopBar = loopAt ? position.schedule.bars.findIndex((b) => b.startBeat >= loopAt.start) : -1;
@@ -1037,7 +1048,7 @@ export function TunePage({
       const index = nowBar.countIn ? position.schedule.bars.findIndex((b) => !b.countIn) : nowBar.index;
       return index < 0 ? null : hintsAt(position.schedule.bars, index, nowBar.countIn ? 0 : position.beat, printing, loopBar >= 0 ? loopBar : null);
     }
-    return restingBars ? hintsAt(restingBars, 0, 0, printing) : null;
+    return null;
   }, [position, nowBar, restingBars, printing, chordsHidden, hidePlace]);
 
   /** The readout's scale line, while playing. */
@@ -1141,13 +1152,8 @@ export function TunePage({
     headAvailable,
     status,
     tempo,
-    setTempo,
-    transpose: transposeSetting,
-    spell: (symbol, t = shownTranspose) => {
-      const by = fold(t + instrument.offset);
-      return transposeSymbol(symbol, by, spellingPc((chartKeyPc + by + 12) % 12, minor));
-    },
-    keyName: (t) => keyLabel((chartKeyPc + fold(t + instrument.offset) + 12) % 12, minor),
+    spell: (symbol) => transposeSymbol(symbol, shift, printedSpellPc),
+    hintFor: (symbol, next) => chordHint(transposeSymbol(symbol, shift, printedSpellPc), printedSpellPc, next ? transposeSymbol(next, shift, printedSpellPc) : null),
     hints: barHints,
     play: (l) => setPlayRequest({ loop: l }),
     stop: () => {
