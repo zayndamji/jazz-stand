@@ -1,0 +1,194 @@
+/* The chord panel, on the learn page and above the tune page's player bar: note rows, soft keyboards, or both. */
+.chord-panel {
+  --nr-label: 68px;
+  --nr-row: 44px;
+  --tone-bg: color-mix(in srgb, var(--accent) 14%, #fff);
+  --tone-ink: color-mix(in srgb, var(--accent) 82%, #000);
+  --scale-bg: var(--surface);
+  display: grid;
+  gap: 12px;
+}
+
+/* Note rows: the chord now and the next, a column a note, the chord's notes on blue tiles, the scale's on grey. */
+.note-rows {
+  display: grid;
+  grid-template-rows: var(--nr-row) var(--nr-row);
+  gap: 6px 4px;
+  align-items: stretch;
+}
+
+.note-rows.single {
+  grid-template-rows: var(--nr-row);
+}
+
+.nr-chord {
+  grid-column: 1;
+  display: grid;
+  align-content: center;
+  min-width: 0;
+}
+
+.nr-when {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.nr-name {
+  color: var(--ink);
+}
+
+.nr-name .chord-root {
+  font-size: 22px;
+}
+
+.nr-name .chord-quality {
+  font-size: 13px;
+  vertical-align: 8px;
+}
+
+.nr-name .chord-bass {
+  font-size: 16px;
+}
+
+.nr-note {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  border-radius: 8px;
+  font-family: var(--music-font);
+  white-space: nowrap;
+}
+
+.nr-tone {
+  background: var(--tone-bg);
+  color: var(--tone-ink);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.nr-scale {
+  background: var(--scale-bg);
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.panel-scale-name {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.panel-names {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 0;
+}
+
+.panel-empty {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* Keyboard and names: the chord's keyboard over the rows. */
+.note-both {
+  display: grid;
+  gap: 16px;
+}
+
+.nb-keyboard {
+  width: 100%;
+  max-width: 260px;
+  height: auto;
+  margin-left: var(--nr-label);
+}
+
+/* Keyboards: a soft keyboard a chord, the next under the first. */
+.note-keys {
+  display: grid;
+  gap: 12px;
+}
+
+.nk-row {
+  display: grid;
+  grid-template-columns: var(--nr-label) minmax(0, 260px);
+  align-items: center;
+  gap: 0;
+}
+
+.nk-row .hint-keyboard {
+  width: 100%;
+  height: auto;
+}
+
+/* Above the player bar: the same, smaller, the keyboards side by side. */
+.chord-panel.compact {
+  --nr-label: 60px;
+  --nr-row: 34px;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 10px max(24px, env(safe-area-inset-right)) 10px max(24px, env(safe-area-inset-left));
+  border-bottom: 1px solid var(--line);
+}
+
+.chord-panel.compact .nr-name .chord-root {
+  font-size: 19px;
+}
+
+.chord-panel.compact .nr-tone {
+  font-size: 15px;
+}
+
+.chord-panel.compact .nr-scale {
+  font-size: 12px;
+}
+
+.chord-panel.compact .panel-scale-name {
+  display: none;
+}
+
+.chord-panel.compact .note-both {
+  grid-template-columns: 180px minmax(0, 1fr);
+  align-items: center;
+  gap: 24px;
+}
+
+/* On a wide screen the tiles stay tile-sized instead of stretching across it. */
+.chord-panel.compact .note-rows {
+  max-width: 560px;
+}
+
+.chord-panel.compact .nb-keyboard {
+  margin-left: 0;
+  max-width: 180px;
+}
+
+.chord-panel.compact .note-keys {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.chord-panel.compact .nk-row {
+  grid-template-columns: var(--nr-label) minmax(0, 200px);
+}
+
+/* A phone: the rows alone in Keyboard and names, which have the width. */
+@media (max-width: 760px) {
+  .chord-panel.compact {
+    --nr-label: 52px;
+    --nr-row: 30px;
+    padding: 8px max(16px, env(safe-area-inset-right)) 8px max(16px, env(safe-area-inset-left));
+  }
+  .chord-panel.compact .note-both {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .chord-panel.compact .nb-keyboard {
+    display: none;
+  }
+  .chord-panel.compact .note-keys {
+    gap: 12px;
+  }
+}

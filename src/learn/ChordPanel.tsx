@@ -1,8 +1,8 @@
-import { compareChords } from "../chart/compare";
 import type { ChordHint } from "../chart/hints";
-import { ChordName, KEY_H, KEYS_W, KeyRow, keyX, nextLabel, scaleName } from "../components/Hints";
+import { ChordName, Keyboard, nextLabel, scaleName } from "../components/Hints";
 import type { BarHints } from "../pages/hints";
-import type { PanelLevel } from "./session";
+import type { ChordView, PanelLevel } from "./session";
+import "./ChordPanel.css";
 
 /** Why the panel is empty, when it is. */
 export type PanelEmpty = "chords" | "listening" | "drill" | "question";
@@ -14,56 +14,98 @@ const EMPTY: Record<PanelEmpty, string> = {
   question: "Hidden until you answer.",
 };
 
-/** The gap between the two keyboards, where the lines from note to note run. */
-const GAP = 16;
+/** The chord tone a chord has at a pitch class, by its own spelling. */
+const toneAt = (h: ChordHint, pc: number) => h.tones.find((t) => t.pc === pc)?.name;
+/** The scale note a chord's scale has at a pitch class. */
+const scaleAt = (h: ChordHint, pc: number) => {
+  const i = h.scale.pcs.indexOf(pc);
+  return i >= 0 ? h.scale.notes[i] : undefined;
+};
 
 /**
- * The chord sounding over the next one, two keyboards one above the other: each chord's keys lit with their names,
- * the scale tinted on the first. A line joins a note the next chord keeps (straight down) or reaches by a half step
- * (aslant), so the way from one chord to the next reads at a glance.
+ * The notes of the chord sounding and of the next, one row each, in pitch order from C, a column only for a note one
+ * of them uses, so the same note always sits in the same column: the chord's notes on blue tiles, the rest of each
+ * scale on pale grey ones. A note both chords have sits in the same column of both rows, so what carries over reads
+ * by place alone (the maintainer wanted the two tiles kept apart, not merged).
  */
-function Lead({ now, next, scale }: { now: ChordHint; next: ChordHint | null; scale: boolean }) {
-  const move = next ? compareChords(now, next) : null;
-  const pcOf = (h: ChordHint, name: string) => h.tones.find((t) => t.name === name)!.pc;
-  const lines = move
-    ? [...move.kept.map((k) => ({ from: pcOf(next!, k.name), to: pcOf(next!, k.name) })), ...move.moves.map((m) => ({ from: pcOf(now, m.from), to: pcOf(next!, m.to) }))]
-    : [];
-  const height = next ? KEY_H * 2 + GAP + 1 : KEY_H + 1;
+function Rows({ now, next, scale, when }: { now: ChordHint; next: ChordHint | null; scale: boolean; when: string | null }) {
+  const used = (h: ChordHint | null, pc: number) => !!h && (!!toneAt(h, pc) || (scale && h.scale.pcs.includes(pc)));
+  const columns = Array.from({ length: 12 }, (_, pc) => pc).filter((pc) => used(now, pc) || used(next, pc));
+  const cells = [];
+  for (const [i, pc] of columns.entries()) {
+    const col = i + 2;
+    const a = toneAt(now, pc);
+    const b = next ? toneAt(next, pc) : undefined;
+    const top = a ?? (scale ? scaleAt(now, pc) : undefined);
+    if (top)
+      cells.push(
+        <span key={pc} className={`nr-note ${a ? "nr-tone" : "nr-scale"}`} style={{ gridColumn: col, gridRow: 1 }}>
+          {top}
+        </span>,
+      );
+    if (!next) continue;
+    const bottom = b ?? (scale ? scaleAt(next, pc) : undefined);
+    if (bottom)
+      cells.push(
+        <span key={`n${pc}`} className={`nr-note ${b ? "nr-tone" : "nr-scale"}`} style={{ gridColumn: col, gridRow: 2 }}>
+          {bottom}
+        </span>,
+      );
+  }
   return (
-    <svg className="lead-keys" viewBox={`0 0 ${KEYS_W} ${height}`} aria-hidden="true">
-      <KeyRow hint={now} scale={scale} names />
+    <div className={`note-rows${next ? "" : " single"}`} style={{ gridTemplateColumns: `var(--nr-label) repeat(${columns.length}, minmax(0, 1fr))` }} aria-hidden="true">
+      <span className="nr-chord" style={{ gridRow: 1 }}>
+        <ChordName hint={now} className="hint-chord nr-name" />
+      </span>
       {next && (
-        <>
-          {lines.map((l, i) => (
-            <line key={i} x1={keyX(l.from)} y1={KEY_H + 1} x2={keyX(l.to)} y2={KEY_H + GAP} className="lead-line" />
-          ))}
-          <KeyRow hint={next} scale={false} names y={KEY_H + GAP} />
-        </>
+        <span className="nr-chord nr-next" style={{ gridRow: 2 }}>
+          <span className="nr-when">{nextLabel(when)}</span>
+          <ChordName hint={next} className="hint-chord nr-name" />
+        </span>
       )}
-    </svg>
-  );
-}
-
-/** A chord's name and when it comes, beside its keyboard. */
-function Label({ label, hint, scale, big }: { label: string; hint: ChordHint; scale: boolean; big: boolean }) {
-  return (
-    <div className={`lead-label${big ? "" : " next"}`}>
-      <span className="panel-label">{label}</span>
-      <ChordName hint={hint} className={`hint-chord ${big ? "panel-name" : "panel-name-small"}`} />
-      {scale && <span className="panel-scale-name">{scaleName(hint)}</span>}
+      {cells}
     </div>
   );
 }
 
-/** Words for screen readers: the chords, their notes, and the scale. */
-const spoken = (now: ChordHint, next: ChordHint | null) =>
-  `${now.symbol}: ${now.tones.map((t) => t.name).join(" ")}; ${scaleName(now)}, ${now.scale.notes.join(" ")}.` +
-  (next ? ` Then ${next.symbol}: ${next.tones.map((t) => t.name).join(" ")}.` : "");
+/** The keyboard view: a soft keyboard for the chord in focus and one for the next under it, scales named in grey. */
+function Keys({ now, next, scale, when }: { now: ChordHint; next: ChordHint | null; scale: boolean; when: string | null }) {
+  return (
+    <div className="note-keys" aria-hidden="true">
+      <div className="nk-row">
+        <span className="nr-chord">
+          <ChordName hint={now} className="hint-chord nr-name" />
+        </span>
+        <Keyboard hint={now} scale={scale} />
+      </div>
+      {next && (
+        <div className="nk-row">
+          <span className="nr-chord">
+            <span className="nr-when">{nextLabel(when)}</span>
+            <ChordName hint={next} className="hint-chord nr-name" />
+          </span>
+          <Keyboard hint={next} scale={scale} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Words for screen readers: the chords, their notes, the scale, and what carries over. */
+function spoken(now: ChordHint, next: ChordHint | null) {
+  let text = `${now.symbol}: ${now.tones.map((t) => t.name).join(" ")}; ${scaleName(now)}, ${now.scale.notes.join(" ")}.`;
+  if (next) {
+    const held = next.tones.filter((t) => toneAt(now, t.pc)).map((t) => t.name);
+    text += ` Then ${next.symbol}: ${next.tones.map((t) => t.name).join(" ")}${held.length ? `, keeping ${held.join(" and ")}` : ""}.`;
+  }
+  return text;
+}
 
 /**
- * The learn page's chord panel: the chord in focus over the next, as keyboards joined note to note (`Lead`). `level`
- * takes away the scale ("tones"), the keyboards ("names") or everything ("hidden") for a drill; `pinned` holds one
- * chord. With `compact`, it sits above the player bar on a narrow screen.
+ * The chord panel: the chord in focus and the next as note rows (`Rows`), soft keyboards (`Keys`), or the chord's
+ * keyboard over the rows ("both"), by `view`, the scale named under them.
+ * `level` takes away the scale ("tones"), the notes ("names") or everything ("hidden") for a drill; `pinned` holds
+ * one chord. With `compact`, it sits above the player bar on a narrow screen.
  */
 export function ChordPanel({
   hints,
@@ -71,12 +113,14 @@ export function ChordPanel({
   empty,
   pinned,
   compact = false,
+  view = "rows",
 }: {
   hints: BarHints | null;
   level?: PanelLevel;
   empty?: PanelEmpty;
   pinned?: ChordHint | null;
   compact?: boolean;
+  view?: ChordView;
 }) {
   const now = pinned ?? hints?.now ?? null;
   if (level === "hidden" || !now) {
@@ -88,25 +132,45 @@ export function ChordPanel({
     );
   }
   const next = pinned ? null : (hints?.next ?? null);
-  const scale = level === "full";
   return (
     <section className={`chord-panel${compact ? " compact" : ""}`} aria-label="Chord and scale">
-      <div className={`lead${next ? "" : " single"}${level === "names" ? " names-only" : ""}`}>
-        <Label label={pinned ? "Play" : "Now"} hint={now} scale={scale || level === "names"} big />
-        {level !== "names" && <Lead now={now} next={next} scale={scale} />}
-        {next && <Label label={nextLabel(hints!.nextWhen)} hint={next} scale={false} big={false} />}
-      </div>
+      {level === "names" ? (
+        <p className="panel-names">
+          <ChordName hint={now} className="hint-chord nr-name" />
+          <span className="panel-scale-name">{scaleName(now)}</span>
+          {next && (
+            <>
+              <span className="nr-when">{nextLabel(hints!.nextWhen)}</span>
+              <ChordName hint={next} className="hint-chord nr-name" />
+            </>
+          )}
+        </p>
+      ) : (
+        <>
+          {view === "keys" ? (
+            <Keys now={now} next={next} scale={level === "full"} when={hints?.nextWhen ?? null} />
+          ) : view === "both" ? (
+            <div className="note-both">
+              <Keyboard hint={now} scale={level === "full"} className="hint-keyboard nb-keyboard" />
+              <Rows now={now} next={next} scale={level === "full"} when={hints?.nextWhen ?? null} />
+            </div>
+          ) : (
+            <Rows now={now} next={next} scale={level === "full"} when={hints?.nextWhen ?? null} />
+          )}
+          {level === "full" && <p className="panel-scale-name">{scaleName(now)}</p>}
+        </>
+      )}
       <p className="sr-only">{spoken(now, next)}</p>
     </section>
   );
 }
 
-/** The panel on a narrow screen, above the player bar. */
-export function ChordStrip({ hints, level = "full", pinned }: { hints: BarHints | null; level?: PanelLevel; pinned?: ChordHint | null }) {
+/**
+ * The panel above the player bar: on the tune page always (`learn` false), on the learn page only on a narrow
+ * screen, where its side column has gone above the music.
+ */
+export function ChordStrip({ hints, level = "full", pinned, view, learn = false }: { hints: BarHints | null; level?: PanelLevel; pinned?: ChordHint | null; view: ChordView; learn?: boolean }) {
   if (level === "names") return null;
-  return (
-    <div className="learn-strip">
-      <ChordPanel hints={hints} level={level} pinned={pinned} compact />
-    </div>
-  );
+  const panel = <ChordPanel hints={hints} level={level} pinned={pinned} view={view} compact />;
+  return learn ? <div className="learn-strip">{panel}</div> : panel;
 }

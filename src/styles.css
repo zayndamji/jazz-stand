@@ -535,43 +535,7 @@ input:disabled {
   padding-bottom: env(safe-area-inset-bottom);
 }
 
-/* Chord tones and scales for the chord sounding and the next, above the progress line: a keyboard each. */
-.hints {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 24px;
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 8px max(24px, env(safe-area-inset-right)) 8px max(24px, env(safe-area-inset-left));
-  border-bottom: 1px solid var(--line);
-  color: var(--bar-muted);
-  font-size: 13px;
-}
-
-.hint-column {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
-
-.hint-column + .hint-column {
-  border-left: 1px solid var(--line);
-  padding-left: 24px;
-}
-
-.hint-head {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  order: 2;
-}
-
-.hint-label {
-  font-size: 12px;
-}
-
+/* A chord symbol in the chord tones panel (src/learn/ChordPanel.css lays the panel out). */
 .hint-chord {
   color: var(--bar-ink);
   font-family: var(--music-font);
@@ -592,55 +556,45 @@ input:disabled {
   font-size: 15px;
 }
 
-.hint-scale {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .hint-keyboard {
   flex: none;
-  height: 64px;
+  height: 72px;
   width: auto;
 }
 
-/* A keyboard lit like a piano's: the chord's keys in the accent colour, the rest of the scale tinted, the rest plain. */
-.key {
-  stroke: var(--control-line);
-  stroke-width: 1;
-}
-
-.key-white {
+/* A soft keyboard: the chord's keys tinted with accent names, the rest of the scale named in grey, the others blank. */
+.key.white {
   fill: #fff;
+  stroke: var(--line);
 }
 
-.key-black {
-  fill: var(--ink);
-  stroke: var(--ink);
+.key.black {
+  fill: #5f5f63;
 }
 
-.key-on {
-  fill: var(--accent);
+.key.white.on {
+  fill: color-mix(in srgb, var(--accent) 22%, #fff);
 }
 
-.key.black.key-on {
-  stroke: var(--ink);
-}
-
-.key-in-scale {
-  fill: var(--now-bg);
-}
-
-/* A black key in the scale: a paler accent than a chord key, still plainly not black. */
-.key.black.key-in-scale {
-  fill: color-mix(in srgb, var(--accent) 40%, #fff);
-  stroke: var(--ink);
+.key.black.on {
+  fill: color-mix(in srgb, var(--accent) 50%, #fff);
 }
 
 .key-name {
-  fill: var(--accent-ink);
   font-family: var(--music-font);
+}
+
+.key-name.on {
+  fill: var(--accent);
   font-weight: 600;
+}
+
+.key-name.in-scale {
+  fill: var(--muted);
+}
+
+.key.black + .key-name.in-scale {
+  fill: #e6e6e2;
 }
 
 .progress {
@@ -1480,44 +1434,12 @@ kbd {
     padding-right: 8px;
   }
 }
-/* A phone: the chord and scale above a smaller keyboard, the two columns side by side. */
 @media (max-width: 760px) {
-  .hints {
-    gap: 12px;
-    padding: 6px max(16px, env(safe-area-inset-right)) 6px max(16px, env(safe-area-inset-left));
-  }
-  .hint-column {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 4px;
-  }
-  .hint-column + .hint-column {
-    padding-left: 12px;
-  }
-  .hint-head {
-    order: 0;
-    flex-direction: row;
-    align-items: baseline;
-    flex-wrap: wrap;
-    gap: 0 8px;
-    max-width: 100%;
-  }
-  .hint-chord .chord-root {
-    font-size: 17px;
-  }
-  .hint-scale {
-    font-size: 12px;
-  }
   .chord-guide,
   .sheet-guide {
     font-size: 11px;
   }
   .guide-role {
     font-size: 9px;
-  }
-  .hint-keyboard {
-    width: 100%;
-    max-width: 132px;
-    height: auto;
   }
 }

@@ -7,7 +7,6 @@ import { hasHead, loadMelody } from "../charts/heads";
 import { hasPerformance, loadPerformance } from "../charts/performances";
 import { ChordGrid } from "../components/ChordGrid";
 import { ControlBar, type ProgressStep, type View } from "../components/ControlBar";
-import { Hints } from "../components/Hints";
 import { LeadSheet } from "../components/LeadSheet";
 import { Mixer, TRACKS, type MixState } from "../components/Mixer";
 import { ShortcutHelp } from "../components/ShortcutHelp";
@@ -30,12 +29,19 @@ import { EXPORT_PASSES, exportName } from "../audio/export";
 import { chartGuide, GUIDE_LABELS, GUIDE_MODES, guideLabel, slotKey, type GuideMode } from "../engine/guide";
 import { hintsAt } from "./hints";
 import { chordHint } from "../chart/hints";
-import type { LearnView, Session, SessionLoop } from "../learn/session";
+import type { ChordView, LearnView, Session, SessionLoop } from "../learn/session";
+import { ChordStrip } from "../learn/ChordPanel";
 
 const MUTE_KEY = "jazz-stand.muted";
 const VOLUME_KEY = "jazz-stand.volume";
 const INSTRUMENT_KEY = "jazz-stand.instrument";
 const SHORTCUTS_KEY = "jazz-stand.shortcuts";
+const CHORD_VIEW_KEY = "jazz-stand.chord-view";
+/** How chord tones and scales show, on the tune page's strip and the learn page's panel alike, for every tune. */
+const readChordView = (): ChordView => {
+  const v = readStored(CHORD_VIEW_KEY);
+  return v === "rows" || v === "keys" ? v : "both";
+};
 const readMuted = () => readStored(MUTE_KEY) === "1";
 /** The master volume, 0 to 1, shared by every tune like Mute. */
 const readVolume = () => {
@@ -175,6 +181,8 @@ export function TunePage({
   const [showScales, setShowScales] = useState(initial.showScales);
   /** Chord tones and scales on a keyboard for the chord sounding and the next, above the player bar. */
   const [showHints, setShowHints] = useState(initial.hints);
+  const [chordView, setChordView] = useState<ChordView>(readChordView);
+  useEffect(() => store(CHORD_VIEW_KEY, chordView), [chordView]);
   /** The guide-tone line: printed under the chords, and played by the band's piano. */
   const [guideMode, setGuideMode] = useState<GuideMode>(initial.guide);
   const guideLine = useMemo(() => (guideMode === "off" ? null : chartGuide(chart)), [chart, guideMode]);
@@ -1168,6 +1176,7 @@ export function TunePage({
     showLoop: (l) => setLoop(l),
     view: learnView,
     setView: setLearnView,
+    chordView,
     pass: playing && looping && nowBar?.ref ? realChorus(nowBar.chorus) : null,
   };
   const learned = learn ? learn(session) : null;
@@ -1437,12 +1446,23 @@ export function TunePage({
               ))}
             </select>
           </label>
-          {!learn && (
-            <label className="check">
-              <input type="checkbox" checked={showHints} onChange={(e) => setShowHints(e.target.checked)} />
-              Show chord tones and scales
-            </label>
-          )}
+          <label className="field">
+            <span>Chord tones</span>
+            <select
+              value={learn || showHints ? chordView : "off"}
+              onChange={(e) => {
+                const v = e.target.value;
+                // The learn page always shows them, so its choice is only how; the tune page's turns its strip on or off too.
+                if (!learn) setShowHints(v !== "off");
+                if (v === "rows" || v === "keys" || v === "both") setChordView(v);
+              }}
+            >
+              {!learn && <option value="off">Off</option>}
+              <option value="both">Keyboard and names</option>
+              <option value="rows">Note names</option>
+              <option value="keys">Keyboard</option>
+            </select>
+          </label>
           {view === "chords" && (
             <label className="check">
               <input type="checkbox" checked={showScales} onChange={(e) => setShowScales(e.target.checked)} />
@@ -1638,7 +1658,7 @@ export function TunePage({
         onNextBar={() => move(1)}
         settings={settings}
         onHelp={() => setHelpOpen(true)}
-        hints={learned ? learned.strip : showHints && barHints ? <Hints hints={barHints} /> : null}
+        hints={learned ? learned.strip : showHints && barHints ? <ChordStrip hints={barHints} view={chordView} /> : null}
       />
       <ShortcutHelp open={helpOpen} onClose={() => setHelpOpen(false)} singleKeys={singleKeys} onSingleKeys={setSingleKeys} />
     </div>

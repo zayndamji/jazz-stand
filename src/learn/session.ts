@@ -8,6 +8,9 @@ import type { BarHints } from "../pages/hints";
 /** How much the chord panel shows: everything, the chord tones without the scale, the names only, or nothing. */
 export type PanelLevel = "full" | "tones" | "names" | "hidden";
 
+/** How chord tones and scales show: rows of note names, a keyboard, or the keyboard over the rows. */
+export type ChordView = "rows" | "keys" | "both";
+
 /** What the band repeats: one form section, or a run of bars. */
 export type SessionLoop = { section: number } | { range: BarRange };
 
@@ -52,6 +55,8 @@ export interface Session {
   stop: () => void;
   /** Show a run of bars as the loop, stopped (an answer). */
   showLoop: (loop: SessionLoop | null) => void;
+  /** How the chord panel draws the notes (More's Chord tones, for every tune). */
+  chordView: ChordView;
   /** The drill's view in force, if any. */
   view: LearnView | null;
   setView: (view: LearnView | null) => void;

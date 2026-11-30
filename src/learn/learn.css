@@ -5,7 +5,7 @@
 
 .learn-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 360px;
+  grid-template-columns: minmax(0, 1fr) 380px;
   gap: 32px;
   align-items: start;
 }
@@ -28,118 +28,6 @@
   margin: 0;
   font-size: 17px;
   font-weight: 650;
-}
-
-/* The chord panel: the chord sounding over the next, as two keyboards joined note to note, names beside them. */
-.chord-panel {
-  display: grid;
-}
-
-.lead {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-rows: auto auto;
-  gap: 0 16px;
-  align-items: start;
-}
-
-.lead-keys {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-  width: 200px;
-  height: auto;
-}
-
-.lead.single .lead-keys {
-  grid-row: 1;
-}
-
-.lead.names-only {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-/* Each name sits level with its own keyboard: the chord now at the top, the next one at the bottom. */
-.lead-label {
-  display: grid;
-  gap: 2px;
-}
-
-.lead-label.next {
-  grid-row: 2;
-  align-self: end;
-}
-
-.lead.names-only .lead-label.next {
-  margin-top: 12px;
-}
-
-.panel-label {
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.panel-name .chord-root {
-  font-size: 32px;
-}
-
-.panel-name .chord-quality {
-  font-size: 18px;
-  vertical-align: 13px;
-}
-
-.panel-name .chord-bass {
-  font-size: 24px;
-}
-
-.panel-name-small .chord-root {
-  font-size: 22px;
-}
-
-.panel-name-small .chord-quality {
-  font-size: 13px;
-  vertical-align: 8px;
-}
-
-.panel-scale-name {
-  color: var(--muted);
-  font-size: 14px;
-}
-
-/* A note that carries over, or steps a half step, from one chord to the next. */
-.lead-line {
-  stroke: var(--accent);
-  stroke-width: 2;
-  stroke-linecap: round;
-}
-
-.panel-empty {
-  margin: 0;
-  color: var(--muted);
-}
-
-/* Above the player bar on a narrow screen: the same, smaller, beside the names. */
-.chord-panel.compact {
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 8px max(16px, env(safe-area-inset-right)) 8px max(16px, env(safe-area-inset-left));
-  border-bottom: 1px solid var(--line);
-}
-
-.chord-panel.compact .lead-keys {
-  width: 120px;
-}
-
-.chord-panel.compact .panel-name .chord-root {
-  font-size: 22px;
-}
-
-.chord-panel.compact .panel-name .chord-quality {
-  font-size: 13px;
-  vertical-align: 8px;
-}
-
-.chord-panel.compact .panel-name-small .chord-root {
-  font-size: 17px;
 }
 
 /* Practice: a list of drills, then the one open with its few controls. */

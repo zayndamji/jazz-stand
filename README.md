@@ -13,9 +13,9 @@ The repo is the framework only. Your tunes stay on your machine, out of git, and
 - Chord chart and lead sheet views, with the bar that's playing highlighted. Click any bar to play from it.
 - Loop a section or any run of bars, with an optional speed-up on each pass.
 - Transpose the tune, or print it for a B♭, E♭ or F instrument while the band stays in concert pitch.
-- Practice tools: chord tones and a scale that fits, on a keyboard for the chord that's playing and the next; a guide-tone line of 3rds and 7ths under the chords, which the piano can play; trade fours or eights with the drums, play the melody with the band, hide the chords to learn a tune by heart, move the key every chorus.
+- Practice tools: chord tones and a scale that fits for the chord that's playing and the next, as note names, a keyboard, or both; a guide-tone line of 3rds and 7ths under the chords, which the piano can play; trade fours or eights with the drums, play the melody with the band, hide the chords to learn a tune by heart, move the key every chorus.
 - A mixer with mute, solo and presets such as "Bass and drums".
-- A learn page for every tune: the chord sounding over the next on two keyboards, lines joining the notes that stay or step a half step, plus drills that each practise one skill (every scale and chord of the tune, finding the bars the band plays, naming the chord, the chord that comes next, a transcribed solo phrase by phrase), with a learning hub that keeps your record in the browser.
+- A learn page for every tune: the chord sounding and the next with their notes and scales, the notes they share lined up, plus drills that each practise one skill (every scale and chord of the tune, finding the bars the band plays, naming the chord, the chord that comes next, a transcribed solo phrase by phrase), with a learning hub that keeps your record in the browser.
 - Solo transcriptions, their own list in the library: the head, then a soloist's transcribed solo played as recorded (his timing and dynamics, and a pianist's left hand), then the head again, with the band underneath, or the record's own bass and drums.
 - Import MusicXML files and iReal Pro links.
 - Export the backing track as audio (WAV, rendered from the same notes the band plays) or MIDI, at the tempo, key, style and choruses you set.
@@ -93,7 +93,7 @@ On a tune, the player bar at the bottom has Play, the progress line, tempo, Loop
 | Band | Style, groove (varied or steady), bass in two on the heads |
 | Key | Transpose, instrument, key change each chorus |
 | Form | Choruses (a number, until stopped, or until you end it), count-in (auto, none, one or two bars), intro and ending |
-| Practice | Trading, melody, chords shown, speed up, metronome beats, guide tones (shown, or shown and played), chord tones and scales on a keyboard, scale names |
+| Practice | Trading, melody, chords shown, speed up, metronome beats, guide tones (shown, or shown and played), chord tones and scales (keyboard and names, note names, or keyboard), scale names |
 | Mix | Volume, mute and solo per part, ready-made part mixes |
 | Export | Audio (WAV) or MIDI of the run as set, with its count-in, trading and mixer; a loop as four passes |
 
@@ -115,7 +115,7 @@ Keyboard shortcuts (press `?` on a tune for the full list):
 
 To loop any run of bars, click the first bar and Shift-click the last (on a touch screen, press and hold the last bar). Clicking a rehearsal letter plays that section on a loop.
 
-"Learn this tune" on a tune page (or Learn in the library) opens its learn page: the same band and settings, with a side panel and the drills below it. The panel shows the chord sounding over the next as two keyboards: the chord's keys lit with their names, the rest of its scale tinted, and a line from each note that stays (straight down) or moves a half step (aslant). A drill changes the page only while it runs, and never the tune's settings.
+"Learn this tune" on a tune page (or Learn in the library) opens its learn page: the same band and settings, with a side panel and the drills below it. The panel shows the chord sounding and the next as rows of note names in pitch order, the chord's notes on blue tiles and the rest of each scale on grey ones, so a note both chords share sits in the same column; Chord tones in More shows them as note names, a keyboard, or the keyboard over the names, on this panel and on the tune page's strip alike. A drill changes the page only while it runs, and never the tune's settings.
 
 | Drill | What you do |
 | --- | --- |

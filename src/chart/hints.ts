@@ -8,8 +8,6 @@ export interface ChordTone {
   name: string;
   /** Pitch class, 0 = C. */
   pc: number;
-  /** Its place in the chord: "R", "♭3", "5", "♭7", "9". */
-  degree: string;
 }
 
 /** What the hints show for one chord: its name, its tones and a scale that fits it. */
@@ -24,24 +22,11 @@ export interface ChordHint {
 
 const pretty = (n: string) => n.replace(/##/g, "𝄪").replace(/#/g, "♯").replace(/b/g, "♭");
 
-/** A chord interval as a degree: "1P" is "R", "3m" "♭3", "5A" "♯5", "7d" "𝄫7", "9M" "9". */
-export function degreeName(interval: string): string {
-  const m = /^(\d+)([PMmdA])$/.exec(interval);
-  if (!m) return interval;
-  const [, n, q] = m;
-  if (n === "1") return "R";
-  if (q === "A") return `♯${n}`;
-  if (q === "m") return `♭${n}`;
-  // A diminished 7th is a double flat; a diminished 5th (or 4th, 12th) one flat.
-  if (q === "d") return n === "7" ? `𝄫${n}` : `♭${n}`;
-  return n;
-}
-
 /** A chord's tones from its root, each spelled by its interval (D♭7 is D♭ F A♭ C♭, not B). */
 export function chordTones(chord: ParsedChord, rootName: string): ChordTone[] {
   return chord.intervalNames.map((interval) => {
     const name = Note.transpose(rootName, interval);
-    return { name: pretty(name), pc: (chord.root + (Interval.semitones(interval) ?? 0) + 120) % 12, degree: degreeName(interval) };
+    return { name: pretty(name), pc: (chord.root + (Interval.semitones(interval) ?? 0) + 120) % 12 };
   });
 }
 

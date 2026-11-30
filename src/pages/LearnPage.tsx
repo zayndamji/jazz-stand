@@ -22,7 +22,7 @@ function emptyOf(s: Session): PanelEmpty {
 function Side({ session }: { session: Session }) {
   return (
     <>
-      <ChordPanel hints={session.hints} level={session.view?.panel ?? "full"} empty={emptyOf(session)} pinned={pinnedOf(session)} />
+      <ChordPanel hints={session.hints} level={session.view?.panel ?? "full"} empty={emptyOf(session)} pinned={pinnedOf(session)} view={session.chordView} />
       <Drills session={session} />
     </>
   );
@@ -38,7 +38,7 @@ export function LearnPage({ chart, link }: { chart: Chart; link?: LinkSettings }
     <TunePage
       chart={chart}
       link={link}
-      learn={(s) => ({ side: <Side session={s} />, strip: <ChordStrip hints={s.hints} level={s.view?.panel ?? "full"} pinned={pinnedOf(s)} /> })}
+      learn={(s) => ({ side: <Side session={s} />, strip: <ChordStrip hints={s.hints} level={s.view?.panel ?? "full"} pinned={pinnedOf(s)} view={s.chordView} learn /> })}
     />
   );
 }
