@@ -31,7 +31,8 @@ const STEP: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11
 
 /**
  * The melody of a head (MusicXML) as notes for each printed measure, in order (index 0 is bar 1).
- * Voice 1 only; rests are skipped; a tied note is one note, kept in the measure it starts in; notes in a
+ * Voice 1 only; rests are skipped; a tied note is one note, kept in the measure it starts in (and its pitch, when
+ * the file drops the accidental on the tie's second note); notes in a
  * `<chord/>` group are separate notes at the same start; grace notes are left out. `<duration>` already
  * holds triplets and other tuplets, so it is not scaled again. A part's `<transpose>` (a transposing part
  * written as the player reads it) is added, so the pitches are concert pitch.
@@ -42,6 +43,8 @@ export function parseMelody(xml: string): MelodyNote[][] {
   let divisions = 1;
   let shift = 0;
   const pending = new Map<number, MelodyNote>();
+  /** The same open ties by letter and octave ("G4"), for a file that drops the accidental on a tie's second note. */
+  const pendingLetter = new Map<string, MelodyNote>();
   return childrenOf(part, "measure").map((measure) => {
     for (const attrs of childrenOf(measure, "attributes")) {
       const d = Number(textOf(attrs, "divisions"));
@@ -70,15 +73,25 @@ export function parseMelody(xml: string): MelodyNote[][] {
         const midi = 12 * (Number(textOf(pitch, "octave")) + 1) + step + Math.round(Number(textOf(pitch, "alter")) || 0) + shift;
         const tied = [...childrenOf(el, "tie"), ...childrenOf(child(el, "notations"), "tied")].map((t) => t.attrs.type);
         const length = amount / divisions;
-        const held = tied.includes("stop") ? pending.get(midi) : undefined;
+        const letter = `${textOf(pitch, "step")}${textOf(pitch, "octave")}`;
+        // A tie joins one pitch. Some files write the second note of a G-sharp tied over a barline as a plain G
+        // (the accidental carries over the tie in print); with no accidental shown it is still the tied note.
+        const stop = tied.includes("stop");
+        const held = stop ? (pending.get(midi) ?? (child(el, "accidental") ? undefined : pendingLetter.get(letter))) : undefined;
         if (held) {
           held.length += length;
-          if (!tied.includes("start")) pending.delete(midi);
+          if (!tied.includes("start")) {
+            pending.delete(held.midi);
+            pendingLetter.delete(letter);
+          }
           continue;
         }
         const note = { midi, start: start / divisions, length };
         notes.push(note);
-        if (tied.includes("start")) pending.set(midi, note);
+        if (tied.includes("start")) {
+          pending.set(midi, note);
+          pendingLetter.set(letter, note);
+        }
       }
     }
     return notes.sort((a, b) => a.start - b.start || a.midi - b.midi);

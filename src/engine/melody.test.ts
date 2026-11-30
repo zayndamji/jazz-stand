@@ -32,6 +32,21 @@ describe("parseMelody", () => {
     expect(measures[5].some((n) => n.midi === 79)).toBe(false);
   });
 
+  it("keeps the pitch of a tie whose second note dropped its accidental", () => {
+    const note = (step: string, alter: number, tie: string[], acc = "") =>
+      `<note><pitch><step>${step}</step>${alter ? `<alter>${alter}</alter>` : ""}<octave>4</octave></pitch><duration>2</duration>` +
+      `${tie.map((t) => `<tie type="${t}"/>`).join("")}<voice>1</voice>${acc}</note>`;
+    const bar = (n: number, notes: string) => `<measure number="${n}">${n === 1 ? "<attributes><divisions>1</divisions></attributes>" : ""}${notes}</measure>`;
+    const file = (b2: string) => `<score-partwise><part id="P1">${bar(1, note("C", 0, []) + note("G", 1, ["start"]))}${bar(2, b2)}</part></score-partwise>`;
+    // G-sharp tied to a plain G with no sign: one G-sharp of four beats.
+    const tiedOn = parseMelody(file(note("G", 0, ["stop"]) + note("G", 0, [])));
+    expect(tiedOn[0].at(-1)).toMatchObject({ midi: 68, length: 4 });
+    expect(tiedOn[1]).toEqual([{ midi: 67, start: 2, length: 2 }]);
+    // A natural sign printed on it means another pitch: it is struck as written.
+    const natural = parseMelody(file(note("G", 0, ["stop"], "<accidental>natural</accidental>")));
+    expect(natural[1]).toEqual([{ midi: 67, start: 0, length: 2 }]);
+  });
+
   it("keeps a triplet's own length and places it after the rest", () => {
     expect(measures[5].map((n) => n.midi)).toEqual([74, 76, 77]);
     expect(measures[5].map((n) => n.start)).toEqual([expect.closeTo(2), expect.closeTo(2 + 2 / 3), expect.closeTo(2 + 4 / 3)]);
