@@ -5,6 +5,8 @@ import { clicksOn, ringSeconds, ritardAt, ritardFor, type BeatMark, type ClickMo
 import type { NoteEvent, Track } from "../styles/types";
 import { DrumKit } from "./drumkit";
 import { SpriteSampler, loadSprite } from "./sprite";
+import { roomImpulse } from "./room";
+import { seededRandom } from "../styles/random";
 import sprites from "./sprites.json";
 
 const BASE = import.meta.env.BASE_URL + "samples/";
@@ -20,6 +22,15 @@ export interface Position {
 }
 
 export type Mixable = Track | "metronome";
+
+/** What a player's mix, metronome and tempo are set to (`Player.settings`). */
+export interface PlayerSettings {
+  levels: Record<Mixable, number>;
+  mutes: Record<Mixable, boolean>;
+  metronomeOn: boolean;
+  clickMode: ClickMode;
+  tempo: number;
+}
 
 /** A schedule as it plays: its notes in time order, its beat clock (a Transport repeat) and the notes handed to Tone. */
 interface Run {
@@ -93,8 +104,10 @@ const RESTRIKE_LEVEL = 0.8;
 /** Seconds the band fades over at the end of the song (a user's stop keeps `FADE`). How long it rings first: `ringSeconds` in schedule.ts. */
 export const END_FADE = 1.5;
 
-type SpriteName = "piano" | "bass" | "guitar" | "drums";
-const SPRITES: SpriteName[] = ["piano", "bass", "guitar", "drums"];
+export type SpriteName = "piano" | "bass" | "guitar" | "drums";
+export const SPRITES: SpriteName[] = ["piano", "bass", "guitar", "drums"];
+/** The room's reverb: seconds of decay and of pre-delay (`roomImpulse`). */
+const ROOM = { decay: 1.4, preDelay: 0.01 };
 
 const ticks =(beats: number) => `${Math.round(beats * Tone.getTransport().PPQ)}i`;
 
@@ -172,6 +185,16 @@ export class Player {
   /** Runs a jump left, playing on until the jump's beat; disposed after it. */
   private retiring: { run: Run; timer: number }[] = [];
   private sprites: Promise<Record<SpriteName, Tone.ToneAudioBuffer>> | null = null;
+  private room!: Tone.Convolver;
+  /** The seed the room's impulse was made from (null: Math.random). */
+  private roomSeed: number | null = null;
+
+  /**
+   * With a seed, every `play` draws the drums' velocity jitter and round-robin takes from it afresh and the room is
+   * made from it, so two plays of a schedule, or a play and its offline render (`offline.ts`), are the same audio. Null
+   * (the default) draws from Math.random, as the band always has. Set by the recording scripts.
+   */
+  seed: number | null = null;
 
   private styleMix: Partial<Record<Track, number>> = {};
   private master: Tone.Gain | null = null;
@@ -226,26 +249,7 @@ export class Player {
       // The files start loading before the audio starts, so a load without a preload loses no time.
       const files = this.fetchSprites();
       await Tone.start();
-      if (!this.channels) this.buildMixer();
-      const channels = this.channels;
-      const { piano, bass, guitar, drums } = await files;
-      this.piano = new SpriteSampler({ buffer: piano, regions: sprites.piano.regions, release: 0.9, brightness: { low: 3500, high: 16000 } }).connect(channels.piano);
-      // The melody is a second voice on the piano samples (the same buffer): brighter, with a shorter release so a line reads as legato.
-      this.melody = new SpriteSampler({ buffer: piano, regions: sprites.piano.regions, release: 0.3, brightness: { low: 5000, high: 16000 } }).connect(channels.melody);
-      // A transcribed left hand: a voice like the melody's, its lengths already the record's.
-      this.left = new SpriteSampler({ buffer: piano, regions: sprites.piano.regions, release: 0.3, brightness: { low: 5000, high: 16000 } }).connect(channels.left);
-      this.bass = new SpriteSampler({ buffer: bass, regions: sprites.bass.regions, release: 0.25 }).connect(channels.bass);
-      // A small treble lift for presence; each pluck is darker the softer it is (1.8 to 8 kHz by velocity),
-      // as a nylon string played softly is, since the samples have one loudness.
-      const guitarTone = new Tone.Filter({ type: "highshelf", frequency: 2500, gain: 2 }).connect(channels.guitar);
-      this.guitar = new SpriteSampler({ buffer: guitar, regions: sprites.guitar.regions, release: 0.12, brightness: { low: 1800, high: 8000 } }).connect(guitarTone);
-      this.drums = new DrumKit(channels.drums);
-      this.drums.load(drums, sprites.drums.regions, sprites.drums.kit);
-      this.click = new Tone.Synth({
-        oscillator: { type: "triangle" },
-        envelope: { attack: 0.001, decay: 0.05, sustain: 0, release: 0.02 },
-      }).connect(channels.metronome);
-      Tone.getTransport().on("loop", () => this.later(() => this.onLoop(), 0));
+      this.build(await files);
       await Tone.loaded();
     })();
     this.loaded = attempt;
@@ -256,16 +260,49 @@ export class Player {
     return attempt;
   }
 
+  /**
+   * The mixer and the instruments on decoded sample files, in Tone's current context: the page's, or an offline one
+   * (`offline.ts` builds a second player there on the page's files).
+   */
+  build(files: Record<SpriteName, Tone.ToneAudioBuffer>) {
+    if (!this.channels) this.buildMixer();
+    const channels = this.channels;
+    const { piano, bass, guitar, drums } = files;
+    this.piano = new SpriteSampler({ buffer: piano, regions: sprites.piano.regions, release: 0.9, brightness: { low: 3500, high: 16000 } }).connect(channels.piano);
+    // The melody is a second voice on the piano samples (the same buffer): brighter, with a shorter release so a line reads as legato.
+    this.melody = new SpriteSampler({ buffer: piano, regions: sprites.piano.regions, release: 0.3, brightness: { low: 5000, high: 16000 } }).connect(channels.melody);
+    // A transcribed left hand: a voice like the melody's, its lengths already the record's.
+    this.left = new SpriteSampler({ buffer: piano, regions: sprites.piano.regions, release: 0.3, brightness: { low: 5000, high: 16000 } }).connect(channels.left);
+    this.bass = new SpriteSampler({ buffer: bass, regions: sprites.bass.regions, release: 0.25 }).connect(channels.bass);
+    // A small treble lift for presence; each pluck is darker the softer it is (1.8 to 8 kHz by velocity),
+    // as a nylon string played softly is, since the samples have one loudness.
+    const guitarTone = new Tone.Filter({ type: "highshelf", frequency: 2500, gain: 2 }).connect(channels.guitar);
+    this.guitar = new SpriteSampler({ buffer: guitar, regions: sprites.guitar.regions, release: 0.12, brightness: { low: 1800, high: 8000 } }).connect(guitarTone);
+    this.drums = new DrumKit(channels.drums);
+    this.drums.load(drums, sprites.drums.regions, sprites.drums.kit);
+    this.click = new Tone.Synth({
+      oscillator: { type: "triangle" },
+      envelope: { attack: 0.001, decay: 0.05, sustain: 0, release: 0.02 },
+    }).connect(channels.metronome);
+    Tone.getTransport().on("loop", () => this.later(() => this.onLoop(), 0));
+  }
+
+  /** The decoded sample files, for an offline render on the same audio (`offline.ts`). */
+  samples() {
+    return this.fetchSprites();
+  }
+
   /** The master gain, compressor, room and channels: built once, so a load tried again doesn't build a second set. */
   private buildMixer() {
     // Master mute and volume are the last stage, so tools can still listen just before it.
     this.master = new Tone.Gain(this.muted ? 0 : this.masterLevel).toDestination();
     const out = new Tone.Compressor({ threshold: -14, ratio: 1.8, attack: 0.01, release: 0.2 }).connect(this.master);
-    if (import.meta.env.DEV) (window as unknown as { __jazzStand: unknown }).__jazzStand = { preMute: out, Tone, player: this };
+    if (import.meta.env.DEV && !Tone.getContext().isOffline) (window as unknown as { __jazzStand: unknown }).__jazzStand = { preMute: out, Tone, player: this };
     // The room is a send: every channel goes to the compressor dry, and a share of it (`ROOM_SEND`) through a
     // high-pass to a fully wet reverb, so the bass and the low end of the kick and piano stay clean (before,
     // the whole band went through the reverb at 16% wet, the bass's 40 to 110 Hz smeared with the rest).
-    const room = new Tone.Reverb({ decay: 1.4, preDelay: 0.01, wet: 1 }).connect(out);
+    const room = new Tone.Convolver(this.roomBuffer()).connect(out);
+    this.room = room;
     const send = new Tone.Filter({ type: "highpass", frequency: ROOM_HIGHPASS, rolloff: -12 }).connect(room);
     const channels = {} as Record<Mixable, Tone.Channel>;
     for (const [name, c] of Object.entries(CHANNELS)) {
@@ -274,6 +311,28 @@ export class Player {
       channels[name as Mixable] = channel;
     }
     this.channels = channels;
+  }
+
+  /** The room's impulse (`roomImpulse`), from the seed when there is one. */
+  private roomBuffer() {
+    this.roomSeed = this.seed;
+    const random = this.seed === null ? Math.random : seededRandom(this.seed);
+    return Tone.ToneAudioBuffer.fromArray(roomImpulse(Tone.getContext().sampleRate, random, ROOM.decay, ROOM.preDelay));
+  }
+
+  /** The mix, metronome and tempo, for an offline render of what this player plays (`offline.ts`). Read it in the page's context. */
+  settings(): PlayerSettings {
+    return { levels: { ...this.levels }, mutes: { ...this.mutes }, metronomeOn: this.metronomeOn, clickMode: this.clickMode, tempo: this.baseTempo };
+  }
+
+  /** Take another player's `settings` (before `play`). */
+  useSettings(s: PlayerSettings) {
+    this.levels = { ...s.levels };
+    this.mutes = { ...s.mutes };
+    this.metronomeOn = s.metronomeOn;
+    this.clickMode = s.clickMode;
+    this.setTempo(s.tempo);
+    (Object.keys(this.levels) as Mixable[]).forEach((t) => this.setVolume(t, this.levels[t]));
   }
 
   /** What's playing, for the dev tools (scripts/record-site.js). */
@@ -350,9 +409,9 @@ export class Player {
       if (transport.state === "started" && transport.ticks > at) {
         // A new schedule after the last downbeat (a tempo change while it rings): finish from here.
         const past = ((transport.ticks - at) / transport.PPQ) * (60 / transport.bpm.value);
-        this.endAfter(Math.max(0, ring() - past) * 1000);
+        this.endAfter(Tone.now() + Math.max(0, ring() - past));
       } else {
-        this.endId = transport.schedule((time) => this.endAfter(Math.max(0, (time - Tone.now()) * 1000) + ring() * 1000), `${at}i`);
+        this.endId = transport.schedule((time) => this.endAfter(time + ring()), `${at}i`);
       }
     }
   }
@@ -481,16 +540,22 @@ export class Player {
     }, time);
   }
 
-  /** In `ms`, fade the band out over `END_FADE`, then stop as a finished song (`onEnd(true)`). */
-  private endAfter(ms: number) {
+  /**
+   * At audio time `at`, fade the band out over `END_FADE`, then stop as a finished song (`onEnd(true)`). The timers are
+   * the audio context's (they fire on Tone's clock, about its lookahead before `at`, and run in an offline render too),
+   * and the fade starts on `at` itself, not whenever a timer happens to fire, so it is the same in every take.
+   */
+  private endAfter(at: number) {
     this.clearEndTimer();
-    this.endTimer = window.setTimeout(() => {
-      this.releaseAll(END_FADE);
-      this.endTimer = window.setTimeout(() => {
+    const context = Tone.getContext();
+    this.endTimer = context.setTimeout(() => {
+      // Web Audio starts a fade asked for in the past (a late timer) at once.
+      this.releaseAll(END_FADE, at);
+      this.endTimer = context.setTimeout(() => {
         this.endTimer = null;
         this.stop(true);
-      }, (END_FADE + 0.1) * 1000);
-    }, ms);
+      }, END_FADE + 0.1);
+    }, Math.max(0, at - Tone.now()));
   }
 
   /** The user's tempo: what the Transport plays at outside a ritard. */
@@ -545,7 +610,7 @@ export class Player {
   }
 
   private clearEndTimer() {
-    if (this.endTimer !== null) window.clearTimeout(this.endTimer);
+    if (this.endTimer !== null) Tone.getContext().clearTimeout(this.endTimer);
     this.endTimer = null;
   }
 
@@ -566,7 +631,9 @@ export class Player {
     if (this.from && generation === this.from.generation && time < this.from.time) return;
     if (e.track === "drums" && e.drum) this.drums.play(e.drum, time, e.velocity, e.gain, cut ?? undefined);
     else if (e.notes) {
-      const duration = Tone.Time(ticks(e.duration)).toSeconds();
+      // At the tempo where the note starts (the same as Tone.Time's outside the ritard, and the same in every take inside it).
+      const transport = Tone.getTransport();
+      const duration = (Math.round(e.duration * transport.PPQ) * (60 / transport.bpm.getValueAtTime(time))) / transport.PPQ;
       const instrument = e.track === "piano" ? this.piano : e.track === "guitar" ? this.guitar : e.track === "melody" ? this.melody : e.track === "left" ? this.left : this.bass;
       e.notes.forEach((n, i) => {
         // Guitar strum: low string first, a few milliseconds apart, on top of any chord offsets.
@@ -582,7 +649,11 @@ export class Player {
 
   /** Start from the top of a schedule (the one set already when none is given). */
   play(schedule: Schedule | null = this.schedule) {
-    wakeAudio();
+    if (!Tone.getContext().isOffline) wakeAudio();
+    if (this.seed !== null) {
+      this.drums?.reseed(seededRandom(this.seed));
+      if (this.room && this.roomSeed !== this.seed) this.room.buffer = this.roomBuffer();
+    }
     const transport = Tone.getTransport();
     // A restart while playing: end the old run's ringing notes and its pending end-of-song stop.
     this.clearEndTimer();
@@ -607,7 +678,7 @@ export class Player {
 
   stop(finished = false) {
     const transport = Tone.getTransport();
-    releaseSession();
+    if (!Tone.getContext().isOffline) releaseSession();
     this.clearEndTimer();
     this.clearTimers();
     if (this.running) transport.stop();

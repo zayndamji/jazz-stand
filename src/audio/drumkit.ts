@@ -1,6 +1,6 @@
 import * as Tone from "tone";
 import type { DrumSound } from "../styles/types";
-import { fadeVoice, type Regions } from "./sprite";
+import { fadeVoice, whenRendered, type Regions } from "./sprite";
 
 /**
  * Sampled acoustic kit (Virtuosity Drums, CC0), all in one file. The kit table in
@@ -96,8 +96,16 @@ export class DrumKit {
   private layers = new Map<DrumSound, Take[][]>();
   private last = new Map<DrumSound, number>();
   private playing = new Set<{ amp: GainNode; start: number }>();
+  /** Draws the velocity jitter and the round-robin takes: `Math.random`, or a seeded source (`reseed`). */
+  private random: () => number = Math.random;
 
   constructor(private output: Tone.ToneAudioNode) {}
+
+  /** Draw from `random` from here on, as if no hit had played yet (no take to avoid repeating). */
+  reseed(random: () => number) {
+    this.random = random;
+    this.last.clear();
+  }
 
   load(sprite: Tone.ToneAudioBuffer, regions: Regions, kit: Kit) {
     for (const [sound, layers] of Object.entries(kit)) {
@@ -124,12 +132,12 @@ export class DrumKit {
     const layers = this.layers.get(sound);
     if (!layers?.length) return;
     const v = Math.min(1, Math.max(0, velocity));
-    const j = Math.min(1, Math.max(0, v + (Math.random() * 2 - 1) * JITTER));
+    const j = Math.min(1, Math.max(0, v + (this.random() * 2 - 1) * JITTER));
     const takes = layers[Math.min(layers.length - 1, Math.floor(j * layers.length))];
     // A random take, never the same one twice in a row.
     const prev = this.last.get(sound) ?? -1;
-    let n = Math.floor(Math.random() * takes.length);
-    if (takes.length > 1 && n === prev) n = (n + 1 + Math.floor(Math.random() * (takes.length - 1))) % takes.length;
+    let n = Math.floor(this.random() * takes.length);
+    if (takes.length > 1 && n === prev) n = (n + 1 + Math.floor(this.random() * (takes.length - 1))) % takes.length;
     this.last.set(sound, n);
     const take = takes[n];
     const source = new Tone.ToneBufferSource(take.buffer);
@@ -141,8 +149,10 @@ export class DrumKit {
     this.playing.add(hit);
     source.onended = () => {
       this.playing.delete(hit);
-      amp.disconnect();
-      source.dispose();
+      whenRendered(source.context, () => {
+        amp.disconnect();
+        source.dispose();
+      });
     };
     source.start(time, take.offset, take.length, gain * TRIM[sound] * (0.45 + 0.55 * v));
     if (until !== undefined) fadeVoice(amp, time, until, 0.08);

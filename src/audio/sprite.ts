@@ -65,6 +65,19 @@ export interface SpriteSamplerOptions {
   brightness?: { low: number; high: number };
 }
 
+/**
+ * Cleanups an offline render (`offline.ts`) runs once its audio has passed their time, keyed by the Tone context.
+ * Tone ends a source from its context's timers, and an offline render runs that clock ahead of its audio, so a voice
+ * disconnected then would be cut before it is heard. An offline context with no entry keeps its voices connected.
+ */
+export const afterRender = new WeakMap<object, { time: number; run: () => void }[]>();
+
+/** Run `cleanup` now, or in an offline context once its audio has rendered up to now (`afterRender`). */
+export function whenRendered(context: { isOffline: boolean; now(): number }, cleanup: () => void) {
+  if (!context.isOffline) cleanup();
+  else afterRender.get(context)?.push({ time: context.now(), run: cleanup });
+}
+
 interface Voice {
   source: Tone.ToneBufferSource;
   /** The voice's own level, which `releaseAll` fades (see `fadeVoice`). */
@@ -153,8 +166,10 @@ export class SpriteSampler {
     this.voices.add(voice);
     source.onended = () => {
       this.voices.delete(voice);
-      amp.disconnect();
-      filter?.dispose();
+      whenRendered(source.context, () => {
+        amp.disconnect();
+        filter?.dispose();
+      });
     };
   }
 
