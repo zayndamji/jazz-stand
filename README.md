@@ -132,7 +132,7 @@ To loop any run of bars, click the first bar and Shift-click the last (on a touc
 | --- | --- |
 | `npm run dev` | Dev server at http://localhost:5173 |
 | `npm test` | Unit tests, including a check of every chart |
-| `npm run build` | Type-check and build the static site into `dist/`, with the offline service worker |
+| `npm run build` | Type-check and build the static site into `dist/`, with the offline service worker and Vercel's rewrites (`vercel.json`) |
 
 The scripts in `scripts/` rebuild the samples and measure the site. The Python ones need ffmpeg and numpy.
 

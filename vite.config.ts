@@ -28,6 +28,8 @@ function pwa(): Plugin {
       }));
       if (publicDir) {
         for (const file of walk(publicDir)) {
+          // Vercel reads vercel.json from the uploaded dist/ and may not serve it, and one missing file fails the whole precache.
+          if (relative(publicDir, file) === "vercel.json") continue;
           files.push({ path: relative(publicDir, file).split("\\").join("/"), content: readFileSync(file, "base64") });
         }
       }
