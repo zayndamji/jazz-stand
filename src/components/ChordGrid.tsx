@@ -1,8 +1,8 @@
-import { useEffect, useRef, type CSSProperties } from "react";
+import { memo, useEffect, useMemo, useRef, type CSSProperties, type RefObject } from "react";
 import { BEAT, barTokens, displayParts, parseBar, parseChord, tokenBeats, transposeSymbol } from "../chart/chords";
 import { chordScale } from "../chart/scales";
 import type { Chart, Section } from "../chart/types";
-import { chartBars, sameRef, type BarRef } from "../engine/timeline";
+import { chartBars, sameRef, type BarRef, type ChartBar } from "../engine/timeline";
 import { barName, sectionName, shownNumber } from "../pages/format";
 import { STYLES } from "../styles";
 import { followPlayhead, neighbourRow, tabStop, useBarPress, useFocusFollow } from "./barPress";
@@ -57,7 +57,7 @@ function ChordSymbol({ symbol, next, showScale, keyPc, sounding, style }: { symb
 export function ChordGrid({ chart, shift, keyPc, active, activeBeat = null, cued, showScales, hideChords = false, loopSection, loopRange, onBar, onRange, onSection, sectionStyles = false }: Props) {
   const press = useBarPress(onBar, onRange);
   const introBars = chart.intro?.bars.length ?? 0;
-  const numbers = new Map(chartBars(chart).map((b) => [`${b.ref.part}${b.ref.section}.${b.ref.bar}`, b]));
+  const numbers = useMemo(() => new Map(chartBars(chart).map((b) => [`${b.ref.part}${b.ref.section}.${b.ref.bar}`, b])), [chart]);
   const activeEl = useRef<HTMLButtonElement | null>(null);
 
   const grid = useRef<HTMLDivElement>(null);
@@ -82,24 +82,29 @@ export function ChordGrid({ chart, shift, keyPc, active, activeBeat = null, cued
     if (to) bars(rows[to.row])[to.col]?.focus();
   };
 
-  const sections: { part: BarRef["part"]; index: number; section: Section }[] = [
-    ...(chart.intro ? [{ part: "intro" as const, index: 0, section: chart.intro }] : []),
-    ...chart.form.map((section, index) => ({ part: "form" as const, index, section })),
-    ...(chart.ending ?? []).map((section, index) => ({ part: "ending" as const, index, section })),
-  ];
+  const sections = useMemo(
+    (): { part: BarRef["part"]; index: number; section: Section }[] => [
+      ...(chart.intro ? [{ part: "intro" as const, index: 0, section: chart.intro }] : []),
+      ...chart.form.map((section, index) => ({ part: "form" as const, index, section })),
+      ...(chart.ending ?? []).map((section, index) => ({ part: "ending" as const, index, section })),
+    ],
+    [chart],
+  );
 
   // Each chord's next one in the chart's order (a repeat bar holds the chord before it), for its scale.
-  const nextChord = new Map<string, string>();
-  if (showScales) {
+  const nextChord = useMemo(() => {
+    const next = new Map<string, string>();
+    if (!showScales) return next;
     let last: string | null = null;
     for (const { part, index, section } of sections)
       section.bars.forEach((text, bar) => {
         parseBar(text, chart.beatsPerBar).chords.forEach((c, k) => {
-          if (last) nextChord.set(last, c.symbol);
+          if (last) next.set(last, c.symbol);
           last = `${part}${index}.${bar}:${k}`;
         });
       });
-  }
+    return next;
+  }, [sections, chart.beatsPerBar, showScales]);
 
   // One Tab stop for all the bars (the current, cued or first bar), and one for the section letters.
   /** The style a form section plays in the solo choruses when it differs from its own (the chart's `soloStyle`). */
@@ -108,7 +113,8 @@ export function ChordGrid({ chart, shift, keyPc, active, activeBeat = null, cued
     const plays = section.play === undefined || section.play === "solos";
     return solo && plays && chart.form.includes(section) && solo !== (section.style ?? chart.style) ? solo : null;
   };
-  const allBars: BarRef[] = sections.flatMap(({ part, index, section }) => section.bars.map((_, bar) => ({ part, section: index, bar })));
+  const allBars = useMemo((): BarRef[] => sections.flatMap(({ part, index, section }) => section.bars.map((_, bar) => ({ part, section: index, bar }))), [sections]);
+  const inRange = new Set(loopRange.map((r) => `${r.part}${r.section}.${r.bar}`));
   const stop = allBars[tabStop(allBars, active, cued, sameRef)];
 
   return (
@@ -153,72 +159,32 @@ export function ChordGrid({ chart, shift, keyPc, active, activeBeat = null, cued
                 {row.map((text, i) => {
                   const bar = r * 4 + i;
                   const ref: BarRef = { part, section: index, bar };
-                  const parsed = parseBar(text, chart.beatsPerBar);
-                  const tokens = barTokens(text);
-                  // A bar in its own meter ("2/4 G7") is that many beats long, and says so.
-                  const length = parsed.beats ?? chart.beatsPerBar;
-                  const starts = tokenBeats(tokens.length, length);
-                  // Tokens that don't fall on beats (three in a 4/4 bar) share the bar evenly instead.
-                  const offBeat = starts.some((b) => !Number.isInteger(b));
-                  const columns = offBeat ? tokens.length : length;
-                  // Slashes already show the beats; the grid places chords that have none between them.
-                  const onBeats = tokens.length > 1 && !tokens.includes(BEAT);
                   const isActive = sameRef(active, ref);
-                  const isCued = !isActive && sameRef(cued, ref);
-                  const inRange = loopRange.some((r) => sameRef(r, ref));
-                  const numbered = numbers.get(`${part}${index}.${bar}`)!;
-                  const number = shownNumber(numbered, introBars);
-                  // In a bar of two or more chords, the one sounding now (the last that starts at or before the beat).
-                  let sounding = -1;
-                  if (isActive && activeBeat !== null && parsed.chords.length > 1) parsed.chords.forEach((c, k) => c.beat <= activeBeat + 1e-6 && (sounding = k));
-                  let chordIndex = -1;
                   return (
-                    <button
-                      type="button"
-                      ref={isActive || isCued ? activeEl : undefined}
-                      tabIndex={sameRef(stop, ref) ? 0 : -1}
-                      aria-current={isActive || isCued ? "true" : undefined}
-                      className={`bar${isActive ? " active" : ""}${isCued ? " cued" : ""}${inRange ? " in-range" : ""}${tokens.length > 1 ? " split" : ""}${onBeats ? " beats" : ""}${bar === section.bars.length - 1 ? " section-end" : ""}`}
+                    <BarCell
                       key={bar}
-                      style={{ "--beats": columns } as CSSProperties}
-                      {...press(ref)}
-                      aria-label={`${barName(numbered, introBars)}${parsed.beats !== undefined ? `, ${parsed.beats}/4` : ""}${hideChords ? "" : `: ${parsed.repeat ? "same chord" : parsed.chords.map((c) => c.symbol).join(", ")}`}. Play from here.`}
-                    >
-                      {i === 0 && number !== null && <span className="bar-number">{number}</span>}
-                      {parsed.beats !== undefined && <span className="bar-meter">{parsed.beats}/4</span>}
-                      {parsed.repeat ? (
-                        <svg className="simile" viewBox="0 0 24 24" aria-hidden="true">
-                          <line x1="5" y1="20" x2="19" y2="4" />
-                          <circle cx="7" cy="7" r="2" />
-                          <circle cx="17" cy="17" r="2" />
-                        </svg>
-                      ) : (
-                        // Chords in order, with a slash for each beat that holds the chord before it.
-                        tokens.map((token, k) => {
-                          // Each chord or slash sits at its beat, as a printed chart spaces them.
-                          const place = onBeats ? { gridColumn: offBeat ? `${k + 1}` : `${starts[k] + 1} / ${(starts[k + 1] ?? columns) + 1}` } : undefined;
-                          if (token === BEAT)
-                            return (
-                              <span key={k} className="beat-slash" aria-hidden="true" style={place}>
-                                /
-                              </span>
-                            );
-                          const c = ++chordIndex;
-                          const next = nextChord.get(`${part}${index}.${bar}:${c}`);
-                          return (
-                            <ChordSymbol
-                              key={k}
-                              style={place}
-                              symbol={transposeSymbol(token, shift, keyPc)}
-                              next={next ? transposeSymbol(next, shift, keyPc) : null}
-                              showScale={showScales}
-                              keyPc={keyPc}
-                              sounding={c === sounding}
-                            />
-                          );
-                        })
-                      )}
-                    </button>
+                      text={text}
+                      part={part}
+                      section={index}
+                      bar={bar}
+                      first={i === 0}
+                      sectionEnd={bar === section.bars.length - 1}
+                      beatsPerBar={chart.beatsPerBar}
+                      shift={shift}
+                      keyPc={keyPc}
+                      showScales={showScales}
+                      hideChords={hideChords}
+                      active={isActive}
+                      cued={!isActive && sameRef(cued, ref)}
+                      inRange={inRange.has(`${part}${index}.${bar}`)}
+                      activeBeat={isActive ? activeBeat : null}
+                      tabbable={sameRef(stop, ref)}
+                      numbered={numbers.get(`${part}${index}.${bar}`)!}
+                      introBars={introBars}
+                      nextChord={nextChord}
+                      press={press}
+                      activeEl={activeEl}
+                    />
                   );
                 })}
               </div>
@@ -229,3 +195,100 @@ export function ChordGrid({ chart, shift, keyPc, active, activeBeat = null, cued
     </div>
   );
 }
+
+interface BarCellProps {
+  text: string;
+  part: BarRef["part"];
+  section: number;
+  bar: number;
+  /** The first bar of its row, which carries the bar number. */
+  first: boolean;
+  sectionEnd: boolean;
+  beatsPerBar: number;
+  shift: number;
+  keyPc: number;
+  showScales: boolean;
+  hideChords: boolean;
+  active: boolean;
+  cued: boolean;
+  inRange: boolean;
+  /** The beat sounding, in the active bar only (so the other bars don't redraw every beat). */
+  activeBeat: number | null;
+  tabbable: boolean;
+  numbered: ChartBar;
+  introBars: number;
+  nextChord: Map<string, string>;
+  press: (ref: BarRef) => object;
+  activeEl: RefObject<HTMLButtonElement | null>;
+}
+
+/**
+ * One bar of the grid. Memoized: while the band plays, only the bar that's sounding (and the one it leaves)
+ * draws again on each beat, not the whole chart.
+ */
+const BarCell = memo(function BarCell(p: BarCellProps) {
+  const { text, part, section, bar, beatsPerBar, shift, keyPc, active, cued, activeBeat } = p;
+  const parsed = parseBar(text, beatsPerBar);
+  const tokens = barTokens(text);
+  // A bar in its own meter ("2/4 G7") is that many beats long, and says so.
+  const length = parsed.beats ?? beatsPerBar;
+  const starts = tokenBeats(tokens.length, length);
+  // Tokens that don't fall on beats (three in a 4/4 bar) share the bar evenly instead.
+  const offBeat = starts.some((b) => !Number.isInteger(b));
+  const columns = offBeat ? tokens.length : length;
+  // Slashes already show the beats; the grid places chords that have none between them.
+  const onBeats = tokens.length > 1 && !tokens.includes(BEAT);
+  const number = shownNumber(p.numbered, p.introBars);
+  // In a bar of two or more chords, the one sounding now (the last that starts at or before the beat).
+  let sounding = -1;
+  if (active && activeBeat !== null && parsed.chords.length > 1) parsed.chords.forEach((c, k) => c.beat <= activeBeat + 1e-6 && (sounding = k));
+  let chordIndex = -1;
+  const ref: BarRef = { part, section, bar };
+  return (
+    <button
+      type="button"
+      ref={active || cued ? p.activeEl : undefined}
+      tabIndex={p.tabbable ? 0 : -1}
+      aria-current={active || cued ? "true" : undefined}
+      className={`bar${active ? " active" : ""}${cued ? " cued" : ""}${p.inRange ? " in-range" : ""}${tokens.length > 1 ? " split" : ""}${onBeats ? " beats" : ""}${p.sectionEnd ? " section-end" : ""}`}
+      style={{ "--beats": columns } as CSSProperties}
+      {...p.press(ref)}
+      aria-label={`${barName(p.numbered, p.introBars)}${parsed.beats !== undefined ? `, ${parsed.beats}/4` : ""}${p.hideChords ? "" : `: ${parsed.repeat ? "same chord" : parsed.chords.map((c) => c.symbol).join(", ")}`}. Play from here.`}
+    >
+      {p.first && number !== null && <span className="bar-number">{number}</span>}
+      {parsed.beats !== undefined && <span className="bar-meter">{parsed.beats}/4</span>}
+      {parsed.repeat ? (
+        <svg className="simile" viewBox="0 0 24 24" aria-hidden="true">
+          <line x1="5" y1="20" x2="19" y2="4" />
+          <circle cx="7" cy="7" r="2" />
+          <circle cx="17" cy="17" r="2" />
+        </svg>
+      ) : (
+        // Chords in order, with a slash for each beat that holds the chord before it.
+        tokens.map((token, k) => {
+          // Each chord or slash sits at its beat, as a printed chart spaces them.
+          const place = onBeats ? { gridColumn: offBeat ? `${k + 1}` : `${starts[k] + 1} / ${(starts[k + 1] ?? columns) + 1}` } : undefined;
+          if (token === BEAT)
+            return (
+              <span key={k} className="beat-slash" aria-hidden="true" style={place}>
+                /
+              </span>
+            );
+          const c = ++chordIndex;
+          const next = p.nextChord.get(`${part}${section}.${bar}:${c}`);
+          return (
+            <ChordSymbol
+              key={k}
+              style={place}
+              symbol={transposeSymbol(token, shift, keyPc)}
+              next={next ? transposeSymbol(next, shift, keyPc) : null}
+              showScale={p.showScales}
+              keyPc={keyPc}
+              sounding={c === sounding}
+            />
+          );
+        })
+      )}
+    </button>
+  );
+});
