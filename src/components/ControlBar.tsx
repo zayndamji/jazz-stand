@@ -118,6 +118,12 @@ export function ControlBar(p: Props) {
   useFit(main, [".where-more", ".where-prefix"], `${p.status}|${p.wherePrefix}|${p.where}|${p.whereMore}`);
   useFit(detail, [".detail-notes", ".detail-next"], p.detail ? `${p.detail.scale}|${p.detail.notes}|${p.detail.next}` : "");
 
+  // The page moves its music out from under the open panel on a wide screen (styles.css, `.more-open`).
+  useEffect(() => {
+    document.documentElement.classList.toggle("more-open", open);
+    return () => document.documentElement.classList.remove("more-open");
+  }, [open]);
+
   useEffect(() => {
     if (!open) return;
     const close = (e: PointerEvent) => {

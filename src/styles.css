@@ -877,13 +877,15 @@ input:disabled {
   position: relative;
 }
 
+/* More: a sheet at the window's right edge, as tall as the room above the player bar allows. */
 .panel {
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + 12px);
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: calc(var(--player-h, 112px) + 8px);
   width: 384px;
-  max-height: 70vh;
-  max-height: 70dvh;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - var(--player-h, 112px) - 24px);
+  max-height: calc(100dvh - var(--player-h, 112px) - 24px);
   overflow: auto;
   padding: 16px;
   border-radius: 8px;
@@ -916,6 +918,57 @@ input:disabled {
   font-size: 14px;
   font-weight: 600;
   color: var(--ink);
+}
+
+/* A group's heading opens and closes it; a closed one says what in it is changed. */
+.group-toggle {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: inherit;
+  text-align: left;
+}
+
+.group-toggle::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  margin-left: auto;
+  border-right: 1.5px solid var(--muted);
+  border-bottom: 1.5px solid var(--muted);
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.group-toggle[aria-expanded="false"]::after {
+  transform: rotate(-45deg);
+}
+
+.group-note {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+/*
+ * With More open on a wide screen, the music moves left out from under the sheet as far as the margin allows
+ * (moved, not narrowed, so the lead sheet isn't laid out again). The player bar holds still.
+ */
+@media (min-width: 1120px) {
+  .app:not(.learn-app):not(.library) > :not(.controlbar) {
+    transition: translate 0.15s ease-out;
+  }
+  :root.more-open .app:not(.learn-app):not(.library) > :not(.controlbar) {
+    translate: calc(-1 * max(0px, min(882px - 50vw, 50vw - 482px))) 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app > * {
+    transition: none !important;
+  }
 }
 
 /* A quiet second line under a setting's label: "all tunes" under Instrument. */
@@ -966,6 +1019,7 @@ input:disabled {
 
 .export-buttons button {
   padding: 4px 8px;
+  white-space: nowrap;
   border: 0;
   background: none;
   color: var(--ink);
@@ -1000,6 +1054,8 @@ input:disabled {
 }
 
 .stepper output {
+  display: grid;
+  place-items: center;
   padding: 4px 8px;
   text-align: center;
   font-variant-numeric: tabular-nums;
@@ -1310,13 +1366,8 @@ kbd {
   .tempo {
     flex-basis: auto;
   }
-  /* The More panel sits just above the bar, whatever height the bar wraps to. */
   .panel {
-    position: fixed;
     right: max(12px, env(safe-area-inset-right));
-    bottom: calc(var(--player-h, 112px) + 8px);
-    max-height: calc(100vh - var(--player-h, 112px) - 24px);
-    max-height: calc(100dvh - var(--player-h, 112px) - 24px);
   }
 }
 

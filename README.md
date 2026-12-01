@@ -86,18 +86,18 @@ You can also import a tune with "Import a tune" under Your tunes in the library:
 
 The library is one page: the tunes you opened last, then every tune, the solo transcriptions and your imported tunes, each A to Z with its style, key and tempo. Start typing anywhere on it to search titles, styles and soloists (accents are ignored), or pick a style; Enter opens the first match, and Up and Down move through the lists.
 
-On a tune, the player bar at the bottom has Play, the progress line, tempo, Loop, Metronome, Mute and More. More groups the rest:
+On a tune, the player bar at the bottom has Play, the progress line, tempo, Loop, Metronome, Mute and More. More groups the rest; Practice and Mix start closed, and a closed group says what in it is changed:
 
 | Group | Settings |
 | --- | --- |
 | Band | Style, groove (varied or steady), bass in two on the heads |
 | Key | Transpose, instrument, key change each chorus |
-| Form | Choruses (a number, until stopped, or until you end it), count-in (auto, none, one or two bars), intro and ending |
-| Practice | Trading, melody, chords shown, speed up, metronome beats, guide tones (shown, or shown and played), chord tones and scales (keyboard and names, note names, or keyboard), scale names |
-| Mix | Volume, mute and solo per part, ready-made part mixes |
+| Form | Choruses (a number, until you pause, or until you end it), count-in (auto, none, one or two bars), intro and ending |
+| Practice | Trading, melody, chords shown, speed up, what prints under the chords (scale names, or guide tones, shown or also played), chord tones and scales (keyboard and names, note names, or keyboard) |
+| Mix | Metronome beats, volume, mute and solo per part, ready-made part mixes |
 | Export | Audio (WAV) or MIDI of the run as set, with its count-in, trading and mixer; a loop as four passes |
 
-A solo transcription adds a Solo group: what the lead plays (head and solo, solo only, head only, off), timing and dynamics as played or as written and even, the soloist's left hand or the band's piano under the solo, the record's own bass and drums or the band's (when the transcription has them), and the speed as a share of the record's tempo. Its choruses are fixed (head, solo, head).
+A solo transcription adds a Solo group: what the lead plays (head and solo, solo only, head only, off), timing and dynamics as played or as written and even, the soloist's left hand or the band's piano under the solo, and the record's own bass and drums or the band's (when the transcription has them). Slowed down with the tempo control, the player bar says how far ("80% of the record"). Its choruses are fixed (head, solo, head).
 
 Keyboard shortcuts (press `?` on a tune for the full list):
 

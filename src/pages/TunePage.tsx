@@ -22,12 +22,12 @@ import { shareUrl, rememberable, withLink, type LinkSettings } from "./share";
 import { href } from "../route";
 import { learnHref, recordOpened, tuneHref } from "./tuneList";
 import { applyPreset, effectiveMute, PRESETS } from "./mix";
-import { CHORDS_SHOWN, CHORDS_SHOWN_LABELS, clearSettings, countInBarsFor, defaultSettings, loadSettings, raisedTempo, REPEATS, saveSettings, SPEED_UPS, SPEEDS, speedTempo, type ChordsShown, type CountIn, type Dynamics, type SpeedUp, type Timing } from "./settings";
+import { CHORDS_SHOWN, CHORDS_SHOWN_LABELS, clearSettings, countInBarsFor, defaultSettings, loadSettings, raisedTempo, REPEATS, saveSettings, SPEED_UPS, type ChordsShown, type CountIn, type Dynamics, type SpeedUp, type Timing } from "./settings";
 import { leaveAlone, shortcutFor, type ShortcutId } from "./shortcuts";
 import { readStored, store } from "./storage";
 import { useWakeLock } from "./useWakeLock";
 import { EXPORT_PASSES, exportName } from "../audio/export";
-import { chartGuide, GUIDE_LABELS, GUIDE_MODES, guideLabel, slotKey, type GuideMode } from "../engine/guide";
+import { chartGuide, guideLabel, slotKey, type GuideMode } from "../engine/guide";
 import { hintsAt } from "./hints";
 import { chordHint } from "../chart/hints";
 import type { ChordView, LearnView, Session, SessionLoop } from "../learn/session";
@@ -38,6 +38,11 @@ const VOLUME_KEY = "jazz-stand.volume";
 const INSTRUMENT_KEY = "jazz-stand.instrument";
 const SHORTCUTS_KEY = "jazz-stand.shortcuts";
 const CHORD_VIEW_KEY = "jazz-stand.chord-view";
+const GROUPS_KEY = "jazz-stand.more-groups";
+/** More's groups that start closed: the rest are what most people change. */
+const CLOSED_GROUPS = ["practice", "mix"];
+/** What prints under each chord: nothing, its scale's name, or its guide tone (which the band's piano can play too). */
+type UnderChords = "off" | "scales" | GuideMode;
 /** How chord tones and scales show, on the tune page's strip and the learn page's panel alike, for every tune. */
 const readChordView = (): ChordView => {
   const v = readStored(CHORD_VIEW_KEY);
@@ -187,6 +192,26 @@ export function TunePage({
   /** The guide-tone line: printed under the chords, and played by the band's piano. */
   const [guideMode, setGuideMode] = useState<GuideMode>(initial.guide);
   const guideLine = useMemo(() => (guideMode === "off" ? null : chartGuide(chart)), [chart, guideMode]);
+  /** One line under the chords at a time: scale names or guide tones (shown, or played too). Scales are the chord view's only. */
+  const underChords: UnderChords = guideMode !== "off" ? guideMode : showScales ? "scales" : "off";
+  const setUnderChords = (v: UnderChords) => {
+    setShowScales(v === "scales");
+    setGuideMode(v === "scales" ? "off" : v);
+  };
+  /** Which of More's groups are open, for every tune. */
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
+    try {
+      return JSON.parse(readStored(GROUPS_KEY) ?? "{}");
+    } catch {
+      return {};
+    }
+  });
+  const toggleGroup = (id: string, open: boolean) =>
+    setOpenGroups((g) => {
+      const next = { ...g, [id]: open };
+      store(GROUPS_KEY, JSON.stringify(next));
+      return next;
+    });
   const [view, setView] = useState<View>(initial.view);
   const [loop, setLoop] = useState<Loop>(null);
   const loopSection = loop && "section" in loop ? loop.section : null;
@@ -981,7 +1006,7 @@ export function TunePage({
   const describe = (ref: BarRef, chorus: number, inLoop: boolean) => {
     const bar = bars.find((b) => sameRef(b.ref, ref));
     if (!bar) return "";
-    if (ref.part === "intro") return `Intro · bar ${bar.number}`;
+    if (ref.part === "intro") return barName(bar, introBars);
     const part =
       ref.part === "ending"
         ? shownSection(chart.ending![ref.section].label)
@@ -1006,7 +1031,9 @@ export function TunePage({
   const wherePrefix = !nowBar?.countIn && !nowBar?.ref && status === "idle" && cue ? "Paused" : undefined;
   if (!where && status === "idle") {
     const seconds = Math.round((totalBeats * 60) / tempo);
-    where = live ? "Repeats until you end it" : repeat === "loop" ? "Repeats until stopped" : `${repeat} ${repeat === 1 ? "chorus" : "choruses"} · ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+    where = live ? "Repeats until you end it" : repeat === "loop" ? "Repeats until you pause" : `${repeat} ${repeat === 1 ? "chorus" : "choruses"} · ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+    // A transcription's tempo is the record's: say how far it is slowed, in place of a separate speed menu.
+    if (transcription && tempo !== chart.tempo) whereMore.push(`${Math.round((tempo / chart.tempo) * 100)}% of the record`);
   }
   // A bar the run plays twice (a repeated ending tag) is told apart by its place in the schedule that's playing.
   const performanceIndex = (() => {
@@ -1062,14 +1089,15 @@ export function TunePage({
 
   /** The readout's scale line, while playing. */
   const nowChord = useMemo(() => {
-    if (!nowBar || !position || nowBar.countIn || !barHints || learn) return null;
+    // The chord-tones strip names the scale already, so the readout leaves it out while the strip shows.
+    if (!nowBar || !position || nowBar.countIn || !barHints || learn || showHints) return null;
     const { now, next } = barHints;
     return {
       scale: `${now.parts.root} ${now.scale.name.toLowerCase()}`,
       notes: now.scale.notes.join(" "),
       next: next ? `next ${next.parts.root}${next.parts.quality}${next.parts.bass ? "/" + next.parts.bass : ""}` : null,
     };
-  }, [nowBar, position, barHints]);
+  }, [nowBar, position, barHints, showHints]);
 
   /** The bar lit as playing: where the keys or a click are taking the band, else the bar sounding. */
   const activeRef = hidePlace ? null : (jump?.ref ?? arriving?.ref ?? nowBar?.ref ?? null);
@@ -1131,17 +1159,36 @@ export function TunePage({
   /** Whether the run has a chorus to trade in: the first and last choruses are heads, a loop's passes are solos. */
   const soloChoruses = repeat === "loop" || loop !== null || repeat >= 3;
 
-  /** A group of settings in More, under a plain heading. */
-  const group = (id: string, title: string, children: ReactNode) => (
-    <div className="settings-group" role="group" aria-labelledby={`settings-${id}`}>
-      <h3 id={`settings-${id}`}>{title}</h3>
-      {children}
-    </div>
-  );
+  /**
+   * A group of settings in More, under a plain heading that opens and closes it (remembered for every tune). A closed
+   * group's `note` says what in it is changed, so nothing set there goes unseen.
+   */
+  const group = (id: string, title: string, children: ReactNode, note?: string) => {
+    const isOpen = openGroups[id] ?? !CLOSED_GROUPS.includes(id);
+    return (
+      <div className={`settings-group${isOpen ? "" : " closed"}`} role="group" aria-labelledby={`settings-${id}`}>
+        <h3>
+          <button type="button" id={`settings-${id}`} className="group-toggle" aria-expanded={isOpen} onClick={() => toggleGroup(id, !isOpen)}>
+            {title}
+            {!isOpen && note && <span className="group-note">{note}</span>}
+          </button>
+        </h3>
+        {isOpen && children}
+      </div>
+    );
+  };
+  /** What a closed Practice group has on: "2 on". */
+  const practiceOn = [
+    !transcription && trade !== "off",
+    !transcription && headAvailable && melodySetting !== "off",
+    chordsShown !== "always",
+    speedUp !== 0,
+    underChords !== "off",
+    !learn && showHints,
+  ].filter(Boolean).length;
 
   /** The soloist's surname, for "Example's left hand". */
   const soloistName = transcription?.soloist.split(" ").at(-1) ?? "";
-  const speed = SPEEDS.find((p) => speedTempo(chart.tempo, p) === tempo);
   const playsSolo = melody === "every" || melody === "solos";
 
   /** A drill's request to play, made after the render that applies its view, so the band starts with it. */
@@ -1221,7 +1268,7 @@ export function TunePage({
             {hasLeftHand && (
               <label className="field">
                 <span>Comping</span>
-                <select value={leftHand ? "left" : "band"} title="His left hand is machine-transcribed, not checked note by note" onChange={(e) => setLeftHand(e.target.value === "left")}>
+                <select value={leftHand ? "left" : "band"} title="The soloist's left hand, machine-transcribed and not checked note by note. The band's piano still plays the heads." onChange={(e) => setLeftHand(e.target.value === "left")}>
                   <option value="left">{soloistName}'s left hand</option>
                   <option value="band">Band piano</option>
                 </select>
@@ -1240,21 +1287,6 @@ export function TunePage({
                 </select>
               </label>
             )}
-            <label className="field">
-              <span>Speed</span>
-              <select value={speed ?? "custom"} onChange={(e) => setTempo(speedTempo(chart.tempo, Number(e.target.value)))}>
-                {SPEEDS.map((p) => (
-                  <option key={p} value={p}>
-                    {p}% ({speedTempo(chart.tempo, p)} BPM)
-                  </option>
-                ))}
-                {speed === undefined && (
-                  <option value="custom" disabled>
-                    Custom ({tempo} BPM)
-                  </option>
-                )}
-              </select>
-            </label>
           </>,
         )}
       {group(
@@ -1297,7 +1329,7 @@ export function TunePage({
                 −
               </button>
               <output aria-live="polite" title={transposeSetting === 0 ? "The original key" : `${steps(transposeSetting)} from ${keyLabel(chartKeyPc, minor)}`}>
-                {keyLabel((chartKeyPc + transposeSetting + 12) % 12, minor)} ({signed(transposeSetting)})
+                {keyLabel((chartKeyPc + transposeSetting + 12) % 12, minor)} {transposeSetting === 0 ? "(original)" : `(${signed(transposeSetting)})`}
               </output>
               <button type="button" aria-label="Up a half step" disabled={transposeSetting >= TRANSPOSE_RANGE} onClick={() => setTranspose((t) => Math.min(TRANSPOSE_RANGE, t + 1))}>
                 +
@@ -1347,7 +1379,7 @@ export function TunePage({
               >
                 {REPEATS.map((r) => (
                   <option key={String(r)} value={String(r)}>
-                    {r === "loop" ? "Until stopped" : r}
+                    {r === "loop" ? "Until I pause" : r}
                   </option>
                 ))}
                 <option value="live">Until I end it</option>
@@ -1424,27 +1456,14 @@ export function TunePage({
             </select>
           </label>
           <label className="field">
-            <span>Metronome plays</span>
-            <select
-              value={clickMode}
-              onChange={(e) => {
-                setClickMode(e.target.value as ClickMode);
-                setMetronome(true);
-              }}
-            >
-              <option value="every">Every beat</option>
-              <option value="two-four">{clickLabel("two-four", chart.beatsPerBar)}</option>
-              <option value="one">Beat 1 only</option>
-            </select>
-          </label>
-          <label className="field">
-            <span>Guide tones</span>
-            <select value={guideMode} onChange={(e) => setGuideMode(e.target.value as GuideMode)}>
-              {GUIDE_MODES.map((m) => (
-                <option key={m} value={m}>
-                  {GUIDE_LABELS[m]}
-                </option>
-              ))}
+            <span>Under the chords</span>
+            <select value={underChords} onChange={(e) => setUnderChords(e.target.value as UnderChords)}>
+              <option value="off">Nothing</option>
+              <option value="scales" disabled={view !== "chords"} title={view !== "chords" ? "The lead sheet prints guide tones only" : undefined}>
+                {view === "chords" ? "Scale names" : "Scale names (chord view)"}
+              </option>
+              <option value="shown">Guide tones</option>
+              <option value="played">Guide tones, played</option>
             </select>
           </label>
           <label className="field">
@@ -1464,26 +1483,38 @@ export function TunePage({
               <option value="keys">Keyboard</option>
             </select>
           </label>
-          {view === "chords" && (
-            <label className="check">
-              <input type="checkbox" checked={showScales} onChange={(e) => setShowScales(e.target.checked)} />
-              Show scales on the chart
-            </label>
-          )}
         </>,
+        practiceOn ? `${practiceOn} on` : undefined,
       )}
       {group(
         "mix",
         "Mix",
-        <Mixer
+        <>
+          <label className="field">
+            <span>Metronome plays</span>
+            <select
+              value={clickMode}
+              onChange={(e) => {
+                setClickMode(e.target.value as ClickMode);
+                setMetronome(true);
+              }}
+            >
+              <option value="every">Every beat</option>
+              <option value="two-four">{clickLabel("two-four", chart.beatsPerBar)}</option>
+              <option value="one">Beat 1 only</option>
+            </select>
+          </label>
+          <Mixer
           volume={volume}
           onVolume={setVolume}
           mix={mix}
           onChange={changeMix}
           onPreset={changePreset}
           band={[...bandFor(chart, style), ...(melody !== "off" && headAvailable ? (["melody"] as const) : []), ...(transcription && leftHand && hasLeftHand ? (["left"] as const) : []), ...(guideMode === "played" ? (["guide"] as const) : [])]}
-          names={transcription ? { melody: transcription.instrument === "piano" ? "Right hand" : "Solo", piano: "Band piano" } : undefined}
-        />,
+            names={transcription ? { melody: transcription.instrument === "piano" ? "Right hand" : "Solo", piano: leftHand && hasLeftHand ? "Piano, heads" : "Band piano" } : undefined}
+          />
+        </>,
+        silenced.length ? `${listWords(silenced)} off` : undefined,
       )}
       <div className="field export-row">
         <span id="export-label">Export</span>
@@ -1548,7 +1579,7 @@ export function TunePage({
           active={activeRef}
           activeBeat={!hidePlace && !jump && !arriving && nowBar?.ref && position ? position.beat : null}
           cued={status === "idle" && !hidePlace ? (cue?.ref ?? null) : null}
-          showScales={showScales}
+          showScales={underChords === "scales"}
           hideChords={chordsHidden}
           loopSection={hidePlace ? null : loopSection}
           loopRange={hidePlace ? [] : rangeNumbers.map((b) => b.ref)}
