@@ -12,6 +12,23 @@
   margin-bottom: 24px;
 }
 
+/* One plain sentence under the title saying what the site does. */
+.lede {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 16px;
+}
+
+.library .lede + .meta {
+  margin-top: 4px;
+}
+
+.recent-who {
+  margin-left: 0.3em;
+  font-weight: 400;
+  color: var(--muted);
+}
+
 .not-found {
   margin: 0 0 16px;
   color: var(--muted);

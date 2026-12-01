@@ -34,7 +34,10 @@ export function LearnHub() {
     .map((c) => ({ chart: c, t: progress[c.id] }))
     .sort((a, b) => lastPractised(b.t) - lastPractised(a.t));
   const weak = weakSpots(progress, charts);
-  const shown = query ? charts.filter((c) => plain(`${c.title} ${styleNames(c)} ${c.transcription?.soloist ?? ""}`).includes(plain(query))) : charts;
+  // The tunes not started yet; a search also finds the ones you're learning.
+  const unstarted = charts.filter((c) => !progress[c.id]);
+  const pool = query ? charts : unstarted;
+  const shown = query ? pool.filter((c) => plain(`${c.title} ${styleNames(c)} ${c.transcription?.soloist ?? ""}`).includes(plain(query))) : pool;
 
   const forget = (c: Chart) => {
     if (!window.confirm(`Forget your record for ${c.title}? It can't be brought back.`)) return;
@@ -50,7 +53,7 @@ export function LearnHub() {
         </a>
         <h1>Learn</h1>
         <p className="meta">
-          <span>Each tune's learn page has the chord panel and drills. Your record stays in this browser.</span>
+          <span>Practise a tune's changes by ear and by heart, with the band. Your record stays in this browser.</span>
         </p>
       </header>
 
@@ -99,7 +102,7 @@ export function LearnHub() {
       <section className="group" aria-labelledby="start-title">
         <div className="group-head">
           <h2 id="start-title">{learning.length ? "Start another tune" : "Start a tune"}</h2>
-          <span className="count">{query ? `${shown.length} of ${charts.length} tunes` : `${charts.length} tunes`}</span>
+          <span className="count">{query ? `${shown.length} of ${charts.length} tunes` : `${pool.length} ${pool.length === 1 ? "tune" : "tunes"}`}</span>
         </div>
         <div className="finder" role="search">
           <div className="finder-row">

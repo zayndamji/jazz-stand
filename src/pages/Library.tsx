@@ -151,7 +151,8 @@ export function Library({ missing, section = "tracks" }: { /** A tune id in the 
   };
 
   const row = (c: Chart, first: boolean, removable: boolean, shown: Chart[]) => {
-    const notes = !c.transcription && hasHead(c.id) ? "Lead sheet" : "";
+    // Almost every tune has a lead sheet, so the column marks the ones that don't.
+    const notes = !c.transcription && !hasHead(c.id) ? "Chords only" : "";
     return (
       <li key={c.id} className={first && searching && filtered ? "first-match" : undefined}>
         <a href={tuneHref(c)} data-id={c.id}>
@@ -186,9 +187,22 @@ export function Library({ missing, section = "tracks" }: { /** A tune id in the 
     <div className="app library">
       <header className="head">
         <h1>Jazz Stand</h1>
+        <p className="lede">Jazz chord charts with a band that plays along. Pick a tune and press play.</p>
         <p className="meta">
           <a className="meta-link first" href={href("/learn")}>
             Learn
+          </a>
+          <a
+            className="meta-link"
+            href="#import"
+            onClick={(e) => {
+              e.preventDefault();
+              // Your tunes holds the panel; a search or style could be hiding it.
+              setView({ ...view, query: "", style: "" });
+              setImporting(true);
+            }}
+          >
+            Import a tune
           </a>
         </p>
       </header>
@@ -248,7 +262,10 @@ export function Library({ missing, section = "tracks" }: { /** A tune id in the 
           <ul>
             {recent.map((c) => (
               <li key={c.id}>
-                <a href={tuneHref(c)}>{c.title}</a>
+                <a href={tuneHref(c)}>
+                  {c.title}
+                  {c.transcription && <span className="recent-who">({c.transcription.soloist})</span>}
+                </a>
               </li>
             ))}
           </ul>
