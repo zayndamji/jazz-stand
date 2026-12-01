@@ -181,7 +181,7 @@
 }
 
 /* Two or three choices side by side, the chosen one pressed in. */
-.segmented {
+.drills .segmented {
   display: inline-flex;
   justify-self: start;
   padding: 2px;
@@ -189,7 +189,7 @@
   background: var(--bar-control);
 }
 
-.segmented button {
+.drills .segmented button {
   padding: 6px 12px;
   border: 0;
   border-radius: 4px;
@@ -197,7 +197,7 @@
   color: var(--muted);
 }
 
-.segmented button[aria-pressed="true"] {
+.drills .segmented button[aria-pressed="true"] {
   background: var(--bg);
   color: var(--ink);
   box-shadow: 0 0 0 1px var(--line);
@@ -239,12 +239,27 @@
   .learn-strip {
     display: block;
   }
+  /* A running question takes the chord panel's place above the player bar, so the music stays free to scroll and tap. */
+  .learn-strip:has(> .learn-dock:not(:empty)) > .chord-panel {
+    display: none;
+  }
+  .drill-docked {
+    display: grid;
+    gap: 8px;
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 10px max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left));
+    border-bottom: 1px solid var(--line);
+  }
+  .drill-docked .drill-result:empty {
+    display: none;
+  }
 }
 
 @media (max-width: 1119px), (pointer: coarse) {
   .drill-actions > button,
   .drill-choices button,
-  .segmented button,
+  .drills .segmented button,
   .drills .item,
   .drill-list button {
     min-height: 44px;

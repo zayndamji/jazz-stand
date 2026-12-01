@@ -53,7 +53,7 @@ function Rows({ now, next, scale, when }: { now: ChordHint; next: ChordHint | nu
       );
   }
   return (
-    <div className={`note-rows${next ? "" : " single"}`} style={{ gridTemplateColumns: `var(--nr-label) repeat(${columns.length}, minmax(0, 1fr))` }} aria-hidden="true">
+    <div className={`note-rows${next ? "" : " single"}`} style={{ gridTemplateColumns: `var(--nr-label) repeat(${columns.length}, minmax(0, var(--nr-col, 1fr)))` }} aria-hidden="true">
       <span className="nr-chord" style={{ gridRow: 1 }}>
         <ChordName hint={now} className="hint-chord nr-name" />
       </span>
@@ -169,8 +169,29 @@ export function ChordPanel({
  * The panel above the player bar: on the tune page always (`learn` false), on the learn page only on a narrow
  * screen, where its side column has gone above the music.
  */
-export function ChordStrip({ hints, level = "full", pinned, view, learn = false }: { hints: BarHints | null; level?: PanelLevel; pinned?: ChordHint | null; view: ChordView; learn?: boolean }) {
-  if (level === "names") return null;
-  const panel = <ChordPanel hints={hints} level={level} pinned={pinned} view={view} compact />;
-  return learn ? <div className="learn-strip">{panel}</div> : panel;
+export function ChordStrip({
+  hints,
+  level = "full",
+  pinned,
+  view,
+  learn = false,
+  dock,
+}: {
+  hints: BarHints | null;
+  level?: PanelLevel;
+  pinned?: ChordHint | null;
+  view: ChordView;
+  learn?: boolean;
+  /** The learn page's slot for a running question on a narrow screen, which takes the panel's place while it shows. */
+  dock?: (el: HTMLDivElement | null) => void;
+}) {
+  const panel = level === "names" ? null : <ChordPanel hints={hints} level={level} pinned={pinned} view={view} compact />;
+  return learn ? (
+    <div className="learn-strip">
+      <div className="learn-dock" ref={dock} />
+      {panel}
+    </div>
+  ) : (
+    panel
+  );
 }

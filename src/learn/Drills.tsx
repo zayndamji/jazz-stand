@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { displayParts } from "../chart/chords";
 import { scaleName } from "../components/Hints";
 import { sameRef, type BarRange, type BarRef } from "../engine/timeline";
@@ -41,6 +42,22 @@ function ChordSymbol({ symbol }: { symbol: string }) {
     </span>
   );
 }
+
+/** Whether the window is as narrow as the learn page's one-column layout (its side column above the music). */
+function useNarrow() {
+  const query = "(max-width: 1119px)";
+  const [narrow, setNarrow] = useState(() => typeof matchMedia !== "undefined" && matchMedia(query).matches);
+  useEffect(() => {
+    if (typeof matchMedia === "undefined") return;
+    const m = matchMedia(query);
+    const on = () => setNarrow(m.matches);
+    m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, []);
+  return narrow;
+}
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** Bar names for sentences ("bar 9") and runs of bars ("Bars 9-12"), as the chart numbers them. */
 function useBarWords(session: Session) {
@@ -239,7 +256,8 @@ const FAMILY_ORDER: Family[] = ["major", "minor", "dominant", "half", "diminishe
 const WHERE_BARS = 4;
 
 /** A question the site asks and checks, one at a time, with the score of this sitting and of all of them. */
-function QuestionDrill({ session, def, progress, onChange }: { session: Session; def: DrillDef; progress: Progress; onChange: () => void }) {
+function QuestionDrill({ session, def, progress, onChange, dock }: { session: Session; def: DrillDef; progress: Progress; onChange: () => void; dock: HTMLElement | null }) {
+  const narrow = useNarrow();
   const { chart } = session;
   const s = useCleanup(session);
   const words = useBarWords(session);
@@ -287,6 +305,8 @@ function QuestionDrill({ session, def, progress, onChange }: { session: Session;
     const q = next;
     s.current.setView(q.kind === "where" ? { ...views.where, onBar: (ref) => answerWhere(q.q, ref) } : views[def.id]);
     s.current.play({ range: q.q.range });
+    // On a narrow screen the side column sits above the music: bring the bars up to be picked, the question docked below.
+    if (narrow && q.kind === "where") document.querySelector("main.view")?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   };
 
   const finish = (right: boolean, text: string, show: BarRange) => {
@@ -306,8 +326,13 @@ function QuestionDrill({ session, def, progress, onChange }: { session: Session;
     const flat = runs.flat();
     const at = flat.findIndex((b) => sameRef(b.ref, ref));
     const end = flat[Math.min(flat.length - 1, at + q.length - 1)]?.ref ?? ref;
-    const also = q.starts.length > 1 ? ` The same bars come ${q.starts.length} times; any of them counts.` : "";
-    finish(right, right ? `Right: ${words.bar(ref)}.${also}` : `Not quite: they start at ${words.bar(q.range.from)}.${also}`, right ? { from: ref, to: end } : q.range);
+    // The same four bars can come more than once in a form: any of their starts is right, so the answer names them all.
+    const others = (main: BarRef) => q.starts.filter((st) => !sameRef(st, main)).map(words.bar);
+    const orList = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} or ${names.at(-1)}` : names[0]);
+    const text = right
+      ? `Right: ${words.bar(ref)}.${others(ref).length ? ` ${cap(orList(others(ref)))} has the same bars, so it counts too.` : ""}`
+      : `Not quite: you picked ${words.bar(ref)}. They start at ${words.bar(q.range.from)}${others(q.range.from).length ? ` (or ${orList(others(q.range.from))}, the same bars)` : ""}.`;
+    finish(right, text, right ? { from: ref, to: end } : q.range);
   };
   const answerName = (q: ChordQuestion, f: Family) => {
     const name = chordText(session.spell(q.symbol));
@@ -319,14 +344,8 @@ function QuestionDrill({ session, def, progress, onChange }: { session: Session;
     finish(symbol === q.answer, symbol === q.answer ? `Right: ${name}.` : `Not quite: it's ${name}.`, { from: q.range.from, to: q.at });
   };
 
-  return (
+  const live: ReactNode = (
     <>
-      {def.id === "where" && (
-        <label className="check">
-          <input type="checkbox" checked={hideChords} disabled={phase === "asking"} onChange={(e) => setHideChords(e.target.checked)} />
-          Hide the chords (harder)
-        </label>
-      )}
       {phase === "asking" && question?.kind === "where" && <p className="drill-prompt">Which bar do they start on?</p>}
       {phase === "asking" && question?.kind === "name" && (
         <div className="drill-choices" role="group" aria-label="What kind of chord?">
@@ -353,7 +372,7 @@ function QuestionDrill({ session, def, progress, onChange }: { session: Session;
         <button type="button" className="primary" onClick={ask}>
           {phase === "idle" ? "Start" : phase === "asking" ? "Skip" : "Next question"}
         </button>
-        {phase === "answered" && <span className="drill-hint">Space plays the answer.</span>}
+        {phase === "answered" && <span className="drill-hint">Play (or Space) plays the answer.</span>}
       </div>
       {all.tries > 0 && (
         <p className="drill-record">
@@ -361,6 +380,19 @@ function QuestionDrill({ session, def, progress, onChange }: { session: Session;
           {all.right} of {all.tries} in all
         </p>
       )}
+    </>
+  );
+  // While a question runs on a narrow screen, it sits in the strip above the player bar, in the chord panel's place.
+  const docked = narrow && dock && phase !== "idle";
+  return (
+    <>
+      {def.id === "where" && (
+        <label className="check">
+          <input type="checkbox" checked={hideChords} disabled={phase === "asking"} onChange={(e) => setHideChords(e.target.checked)} />
+          Hide the chords (harder)
+        </label>
+      )}
+      {docked ? createPortal(<div className="drill-docked">{live}</div>, dock) : live}
     </>
   );
 }
@@ -379,7 +411,7 @@ function drillSummary(def: DrillDef, progress: Progress, chartId: string, total:
 }
 
 /** The learn page's drills: a list of skills, and the one open with its own few controls. */
-export function Drills({ session }: { session: Session }) {
+export function Drills({ session, dock = null }: { session: Session; dock?: HTMLElement | null }) {
   const { chart } = session;
   const defs = drillsFor(chart);
   const [open, setOpenState] = useState<DrillId | null>(() => {
@@ -424,7 +456,7 @@ export function Drills({ session }: { session: Session }) {
       {def.kind === "items" ? (
         <ItemDrill key={def.id} session={session} def={def} progress={progress} onChange={refresh} />
       ) : (
-        <QuestionDrill key={def.id} session={session} def={def} progress={progress} onChange={refresh} />
+        <QuestionDrill key={def.id} session={session} def={def} progress={progress} onChange={refresh} dock={dock} />
       )}
     </section>
   );

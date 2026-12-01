@@ -158,6 +158,7 @@
 
 /* On a wide screen the tiles stay tile-sized instead of stretching across it. */
 .chord-panel.compact .note-rows {
+  --nr-col: 48px;
   max-width: 560px;
 }
 

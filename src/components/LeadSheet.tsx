@@ -53,7 +53,8 @@ const GUIDE_ROOM = 2.5;
 const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
 const cssVar = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const NARROW = 760; // matches the phone breakpoint in styles.css
-const zoomFor = (width: number) => (width < NARROW ? Math.min(0.75, width / 500) : Math.min(1, width / 820));
+/** Full size from 940 px, smaller below, so four bars with two chords each still fit a line (the learn page's music column is about 860 px). */
+const zoomFor = (width: number) => (width < NARROW ? Math.min(0.75, width / 500) : Math.min(1, width / 940));
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 /** A chord symbol as OSMD writes it ("Bbm7(b5)/Ab"), split like the chart prints it: root, raised quality, bass. */

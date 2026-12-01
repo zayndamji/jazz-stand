@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import type { Chart } from "../chart/types";
 import { ChordPanel, ChordStrip, type PanelEmpty } from "../learn/ChordPanel";
 import { Drills } from "../learn/Drills";
@@ -19,11 +19,11 @@ function emptyOf(s: Session): PanelEmpty {
   return "chords";
 }
 
-function Side({ session }: { session: Session }) {
+function Side({ session, dock }: { session: Session; dock: HTMLElement | null }) {
   return (
     <>
       <ChordPanel hints={session.hints} level={session.view?.panel ?? "full"} empty={emptyOf(session)} pinned={pinnedOf(session)} view={session.chordView} />
-      <Drills session={session} />
+      <Drills session={session} dock={dock} />
     </>
   );
 }
@@ -34,11 +34,15 @@ function Side({ session }: { session: Session }) {
  */
 export function LearnPage({ chart, link }: { chart: Chart; link?: LinkSettings }) {
   useEffect(() => markOpened(chart.id), [chart.id]);
+  const [dock, setDock] = useState<HTMLDivElement | null>(null);
   return (
     <TunePage
       chart={chart}
       link={link}
-      learn={(s) => ({ side: <Side session={s} />, strip: <ChordStrip hints={s.hints} level={s.view?.panel ?? "full"} pinned={pinnedOf(s)} view={s.chordView} learn /> })}
+      learn={(s) => ({
+        side: <Side session={s} dock={dock} />,
+        strip: <ChordStrip hints={s.hints} level={s.view?.panel ?? "full"} pinned={pinnedOf(s)} view={s.chordView} learn dock={setDock} />,
+      })}
     />
   );
 }
