@@ -52,7 +52,8 @@ function ChordSymbol({ symbol, next, showScale, keyPc, sounding, style, guide }:
         {quality && <span className="chord-quality">{quality}</span>}
         {bass && <span className="chord-bass">/{bass}</span>}
       </span>
-      {scale && <span className="chord-scale">{scale.name}</span>}
+      {/* Lower case, as the readout and chord panel name it ("G dorian"). */}
+      {scale && <span className="chord-scale">{scale.name.toLowerCase()}</span>}
       {guide && (
         <span className="chord-guide">
           {guide.name}
@@ -131,6 +132,16 @@ export function ChordGrid({ chart, shift, keyPc, active, activeBeat = null, cued
       {sections.map(({ part, index, section }) => {
         const rows: string[][] = [];
         for (let i = 0; i < section.bars.length; i += 4) rows.push(section.bars.slice(i, i + 4));
+        // Full lines that repeat the line before them exactly (a vamp) print once, marked "×3", as a chart writes a
+        // repeat. Each bar then stands for its bar in every one of those lines. Not with guide tones, which can differ
+        // from line to line.
+        const shown: { r: number; times: number }[] = [];
+        rows.forEach((row, r) => {
+          const last = shown.at(-1);
+          const same = !guide && last && row.length === 4 && rows[last.r].length === 4 && row.every((t, i) => t === rows[last.r][i]);
+          if (same) last.times++;
+          else shown.push({ r, times: 1 });
+        });
         const looping = part === "form" && loopSection === index;
         const name = part === "form" ? section.label : sectionName(section.label);
         const label = section.repeat && section.repeat > 1 ? `${name} ×${section.repeat}` : name;
@@ -156,7 +167,11 @@ export function ChordGrid({ chart, shift, keyPc, active, activeBeat = null, cued
         return (
           <section className={`section part-${part}${looping ? " looping" : ""}${aboveOnPhone ? " heading-on-phone" : ""}`} key={`${part}${index}`}>
             {(above || aboveOnPhone) && <div className="section-heading">{tag}</div>}
-            {rows.map((row, r) => (
+            {shown.map(({ r, times }) => {
+              const row = rows[r];
+              const refsOf = (i: number): BarRef[] => Array.from({ length: times }, (_, j) => ({ part, section: index, bar: (r + j) * 4 + i }));
+              const pass = times > 1 ? Array.from({ length: times }, (_, j) => j).find((j) => row.some((_, i) => sameRef(active, { part, section: index, bar: (r + j) * 4 + i }))) : undefined;
+              return (
               <div className="row" key={r}>
                 <div className="gutter">
                   {r === 0 && !above && <span className="gutter-label">{tag}</span>}
@@ -164,11 +179,16 @@ export function ChordGrid({ chart, shift, keyPc, active, activeBeat = null, cued
                   {r === 0 && section.break && <span className="section-role">break</span>}
                   {r === 0 && sectionStyles && !section.break && <span className="section-role">{styleName(section.style ?? chart.style)}</span>}
                   {r === 0 && sectionStyles && soloStyleOf(section) && <span className="section-role">{styleName(soloStyleOf(section)!)} solos</span>}
+                  {times > 1 && (
+                    <span className="row-repeat" aria-label={pass !== undefined ? `Line played ${times} times, now time ${pass + 1}` : `Line played ${times} times`}>
+                      {pass !== undefined ? `${pass + 1} of ${times}` : `×${times}`}
+                    </span>
+                  )}
                 </div>
                 {row.map((text, i) => {
                   const bar = r * 4 + i;
-                  const ref: BarRef = { part, section: index, bar };
-                  const isActive = sameRef(active, ref);
+                  const refs = refsOf(i);
+                  const isActive = refs.some((x) => sameRef(active, x));
                   return (
                     <BarCell
                       key={bar}
@@ -177,17 +197,17 @@ export function ChordGrid({ chart, shift, keyPc, active, activeBeat = null, cued
                       section={index}
                       bar={bar}
                       first={i === 0}
-                      sectionEnd={bar === section.bars.length - 1}
+                      sectionEnd={refs.some((x) => x.bar === section.bars.length - 1)}
                       beatsPerBar={chart.beatsPerBar}
                       shift={shift}
                       keyPc={keyPc}
                       showScales={showScales}
                       hideChords={hideChords}
                       active={isActive}
-                      cued={!isActive && sameRef(cued, ref)}
-                      inRange={inRange.has(`${part}${index}.${bar}`)}
+                      cued={!isActive && refs.some((x) => sameRef(cued, x))}
+                      inRange={refs.some((x) => inRange.has(`${x.part}${x.section}.${x.bar}`))}
                       activeBeat={isActive ? activeBeat : null}
-                      tabbable={sameRef(stop, ref)}
+                      tabbable={refs.some((x) => sameRef(stop, x))}
                       numbered={numbers.get(`${part}${index}.${bar}`)!}
                       introBars={introBars}
                       nextChord={nextChord}
@@ -198,7 +218,8 @@ export function ChordGrid({ chart, shift, keyPc, active, activeBeat = null, cued
                   );
                 })}
               </div>
-            ))}
+              );
+            })}
           </section>
         );
       })}
@@ -247,8 +268,14 @@ const BarCell = memo(function BarCell(p: BarCellProps) {
   // Tokens that don't fall on beats (three in a 4/4 bar) share the bar evenly instead.
   const offBeat = starts.some((b) => !Number.isInteger(b));
   const columns = offBeat ? tokens.length : length;
-  // Slashes already show the beats; the grid places chords that have none between them.
-  const onBeats = tokens.length > 1 && !tokens.includes(BEAT);
+  // Chords that fall on beats sit at their beats on a grid, which shows the beats by place, so their slashes aren't
+  // drawn: a slash between two chords ("E♭7 / D7") read as a slash chord. Off the beats, the bar shares its width.
+  const onBeats = tokens.length > 1 && !offBeat;
+  /** The beat the next chord after token k starts on (the bar's end when none): a chord spans its held beats. */
+  const nextChordBeat = (k: number) => {
+    for (let j = k + 1; j < tokens.length; j++) if (tokens[j] !== BEAT) return starts[j];
+    return columns;
+  };
   const number = shownNumber(p.numbered, p.introBars);
   // In a bar of two or more chords, the one sounding now (the last that starts at or before the beat).
   let sounding = -1;
@@ -279,7 +306,8 @@ const BarCell = memo(function BarCell(p: BarCellProps) {
         // Chords in order, with a slash for each beat that holds the chord before it.
         tokens.map((token, k) => {
           // Each chord or slash sits at its beat, as a printed chart spaces them.
-          const place = onBeats ? { gridColumn: offBeat ? `${k + 1}` : `${starts[k] + 1} / ${(starts[k + 1] ?? columns) + 1}` } : undefined;
+          const place = onBeats ? { gridColumn: `${starts[k] + 1} / ${nextChordBeat(k) + 1}` } : undefined;
+          if (token === BEAT && onBeats) return null;
           if (token === BEAT)
             return (
               <span key={k} className="beat-slash" aria-hidden="true" style={place}>

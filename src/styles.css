@@ -193,6 +193,16 @@ input:disabled {
   padding: 6px 4px 0 0;
 }
 
+/* A line printed once for several: "×3", or while the band is in it, which time it is. */
+.row-repeat {
+  margin-top: auto;
+  padding-bottom: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .section-label {
   min-width: 26px;
   padding: 1px 6px;
@@ -298,8 +308,15 @@ input:disabled {
   outline-offset: -2px;
 }
 
-.bar:hover {
-  background: color-mix(in srgb, var(--ink) 5%, transparent);
+/* Hover is lighter than a looped bar's tint, so a pointer resting on a bar never reads as part of a loop. */
+@media (hover: hover) {
+  .bar:hover {
+    background: color-mix(in srgb, var(--ink) 3%, transparent);
+  }
+  .looping .bar:hover,
+  .bar.in-range:hover {
+    background: color-mix(in srgb, var(--ink) 3%, var(--loop-bg));
+  }
 }
 
 .bar.split {
@@ -518,8 +535,10 @@ input:disabled {
   padding: 0;
 }
 
-.sheet-bar:hover {
-  background: color-mix(in srgb, var(--ink) 5%, transparent);
+@media (hover: hover) {
+  .sheet-bar:hover {
+    background: color-mix(in srgb, var(--ink) 3%, transparent);
+  }
 }
 
 /* Control bar */
@@ -1170,6 +1189,13 @@ input:disabled {
   }
   .bar.split .chord ~ .chord {
     margin-left: auto;
+  }
+  /* Room between a bar's last chord and the barline, so "C7|E♭7" doesn't run together. */
+  .bar.split {
+    padding-right: 7px;
+  }
+  .row-repeat {
+    font-size: 11px;
   }
   .beat-slash {
     display: none;

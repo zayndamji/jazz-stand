@@ -14,10 +14,10 @@ export const keyLabel = (pc: number, minor: boolean) => (minor ? pretty(minorKey
 export const keyWords = (pc: number, minor: boolean) => (minor ? `${pretty(minorKeyName(pc))} minor` : `${keyName(pc)} major`);
 
 /**
- * A section's name as shown: a chart's "Coda" is the tune's ending, not a section the music
+ * A section's name as shown: a chart's "Coda" (or "End") is the tune's ending, not a section the music
  * jumps to, so it reads "Ending" (a tag that repeats earlier bars keeps its own name, "Tag").
  */
-export const sectionName = (label: string) => (/^coda$/i.test(label.trim()) ? "Ending" : label);
+export const sectionName = (label: string) => (/^(coda|end)$/i.test(label.trim()) ? "Ending" : label);
 
 /** What a bar needs to be numbered: which part it's in, and its place in the whole chart from 1. */
 interface NumberedBar {
