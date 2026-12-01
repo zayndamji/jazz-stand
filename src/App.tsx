@@ -12,10 +12,25 @@ import { currentRoute, followRoute, href } from "./route";
 const loadTunePage = () => import("./pages/TunePage");
 const TunePage = lazy(() => loadTunePage().then((m) => ({ default: m.TunePage })));
 /** The learn page is the tune page laid out with its panel and drills, in a chunk of its own on top of it. */
-const LearnPage = lazy(() => import("./pages/LearnPage").then((m) => ({ default: m.LearnPage })));
+const loadLearnPage = () => import("./pages/LearnPage");
+const LearnPage = lazy(() => loadLearnPage().then((m) => ({ default: m.LearnPage })));
 if (typeof window !== "undefined") {
   const idle = (window as Window & { requestIdleCallback?: (run: () => void) => void }).requestIdleCallback ?? ((run: () => void) => window.setTimeout(run, 1500));
-  idle(() => void loadTunePage().catch(() => {}));
+  idle(() => void loadTunePage().then(() => loadLearnPage()).catch(() => {}));
+}
+
+/** While a tune's page loads: its title where the page will put it, so the screen isn't blank; "Loading" shows only if it takes a moment. */
+function PageLoading({ title, back, learn }: { title: string; back: string; learn: boolean }) {
+  return (
+    // The learn page's width (learn.css isn't loaded yet), so the title doesn't move when the page comes.
+    <div className="app" style={learn ? { maxWidth: 1320 } : undefined}>
+      <header className="head">
+        <span className="back">{back}</span>
+        <h1>{title}</h1>
+        <p className="meta page-loading">Loading…</p>
+      </header>
+    </div>
+  );
 }
 
 /** A chunk that can't load (offline before it was kept, or an old tab after a new version): say so instead of a blank page. */
@@ -123,7 +138,7 @@ export default function App() {
   const query = address.split("?")[1] ?? "";
   return chart ? (
     <LoadError key={chart.id}>
-      <Suspense fallback={null}>
+      <Suspense fallback={<PageLoading title={chart.title} back={learning ? "Learn" : chart.transcription ? "All solos" : "All tunes"} learn={learning} />}>
         {learning ? <LearnPage key={`${chart.id}?${query}`} chart={chart} link={link} /> : <TunePage key={`${chart.id}?${query}`} chart={chart} link={link} />}
       </Suspense>
     </LoadError>

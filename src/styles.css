@@ -143,6 +143,17 @@ input:disabled {
   color: var(--faint);
 }
 
+/* "Loading…" under a tune's title waits a moment, so a quick load doesn't flash it. */
+.page-loading {
+  animation: page-loading-in 0.2s 0.4s both;
+}
+
+@keyframes page-loading-in {
+  from {
+    opacity: 0;
+  }
+}
+
 .error {
   color: var(--error);
 }
@@ -1402,6 +1413,16 @@ kbd {
   .nav-touch {
     display: inline-block;
   }
+}
+
+/* A phone has no room to spare: a tap on a bar moves the place, so Prev and Next are left to tablets. */
+@media (max-width: 760px) {
+  .controlbar-row > .nav-touch {
+    display: none;
+  }
+}
+
+@media (max-width: 760px), (pointer: coarse) {
   .toggle,
   .quiet,
   .field select,
