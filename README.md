@@ -2,13 +2,14 @@
 
 Practice jazz tunes in the browser with a band that follows the chords.
 
-Jazz Stand shows a tune as a chord chart or a lead sheet and plays a backing band (bass, piano and drums, plus guitar in bossa nova) generated from the changes, with a metronome. It runs entirely in the browser, works offline and installs as an app.
+Jazz Stand shows a tune as a chord chart or a lead sheet and plays a backing band (bass, piano and drums, with guitar and hand percussion in some styles) generated from the changes, with a metronome. It runs entirely in the browser, works offline and installs as an app.
 
 The repo is the framework only. Your tunes stay on your machine, out of git, and one made-up blues in F ships as an example.
 
 ## Features
 
-- Seven styles: bossa nova, swing (with an optional two-feel), Latin (Afro-Cuban, on a 2-3 clave), ballad, jazz waltz (3/4), Latin waltz (3/4 in straight eighths) and jazz in 5 (5/4). Any tune can play in any style that fits its meter, and a section can have its own, such as Latin A sections with a swing bridge.
+- Sixteen styles: swing (with an optional two-feel), bebop, ballad, bossa nova, samba, Latin (Afro-Cuban, on a 2-3 clave), mambo, cha-cha, calypso, blues shuffle, funk, rock, straight eighths, jazz waltz (3/4), Latin waltz (3/4 in straight eighths) and jazz in 5 (5/4). Any tune can play in any style that fits its meter, and a section can have its own, such as Latin A sections with a swing bridge.
+- Styles are recipes: a short file of rhythm tables or shared parts, so a new style needs no engine changes.
 - A band that plays like a live one: a lighter head, a build through the solos, fills at phrase ends, and no two choruses note for note the same.
 - Chord chart and lead sheet views, with the bar that's playing highlighted. Click any bar to play from it.
 - Loop a section or any run of bars, with an optional speed-up on each pass.
@@ -85,6 +86,25 @@ With Band on "The record's" (the default, shown only when the file has them), ea
 
 You can also import a tune with "Import a tune" under Your tunes in the library: an uncompressed MusicXML file (chosen or dropped), or an `irealb://` link (a playlist adds every song). Imported tunes are kept in your browser.
 
+## Adding a style
+
+Each style is a recipe file in `src/styles/recipes/`, and every file there shows up in the Style menu. Copy [`src/styles/template.ts`](src/styles/template.ts) to `src/styles/recipes/<id>.ts` and change its `id` and `name`. A recipe sets:
+
+- `band`: the parts that play (`bass`, `piano`, `guitar`, `drums`), with `mix` levels in dB, and `bass: "electric"` for the electric bass.
+- `meters`: the beats per bar it plays (4 unless given).
+- `moment`: how each bar's time is worked out, `straightEighths()` or `swung()` from `src/styles/parts/moments.ts`.
+- `parts`: what plays each bar. The pattern parts in `src/styles/parts/pattern.ts` take tables: bass figures by chord role (root, 5th, a half step into the next chord), comping grooves as two bars of eighth or sixteenth slots, and drum grooves as a velocity per slot for each sound, the hand percussion included, plus fills. For a band that improvises, use the parts the original styles are made of, in `src/styles/parts/` (walking bass, swing piano, clave parts).
+- `ending`: what the last bar plays, such as `chordsOnBeats()`.
+
+Every style answers the chart's `feel` (density, comping, swing, brushes) without code of its own. Then:
+
+```bash
+STYLE=<id> npm run style-report
+npm test
+```
+
+`style-report` prints a bar of each section from the head and a solo chorus, every part on a grid of eighths (`CHART=<id>` picks a test chart or one of your tunes). `npm test` plays every style over the test charts and checks its notes stay in each instrument's range at a usable level; `npx vitest run src/styles/snapshot.test.ts -u` records the new style's notes so later changes to shared parts show up. Balance its `mix` by ear against a record.
+
 ## Using it
 
 The library is one page: the tunes you opened last, then every tune, the solo transcriptions and your imported tunes, each A to Z with its style, key and tempo. Start typing anywhere on it to search titles, styles and soloists (accents are ignored), or pick a style; Enter opens the first match, and Up and Down move through the lists.
@@ -136,12 +156,15 @@ To loop any run of bars, click the first bar and Shift-click the last (on a touc
 | `npm run dev` | Dev server at http://localhost:5173 |
 | `npm test` | Unit tests, including a check of every chart |
 | `npm run build` | Type-check and build the static site into `dist/`, with the offline service worker and Vercel's rewrites (`vercel.json`) |
+| `npm run style-report` | Prints a style's parts as text grids (`STYLE=<id>`, optional `CHART=<id>`) |
 
 The scripts in `scripts/` rebuild the samples and measure the site. The Python ones need ffmpeg and numpy.
 
 | Script | What it does |
 | --- | --- |
 | `fetch_drum_samples.py` | Downloads the drum kit into `assets/samples/drums/` (already committed) |
+| `fetch_percussion.py` | Adds the hand percussion (congas, shaker, cowbell, guiro, claves) to the drum kit (already committed) |
+| `fetch_electric_bass.py` | Downloads the electric bass into `assets/samples/ebass/` (already committed) |
 | `make_sprites.py` | Rebuilds `public/samples/` and `src/audio/sprites.json` from `assets/samples/` |
 | `musictoolkit` | Runs the music toolkit from `music-toolkit/` without installing it (below) |
 | `record-site.js` | Records what the site plays, for `analyze-profile` and `analyze-timeline` (run in the page on the dev server) |
@@ -152,12 +175,11 @@ The scripts in `scripts/` rebuild the samples and measure the site. The Python o
 
 Measuring recordings, typing heads and transcribing solos use the [music toolkit](https://github.com/zayndamji/music-toolkit), a submodule at `music-toolkit/` (`git submodule update --init` in a clone). `scripts/musictoolkit --help` lists its commands; the analysis and notation ones need only ffmpeg and numpy, and the transcription ones its own environment (its README, Install). A solo transcription is built with `scripts/musictoolkit build-transcription tunes/<id>`, and the toolkit's README has the steps from the record to `transcription.json`.
 
-To add a style, implement `Style` from `src/styles/types.ts` in a new file in `src/styles/`, list it in `src/styles/index.ts`, and balance its `mix` against a reference recording.
 
 ## How it works
 
 - The timeline lays a chart out in playing order: count-in, intro, choruses, ending.
-- A style turns the timeline into notes for the tempo and feel. Each style is modelled on a measured reference recording.
+- A style turns the timeline into notes for the tempo and feel. Each is a recipe: a moment that times the bar, then parts (bass, comping, drums) that play it in turn and share what they played. The original seven are modelled on measured reference recordings.
 - The piano plays rootless voicings and the guitar real guitar grips over its thumb, each voice-led from the last and sharing the tensions the next chord asks for.
 - The player schedules everything on the Tone.js clock in beats, so tempo, key and style changes apply while playing.
 - The lead sheet is MusicXML rendered by OpenSheetMusicDisplay and transposed with the chart.
@@ -172,7 +194,7 @@ To add a style, implement `Style` from `src/styles/types.ts` in a new file in `s
 | `src/charts/` | Loading charts and lead sheets, and the chart checks |
 | `src/import/` | MusicXML and iReal Pro importers |
 | `src/engine/` | Timeline, voicings, playback schedule |
-| `src/styles/` | The backing styles and their shared helpers |
+| `src/styles/` | The backing styles: recipes (`recipes/`), the parts they are made of (`parts/`), and the template |
 | `src/audio/` | Tone.js playback, instruments, mixer |
 | `src/pages/`, `src/components/` | The library, the tune page, learn page and hub, chart, lead sheet and player bar |
 | `src/learn/` | The learn page's chord panel and drills, and the record they keep |
@@ -195,4 +217,7 @@ To add a style, implement `Style` from `src/styles/types.ts` in a new file in `s
 - Fluid R3 GM SoundFont by Frank Wen (MIT): bass samples, rendered to MP3 by Benjamin Gleitzman in [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts) (renderings CC BY 3.0)
 - [FreePats Spanish Classical Guitar](https://github.com/freepats/spanish-classical-guitar) by roberto@zenvoid.org (CC0): nylon guitar samples
 - [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums) by Versilian Studios and Karoryfer Samples (CC0): drum samples
+- [Versilian Community Sample Library](https://github.com/sgossner/VCSL) by Versilian Studios (CC0): congas, shaker, cowbell, guiro and claves
+- "Cona(A)-Slap" by [Sassaby](https://freesound.org/people/Sassaby/sounds/512065/) on Freesound (CC0): conga slap
+- [Pastabass](https://github.com/sfzinstruments/karoryfer.pastabass) by Karoryfer Samples (CC0): electric bass samples
 - Brushes are synthesized in `src/audio/drumkit.ts`

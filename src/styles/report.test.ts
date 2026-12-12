@@ -6,8 +6,8 @@ import { STYLES } from ".";
 import type { NoteEvent } from "./types";
 
 /**
- * A style's playing as text, to read a groove without listening: `npm run style-report -- <style> [chart]`
- * (or STYLE=<style> CHART=<chart id> npx vitest run src/styles/report.test.ts). It prints, for a bar in the head
+ * A style's playing as text, to read a groove without listening: `STYLE=<style> npm run style-report`, with
+ * CHART=<chart id> for a test chart or one of the tunes. It prints, for a bar in the head
  * and a bar in a solo chorus of each section, every part's onsets on a grid of eighths (sixteenths with
  * SUBDIVIDE=4, triplets with SUBDIVIDE=3), then per-chorus counts and levels. The chart defaults to the made-up
  * chart of the style's meter.
