@@ -1,4 +1,5 @@
 import { BEAT, barMeter, barTokens, parseBar, parseChord } from "../chart/chords";
+import { normalizeChart, type ChartFile } from "../chart/arrangement";
 import { TEMPO, type Chart } from "../chart/types";
 
 /**
@@ -6,7 +7,9 @@ import { TEMPO, type Chart } from "../chart/types";
  * (gitignored: tunes are content you add, not part of the framework) and the
  * examples in examples/<id>/chart.json. Folder name = chart id.
  */
-const files = import.meta.glob<Chart>(["../../tunes/*/chart.json", "../../examples/*/chart.json"], { eager: true, import: "default" });
+const files = Object.fromEntries(
+  Object.entries(import.meta.glob<ChartFile>(["../../tunes/*/chart.json", "../../examples/*/chart.json"], { eager: true, import: "default" })).map(([path, file]) => [path, normalizeChart(file)]),
+);
 
 /** The tune's folder name, from a path like ../../tunes/<id>/chart.json. */
 export const folderOf = (path: string) => path.split("/").at(-2)!;
@@ -59,6 +62,9 @@ export function validateChart(chart: Chart): string[] {
     if (!["bass", "guitar", "piano", "drums"].includes(track) || typeof db !== "number" || Math.abs(db) > 24) errors.push(`"mix" needs parts (bass, guitar, piano, drums) with a dB change within 24`);
   if (chart.trade !== undefined && !["fours", "eights", "fours-out"].includes(chart.trade)) errors.push(`trade "${chart.trade}" must be fours, eights or fours-out`);
   if (chart.pedal !== undefined && !/^[A-G][b#]?$/.test(chart.pedal)) errors.push(`pedal "${chart.pedal}" must be a note like E or Bb`);
+  if (chart.swing !== undefined && !(chart.swing >= 0.5 && chart.swing <= 0.8)) errors.push(`swing ${chart.swing} must be 0.5 (straight) to 0.8`);
+  if (chart.density !== undefined && !(chart.density >= 0.5 && chart.density <= 1.5)) errors.push(`density ${chart.density} must be 0.5 to 1.5`);
+  if (chart.drums !== undefined && chart.drums !== "sticks" && chart.drums !== "brushes") errors.push(`drums "${chart.drums}" must be sticks or brushes`);
   for (const track of chart.band ?? []) if (!["bass", "guitar", "piano", "drums"].includes(track)) errors.push(`"band" has an unknown part "${track}"`);
   const plays = chart.form?.map((s) => s.play) ?? [];
   if (plays.some((p) => p !== undefined && p !== "head" && p !== "solos" && p !== "first" && p !== "last")) errors.push(`"play" must be "head", "solos", "first" or "last"`);

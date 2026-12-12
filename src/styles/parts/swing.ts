@@ -103,7 +103,7 @@ export function swingMoment(curve: [number, number][]) {
     const { kit, music, straight, feel, state } = run;
     const shapes = straight ? steadyBars(music) : shapeBars(music, kit.random, true);
     state.shapes = shapes;
-    const base = swingRatio(feel.tempo, curve);
+    const base = feel.swing ?? swingRatio(feel.tempo, curve);
     const fast = feel.tempo >= UP_TEMPO;
     let twoAt: ((i: number) => boolean) | null = null;
     return (bar: TimelineBar, i: number): Moment => {

@@ -160,6 +160,7 @@ const ADDS = [1, 2, 3, 4, 5, 6].map((slot) => ({ slot, weight: slot === 4 ? 1 : 
 
 export const bossa = partStyle({
   id: "bossa",
+  reads: ["comp"],
   name: "Bossa nova",
   band: ["bass", "guitar", "piano", "drums"],
   // Bass in front, the guitar leading the comping and the piano under it, light drums: the

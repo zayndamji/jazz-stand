@@ -63,6 +63,8 @@ export interface Moment {
   solo: boolean;
   /** The bar's swing ratio (0.5 straight). */
   sw: number;
+  /** How much busier than the style's own the chart asks the band to play (`Feel.density` and `comp`), 1 when it doesn't. */
+  busier?: number;
   /** Set by a part to end the bar there: the parts after it don't play (a bar with nothing to play). */
   stop?: boolean;
   /** Where this bar's bass notes start in the event list (set by the bass part when it starts the bar). */
@@ -91,8 +93,31 @@ export interface PartStyle {
   ending?: Part;
   /** The parts, played in this order every bar. */
   parts: Part[];
+  /**
+   * The chart settings the style's own parts read. A style that doesn't read `comp` gets it as busier or sparser
+   * playing (`density`), so every style answers it.
+   */
+  reads?: "comp"[];
   /** Turns the run's events into the style's notes (the default keeps notes in range and sorts them). */
   finish?: (run: Run) => NoteEvent[];
+}
+
+/** Sparse comping plays as a less busy band, busy as a busier one, in a style that doesn't read `comp` itself. */
+const COMP_DENSITY: Record<string, number> = { sparse: 0.8, busy: 1.2, blues: 1 };
+
+/**
+ * Sticks to brushes: the cymbals, snare and cross-stick become brush strokes (softer), a crash a lighter one, the
+ * toms softer; the kick and hi-hat foot stay. Not tuned by ear against a record yet.
+ */
+function withBrushes(events: NoteEvent[]): NoteEvent[] {
+  return events.map((e) => {
+    if (e.track !== "drums" || !e.drum) return e;
+    if (e.drum === "ride" || e.drum === "bell" || e.drum === "hat") return { ...e, drum: "brushTap", velocity: e.velocity * 0.8, duration: 0.5 };
+    if (e.drum === "snare" || e.drum === "rim") return { ...e, drum: "brushTap", velocity: e.velocity * 0.9, duration: 0.5 };
+    if (e.drum === "crash") return { ...e, velocity: e.velocity * 0.6 };
+    if (e.drum === "tomHigh" || e.drum === "tomLow") return { ...e, velocity: e.velocity * 0.75 };
+    return e;
+  });
 }
 
 /** A Style that plays a part style. */
@@ -109,7 +134,15 @@ export function partStyle(def: PartStyle): Style {
       if (!kit.music.length) return kit.events;
       const state: BandState = { piano: null, guitar: null, bassNote: 40, lastBass: 40, planned: null, pushedIn: false, ...def.state };
       const run: Run = { kit, seed, feel, music: kit.music, state, straight: feel?.variation === "straight" };
-      const momentOf = def.moment(run);
+      const own = def.moment(run);
+      // How busy the band plays: the chart's density, and its comping colour for a style that doesn't read it itself.
+      const busier = (feel?.density ?? 1) * (def.reads?.includes("comp") ? 1 : (COMP_DENSITY[feel?.comp ?? ""] ?? 1));
+      const momentOf = (bar: TimelineBar, i: number) => {
+        const m = own(bar, i);
+        if (busier !== 1) m.plan = { ...m.plan, density: m.plan.density * busier };
+        m.busier = busier;
+        return m;
+      };
       const ending = def.ending?.(run);
       const players = def.parts.map((p) => p(run));
       kit.music.forEach((bar, i) => {
@@ -120,7 +153,8 @@ export function partStyle(def: PartStyle): Style {
           if (m.stop) break;
         }
       });
-      return def.finish ? def.finish(run) : keepInRange(kit.events).sort((a, b) => a.time - b.time);
+      const notes = def.finish ? def.finish(run) : keepInRange(kit.events).sort((a, b) => a.time - b.time);
+      return feel?.drums === "brushes" ? withBrushes(notes) : notes;
     },
   };
 }

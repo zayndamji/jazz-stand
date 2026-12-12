@@ -40,6 +40,15 @@ export interface Chart {
   mix?: Partial<Record<"bass" | "guitar" | "piano" | "drums", number>>;
   /** A note the bass holds under every chord, as a drone ("E": Coltrane's My Favorite Things). The waltz reads it. */
   pedal?: string;
+  /**
+   * How hard the band swings, as where the offbeat eighth falls in the beat (0.5 straight to 0.75), in place of the
+   * style's curve by tempo. The swung styles read it; the straight-eighth ones ignore it.
+   */
+  swing?: number;
+  /** How busy the band plays, 0.5 to 1.5 (1 the style's own): the comping and the drums' comping and fills. Every style reads it. */
+  density?: number;
+  /** "brushes" plays the drums with brushes in a style written for sticks (the ballad already plays brushes). */
+  drums?: "sticks" | "brushes";
   /** Trading with the drums the page starts with, when the tune's record trades (Tenor Madness trades fours). Default off. */
   trade?: "fours" | "eights" | "fours-out";
   /**

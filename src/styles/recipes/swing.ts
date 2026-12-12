@@ -186,6 +186,7 @@ const CYMBALS = 10 ** (2 / 20);
 
 export const swing = partStyle({
   id: "swing",
+  reads: ["comp"],
   name: "Swing",
   twoFeel: true,
   // A piano trio, like the reference tracks: rhythm guitar only when a chart asks for it.

@@ -67,6 +67,10 @@ function casesFor(chart: Chart): Case[] {
     out.push({ name: `${at}, up tempo`, chart, style, opts: { tempo: Math.min(300, chart.tempo * 1.6) } });
     out.push({ name: `${at}, slow`, chart, style, opts: { tempo: Math.max(50, Math.round(chart.tempo * 0.6)) } });
     out.push({ name: `${at}, transposed`, chart, style, opts: { transpose: 5, keyStep: 0 } });
+    out.push({ name: `${at}, swing 0.6`, chart, style, opts: {}, chartPatch: { swing: 0.6 } });
+    out.push({ name: `${at}, density 0.7`, chart, style, opts: {}, chartPatch: { density: 0.7 } });
+    out.push({ name: `${at}, density 1.3`, chart, style, opts: {}, chartPatch: { density: 1.3 } });
+    out.push({ name: `${at}, brushes`, chart, style, opts: {}, chartPatch: { drums: "brushes" } });
   }
   return out;
 }

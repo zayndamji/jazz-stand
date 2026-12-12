@@ -41,6 +41,12 @@ export interface Feel {
   comp?: "sparse" | "busy" | "blues";
   /** Pitch class (0 to 11, in the chart's key before transposing) the bass holds under every chord (the chart's `pedal`). */
   pedal?: number;
+  /** The swing ratio the chart asks for (`Chart.swing`), in place of the style's curve by tempo. */
+  swing?: number;
+  /** How busy the band plays (`Chart.density`), 1 the style's own. */
+  density?: number;
+  /** Brushes in place of sticks (`Chart.drums`). */
+  drums?: "sticks" | "brushes";
   /**
    * "varied" (the default): the band develops over the performance, as a live band does.
    * "straight": the same groove every bar, one comping figure, steady dynamics; only the

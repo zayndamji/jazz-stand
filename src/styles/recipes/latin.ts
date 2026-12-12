@@ -84,6 +84,7 @@ const ADDS = [1, 2, 3, 4, 5, 6, 7].map((slot) => ({ slot, weight: slot % 2 ? 1 :
 
 export const latin = partStyle({
   id: "latin",
+  reads: ["comp"],
   name: "Latin",
   band: ["bass", "piano", "drums"],
   // A piano trio's balance, the bass leading: between the bossa's and the swing's until measured.

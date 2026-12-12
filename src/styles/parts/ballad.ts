@@ -170,6 +170,8 @@ export function rolledPiano(): Part {
     let recentBass: NoteEvent[] = [];
     return (m) => {
       const { bar, t, next, i, lift } = m;
+      // How busy the chart asks for (`Moment.busier`): more or fewer of the added touches below.
+      const busy = m.busier ?? 1;
       const range = m.range as VoicingRange;
       const nextFirst = m.nextFirst as number | null;
       const played = events.slice(m.bassFrom ?? events.length).filter((e) => e.track === "bass");
@@ -192,7 +194,7 @@ export function rolledPiano(): Part {
       }
       const chord = state.piano;
       if (!straight && bar.chords.length === 1 && chord) {
-        const r = random();
+        const r = random() / busy;
         if (r < 0.3) {
           const at = random() < 0.75 ? 3 : 1;
           chord.slice(-3).forEach((n, k) => events.push({ track: "piano", time: place(t + at + k * TRIPLET, "piano"), duration: 1 - k * TRIPLET, velocity: human(0.3 * lift), notes: [n] }));
@@ -210,7 +212,8 @@ export function rolledPiano(): Part {
 /** Brushes: a sweep on 1 and 3, a stroke and the hi-hat foot on 2 and 4, a barely-there kick, a swung tap now and then, a triplet of strokes at section ends. */
 export function brushes(): Part {
   return ({ kit, music, straight }) =>
-    ({ bar, t, next, i, lift }) => {
+    (m) => {
+      const { bar, t, next, i, lift } = m;
       const { drum, random } = kit;
       const fill = marksSection(bar, next) && !next?.final && (!straight || isFormEnd(bar, next));
       for (const b of [0, 2]) drum(t + b, "brush", 0.5 * lift);
@@ -219,7 +222,7 @@ export function brushes(): Part {
         drum(t + b, "brushTap", 0.42 * lift);
         drum(t + b, "pedal", 0.32);
       }
-      if (!straight && !fill && random() < 0.3) drum(t + (random() < 0.5 ? 2 * TRIPLET : 2 + 2 * TRIPLET), "brushTap", 0.26 * lift);
+      if (!straight && !fill && random() < 0.3 * (m.busier ?? 1)) drum(t + (random() < 0.5 ? 2 * TRIPLET : 2 + 2 * TRIPLET), "brushTap", 0.26 * lift);
       for (const b of [0, 2]) drum(t + b, "kick", 0.1, 0.03);
       if (fill) {
         const strength = isFormEnd(bar, next) ? 0.08 : 0;
