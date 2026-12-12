@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { parseChord } from "../chart/chords";
 import { validateChart } from "../charts";
-import { decodeLink, expandShorthand, importIReal, parseMusic, qualityOf, songToChart, styleFor, unscramble } from "./ireal";
+import { decodeLink, expandShorthand, importIReal, parseMusic, qualityOf, readJump, songToChart, styleFor, unscramble } from "./ireal";
 import { bossaSong, irealBookLink, irealLink, scramble, swingSong, waltzSong, type PlainSong } from "./fixtures/ireal";
 
+/** Every bar of a song in playing order, repeats and directions played out. */
+const played = (music: string) => songToChart(song(music)).chart.form.flatMap((s) => s.bars);
 /** Bars of a chord string, for token tests. */
 const bars = (music: string) => parseMusic(music).measures.map((m) => m.bar);
 const song = (music: string, extra: Partial<PlainSong> = {}): PlainSong => ({ title: "T", style: "Medium Swing", key: "C", music, ...extra });
@@ -167,6 +169,20 @@ describe("iReal tokens", () => {
     expect(bars("T44sC7 |lD7 |YYQ|S|U|f<13 bars>E7 |<D.C. al Fine>F7 Z")).toEqual(["C7", "D7", "E7", "F7"]);
   });
 
+  it("splits two chords sharing a bar as the meter is felt", () => {
+    expect(bars("T44C7 F7 |D7 Z")).toEqual(["C7 F7", "D7"]);
+    // 3/4: two beats and one; 5/4: three and two (the chart's own reading of "Dm7 G7").
+    expect(bars("T34C7 F7 |D7 Z")).toEqual(["C7 / F7", "D7"]);
+    expect(bars("T54C- G-7 |x |D7 Z")).toEqual(["Cm / / Gm7 /", "Cm / / Gm7 /", "D7"]);
+    // Cells written out keep their places.
+    expect(bars("T34C7 ,F7 |D7 Z")).toEqual(["C7 / F7", "D7"]);
+    expect(bars("T54C7 F7 G7 |D7 Z")).toEqual(["C7 F7 G7 / /", "D7"]);
+  });
+
+  it("keeps the chords of a first bar that starts on its downbeat", () => {
+    expect(songToChart(song("T54C- G-7 |D7 Z")).chart.form[0].bars).toEqual(["Cm / / Gm7 /", "D7"]);
+  });
+
   it("drops alternate chords in parentheses", () => {
     expect(bars("T44C7 (Db7) |D7 ,(G7)A7 Z")).toEqual(["C7", "D7 A7"]);
   });
@@ -193,5 +209,56 @@ describe("iReal chord qualities", () => {
 
   it("falls back to something playable for what tonal can't read", () => {
     for (const q of ["7susadd3", "h9", "7b9sus", "-7b5", "13b9", "^7#5", "-b6", "7#9b13"]) expect(() => parseChord("C" + qualityOf(q)), q).not.toThrow();
+  });
+});
+
+describe("iReal directions", () => {
+  it("reads D.C. and D.S. comments", () => {
+    expect(readJump("D.C. al Fine")).toEqual({ to: "start", until: "fine" });
+    expect(readJump("D.S. al Coda")).toEqual({ to: "segno", until: "coda" });
+    expect(readJump("After solos, D.C. al CODA")).toEqual({ to: "start", until: "coda" });
+    expect(readJump("D.C. al 2nd ending")).toEqual({ to: "start", until: "ending", ending: 2 });
+    expect(readJump("D.S. al 3rd End.")).toEqual({ to: "segno", until: "ending", ending: 3 });
+    expect(readJump("D.C.")).toEqual({ to: "start", until: "end" });
+    expect(readJump("D.C. on cue")).toBeUndefined();
+    expect(readJump("13 bars")).toBeUndefined();
+  });
+
+  it("plays D.C. al Fine: the repeat once, then stops at the Fine", () => {
+    // A repeated (with the Fine in its last bar), B, then back to the top for one A.
+    expect(played("*A{T44C7 |D7 |E7 |<Fine>F7 }*B[G7 |A7 |B7 <D.C. al Fine>|C7 Z")).toEqual([
+      "C7", "D7", "E7", "F7", "C7", "D7", "E7", "F7", "G7", "A7", "B7", "C7", "C7", "D7", "E7", "F7",
+    ]);
+  });
+
+  it("plays D.S. al Fine from the segno", () => {
+    expect(played("[T44C7 |SD7 |E7<Fine> |F7 <D.S. al Fine>Z")).toEqual(["C7", "D7", "E7", "F7", "D7", "E7"]);
+  });
+
+  it("plays D.C. al Coda: the jump at the first coda sign, to the coda", () => {
+    expect(played("[T44C7 |D7,Q |E7 |F7 <D.C. al Coda>]Y[QG7 |A7 Z")).toEqual(["C7", "D7", "E7", "F7", "C7", "D7", "G7", "A7"]);
+  });
+
+  it("plays D.C. al 2nd ending: the top again, taking the second ending, to its Fine", () => {
+    expect(played("[T44{C7 |N1D7 }N2E7<Fine> ]*B[F7 |G7 <D.C. al 2nd ending>]")).toEqual(["C7", "D7", "C7", "E7", "F7", "G7", "C7", "E7"]);
+  });
+
+  it("goes on past the ending a D.C. names when the section after it was not played yet", () => {
+    // A with three endings: the third, taken after the D.C., leads into the bridge.
+    expect(played("{*AT44C7 |N1D7 }|N2E7 |F7 <D.C. al 3rd end.>]|N3G7 ]*B[A7 |B7 Z")).toEqual(["C7", "D7", "C7", "E7", "F7", "C7", "G7", "A7", "B7"]);
+  });
+
+  it("takes the last ending after a D.C. al Fine", () => {
+    expect(played("[T44{C7 |N1D7 }|N2E7<Fine> ]*B[F7 |G7 <D.C. al Fine>Z")).toEqual(["C7", "D7", "C7", "E7", "F7", "G7", "C7", "E7"]);
+  });
+
+  it("finishes a repeat before its D.C.", () => {
+    expect(played("[T44C7<Fine> ]{D7 |E7 <D.C. al Fine>}")).toEqual(["C7", "D7", "E7", "D7", "E7", "C7"]);
+  });
+
+  it("leaves out a direction whose signs are missing", () => {
+    expect(played("[T44C7 |D7 <D.C. al Fine>Z")).toEqual(["C7", "D7"]);
+    expect(played("[T44C7 |D7 <D.S. al Fine>Z")).toEqual(["C7", "D7"]);
+    expect(played("[T44C7 |D7 <D.C. al Coda>Z")).toEqual(["C7", "D7"]);
   });
 });

@@ -19,6 +19,24 @@ export interface Measure {
   backward?: number;
   /** Numbered endings this bar belongs to (first ending is [1]). */
   endings?: number[];
+  /** The segno: a D.S. goes back to this bar. */
+  segno?: boolean;
+  /** The pass after a D.C. or D.S. ends after this bar (Fine). */
+  fine?: boolean;
+  /** On the pass after a D.C. or D.S. "al Coda", the music jumps to the coda after this bar. */
+  toCoda?: boolean;
+  /** The coda starts at this bar. */
+  coda?: boolean;
+  /** After this bar (and its repeat), go back to the top (D.C.) or the segno (D.S.) and play to the Fine, the coda jump, or a numbered ending. */
+  jump?: Jump;
+}
+
+/** A D.C. or D.S. direction. */
+export interface Jump {
+  to: "start" | "segno";
+  /** "fine": stop at the Fine; "coda": jump to the coda at the coda sign; "ending": take this numbered ending and go on (to a Fine, or the end); "end": play on to the end. */
+  until: "fine" | "coda" | "ending" | "end";
+  ending?: number;
 }
 
 /** A bar in playing order. */
@@ -66,27 +84,65 @@ export function barString(beats: (string | undefined)[], beatsPerBar: number): s
   return beats.map((c) => c ?? BEAT).join(" ");
 }
 
-/** Play out repeats and numbered endings into one run of bars. */
+/** The last numbered ending of the run of ending bars that holds bar `i`. */
+function lastEnding(measures: Measure[], i: number): number {
+  let a = i, b = i;
+  while (a > 0 && measures[a - 1].endings) a--;
+  while (b + 1 < measures.length && measures[b + 1].endings) b++;
+  return Math.max(...measures.slice(a, b + 1).flatMap((m) => m.endings ?? []));
+}
+
+/** Whether a D.C. or D.S. can be played as written: its segno, Fine or coda signs are all there. */
+function playable(measures: Measure[], at: number, jump: Jump): boolean {
+  if (jump.to === "segno" && !measures.some((m) => m.segno)) return false;
+  if (jump.until === "fine" && !measures.some((m) => m.fine)) return false;
+  if (jump.until === "coda" && !(measures.some((m) => m.toCoda) && measures.some((m, k) => m.coda && k > at))) return false;
+  if (jump.until === "ending" && !measures.some((m) => m.endings?.includes(jump.ending!))) return false;
+  return true;
+}
+
+/**
+ * Play out repeats, numbered endings and D.C. or D.S. directions into one run of bars. After a D.C. or D.S. the
+ * repeats aren't taken again and each repeat plays its last ending (or the one the direction names), as players
+ * read it; the pass ends at a Fine, or jumps from the coda sign to the coda. A direction whose signs are missing
+ * is left out.
+ */
 export function expand(measures: Measure[]): Played[] {
   const out: Played[] = [];
   let i = 0;
   let repeatStart = 0;
   let pass = 1;
   let newPass = false;
+  let keepMark = false;
   let steps = 0;
+  /** The direction being played out, once its jump is taken. */
+  let after: (Jump & { from: number }) | null = null;
   while (i < measures.length) {
     if (++steps > measures.length * 16 + 64) throw new Error("The repeats in this chart never end.");
     const m = measures[i];
     if (m.forward && pass === 1) repeatStart = i;
-    if (m.endings && !m.endings.includes(pass)) {
-      // Not this pass's ending: skip to one that is.
-      while (i < measures.length && measures[i].endings && !measures[i].endings!.includes(pass)) i++;
+    if (m.endings) {
+      const take = after ? (after.until === "ending" ? after.ending! : lastEnding(measures, i)) : pass;
+      if (!m.endings.includes(take)) {
+        // Not this pass's ending: skip to one that is.
+        while (i < measures.length && measures[i].endings && !measures[i].endings!.includes(take)) i++;
+        continue;
+      }
+    }
+    out.push({ bar: m.bar, mark: newPass && !keepMark ? undefined : m.mark, passStart: newPass });
+    newPass = keepMark = false;
+    // A Fine ends the pass after any direction but "al Coda" (an "al 2nd ending" chart often has its Fine in that ending).
+    if (after && after.until !== "coda" && m.fine) break;
+    if (after?.until === "coda" && m.toCoda) {
+      const from: number = after.from;
+      const coda = measures.findIndex((c, k) => c.coda && k > from);
+      after = { to: after.to, from, until: "end" };
+      i = coda;
+      newPass = keepMark = true;
       continue;
     }
-    out.push({ bar: m.bar, mark: newPass ? undefined : m.mark, passStart: newPass });
-    newPass = false;
     const next = measures[i + 1];
-    if (m.backward !== undefined && pass < m.backward) {
+    if (!after && m.backward !== undefined && pass < m.backward) {
       pass++;
       i = repeatStart;
       newPass = true;
@@ -95,6 +151,13 @@ export function expand(measures: Measure[]): Played[] {
     if (m.backward !== undefined || (m.endings && !next?.endings)) {
       pass = 1;
       repeatStart = i + 1;
+    }
+    if (!after && m.jump && playable(measures, i, m.jump)) {
+      after = { ...m.jump, from: i };
+      i = m.jump.to === "segno" ? measures.findIndex((s) => s.segno) : 0;
+      pass = 1;
+      newPass = keepMark = true;
+      continue;
     }
     i++;
   }
@@ -141,8 +204,9 @@ export function trimLead(sections: Section[]): Section[] {
   }
   if (out.length) {
     const tokens = barTokens(out[0].bars[0]);
-    const first = tokens.find((t) => t !== BEAT);
-    if (first) out[0].bars[0] = tokens.map((t) => (t === BEAT ? first : t)).join(" ");
+    const lead = tokens.findIndex((t) => t !== BEAT);
+    // Only the beats before the first chord take it; a "/" after a chord already holds that chord.
+    if (lead > 0) out[0].bars[0] = tokens.map((t, k) => (k < lead ? tokens[lead] : t)).join(" ");
   }
   return out;
 }

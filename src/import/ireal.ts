@@ -1,6 +1,6 @@
 import { keyName, keyPitchClass, minorKeyName } from "../chart/chords";
 import type { Chart } from "../chart/types";
-import { barString, buildSections, chartParts, chordWorks, clampTempo, expand, slug, trimLead, type ImportResult, type Measure } from "./common";
+import { barString, buildSections, chartParts, chordWorks, clampTempo, expand, slug, trimLead, type ImportResult, type Jump, type Measure } from "./common";
 
 /** One song as an iReal Pro link holds it, before its chord string is read. */
 export interface IRealSong {
@@ -130,6 +130,8 @@ export function qualityOf(raw: string): string {
 }
 
 const HOLD = "/";
+/** The beat a bar's second chord starts on when two share it: 4/4 in halves, 3/4 as 2+1, 5/4 as 3+2. */
+const SPLIT: Record<number, number> = { 3: 2, 4: 2, 5: 3 };
 const CHORD = /^([A-G])([b#]?)((?:sus|alt|add|[0-9]|[ho^\-+#b])*)(?:\/([A-G][b#]?))?/;
 
 interface Draft {
@@ -138,9 +140,26 @@ interface Draft {
   started: boolean;
   repeat: boolean;
   repeatTwo: boolean;
+  /** A Fine in this bar. */
+  fine?: boolean;
+  /** A coda sign after this bar's chords: the jump to the coda. */
+  toCoda?: boolean;
 }
 
 const fresh = (): Draft => ({ cells: [], cell: 0, started: false, repeat: false, repeatTwo: false });
+
+/**
+ * A D.C. or D.S. direction in an iReal comment ("D.C. al Fine", "D.S. al Coda", "D.C. al 2nd ending", "After
+ * solos, D.C. al Coda"). Directions played on cue (an open vamp) are left out.
+ */
+export function readJump(text: string): Jump | undefined {
+  const m = /\bD\.?\s*([CS])\.?(?:\s+al\s+(fine|coda|(\d)\s*(?:st|nd|rd|th)\s*end))?/i.exec(text);
+  if (!m || /cue/i.test(text)) return undefined;
+  const to = m[1].toUpperCase() === "S" ? "segno" : "start";
+  if (!m[2]) return { to, until: "end" };
+  if (m[3]) return { to, until: "ending", ending: Number(m[3]) };
+  return { to, until: m[2].toLowerCase() === "fine" ? "fine" : "coda" };
+}
 
 /** Read a chord string into bars with their repeat and ending marks. */
 export function parseMusic(music: string): { measures: Measure[]; beatsPerBar: number } {
@@ -152,6 +171,11 @@ export function parseMusic(music: string): { measures: Measure[]; beatsPerBar: n
   let mark: string | undefined;
   let forward = false;
   let ending: number[] | undefined;
+  // Signs that belong to the next bar written: a segno, the start of the coda.
+  let segno = false;
+  let coda = false;
+  // A D.C. or D.S. read in a comment, taken at the next section end.
+  let jump: Jump | undefined;
 
   const place = (symbol: string) => {
     if (draft.cells[draft.cell] !== undefined) draft.cell++;
@@ -167,6 +191,7 @@ export function parseMusic(music: string): { measures: Measure[]; beatsPerBar: n
     const has = d.started || d.repeat || d.repeatTwo;
     if (!has) {
       if (backward && last) last.backward = 2;
+      if (d.fine && last) last.fine = true;
       return;
     }
     const bars = (): string[] => {
@@ -176,8 +201,12 @@ export function parseMusic(music: string): { measures: Measure[]; beatsPerBar: n
       }
       if (d.repeat) return [last && last.bar.split(" ").length > 1 ? last.bar : "%"];
       const cells = d.cells.slice(0, beatsPerBar).map((c) => (c === HOLD ? undefined : c));
-      // iReal writes two chords sharing a 4/4 bar with a single space ("Dm7 G7"): half a bar each.
-      if (beatsPerBar === 4 && d.cells.length === 2 && cells[0] && cells[1]) [cells[1], cells[2]] = [undefined, cells[1]];
+      // iReal writes two chords sharing a bar with a single space ("Dm7 G7"): half a bar each in 4/4, and the
+      // split the meter is felt in elsewhere, 2+1 in 3/4 and 3+2 in 5/4 (as the chart's own bar strings read).
+      if (d.cells.length === 2 && cells[0] && cells[1]) {
+        const second = SPLIT[beatsPerBar] ?? 2;
+        [cells[1], cells[second]] = [undefined, cells[1]];
+      }
       return [barString(Array.from({ length: beatsPerBar }, (_, i) => cells[i]), beatsPerBar)];
     };
     bars().forEach((bar, i) => {
@@ -185,13 +214,28 @@ export function parseMusic(music: string): { measures: Measure[]; beatsPerBar: n
       if (i === 0) {
         if (mark) m.mark = mark;
         if (forward) m.forward = true;
+        if (segno) m.segno = true;
+        if (coda) m.coda = true;
       }
       if (ending) m.endings = [...ending];
       measures.push(m);
     });
+    const end = measures[measures.length - 1];
+    if (d.fine) end.fine = true;
+    if (d.toCoda) end.toCoda = true;
     mark = undefined;
     forward = false;
+    segno = coda = false;
     if (backward) measures[measures.length - 1].backward = 2;
+  };
+
+  /** A section ends: a direction read in it takes effect after its last bar. */
+  const endSection = () => {
+    const last = measures[measures.length - 1];
+    if (jump && last) {
+      last.jump = jump;
+      jump = undefined;
+    }
   };
 
   for (let i = 0; i < s.length; ) {
@@ -216,7 +260,19 @@ export function parseMusic(music: string): { measures: Measure[]; beatsPerBar: n
       i += 2;
     } else if (ch === "<") {
       const end = s.indexOf(">", i);
+      const text = s.slice(i + 1, end < 0 ? s.length : end);
+      const direction = readJump(text);
+      if (direction) jump = direction;
+      else if (/^\s*fine\s*$/i.test(text)) draft.fine = true;
       i = end < 0 ? s.length : end + 1;
+    } else if (ch === "S") {
+      segno = true;
+      i++;
+    } else if (ch === "Q") {
+      // After a bar's chords the coda sign is the jump; before them, the coda starts here.
+      if (draft.started || draft.repeat) draft.toCoda = true;
+      else coda = true;
+      i++;
     } else if (ch === "(") {
       const end = s.indexOf(")", i);
       i = end < 0 ? s.length : end + 1;
@@ -229,6 +285,7 @@ export function parseMusic(music: string): { measures: Measure[]; beatsPerBar: n
       i++;
     } else if (ch === "]" || ch === "Z") {
       closeBar();
+      endSection();
       ending = undefined;
       i++;
     } else if (ch === "{") {
@@ -238,6 +295,7 @@ export function parseMusic(music: string): { measures: Measure[]; beatsPerBar: n
       i++;
     } else if (ch === "}") {
       closeBar(true);
+      endSection();
       ending = undefined;
       i++;
     } else if (ch === "N" && /^N\d/.test(rest)) {
@@ -273,6 +331,7 @@ export function parseMusic(music: string): { measures: Measure[]; beatsPerBar: n
     }
   }
   closeBar();
+  endSection();
   return { measures, beatsPerBar };
 }
 
