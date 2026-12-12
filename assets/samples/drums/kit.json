@@ -128,5 +128,82 @@
   [
    "tomLow-v12.mp3"
   ]
+ ],
+ "conga": [
+  [
+   "conga-v1-r1.mp3",
+   "conga-v1-r2.mp3"
+  ],
+  [
+   "conga-v2-r1.mp3",
+   "conga-v2-r2.mp3"
+  ],
+  [
+   "conga-v3-r1.mp3",
+   "conga-v3-r2.mp3"
+  ]
+ ],
+ "congaLow": [
+  [
+   "congaLow-v1-r1.mp3",
+   "congaLow-v1-r2.mp3"
+  ],
+  [
+   "congaLow-v2-r1.mp3",
+   "congaLow-v2-r2.mp3"
+  ],
+  [
+   "congaLow-v3-r1.mp3",
+   "congaLow-v3-r2.mp3"
+  ],
+  [
+   "congaLow-v4-r1.mp3",
+   "congaLow-v4-r2.mp3"
+  ]
+ ],
+ "congaSlap": [
+  [
+   "congaSlap-v1-r1.mp3"
+  ]
+ ],
+ "shaker": [
+  [
+   "shaker-v1-r1.mp3",
+   "shaker-v1-r2.mp3"
+  ],
+  [
+   "shaker-v2-r1.mp3",
+   "shaker-v2-r2.mp3"
+  ]
+ ],
+ "cowbell": [
+  [
+   "cowbell-v1-r1.mp3"
+  ],
+  [
+   "cowbell-v2-r1.mp3"
+  ],
+  [
+   "cowbell-v3-r1.mp3"
+  ]
+ ],
+ "guiro": [
+  [
+   "guiro-v1-r1.mp3",
+   "guiro-v1-r2.mp3",
+   "guiro-v1-r3.mp3",
+   "guiro-v1-r4.mp3"
+  ]
+ ],
+ "claves": [
+  [
+   "claves-v1-r1.mp3"
+  ],
+  [
+   "claves-v2-r1.mp3"
+  ],
+  [
+   "claves-v3-r1.mp3"
+  ]
  ]
 }

@@ -25,6 +25,7 @@ export { BASS_RELEASE, PIANO_RELEASE } from "../parts/ballad";
 /** The brushes' timing: the kick and hi-hat foot in their own pockets, every stroke and sweep with the snare. */
 const BRUSH_POCKETS: Record<DrumSound, PocketName> = {
   ride: "snare", bell: "snare", hat: "snare", pedal: "pedal", kick: "kick", snare: "snare", rim: "snare", tomHigh: "snare", tomLow: "snare", crash: "snare", brush: "snare", brushTap: "snare",
+  conga: "snare", congaLow: "snare", congaSlap: "snare", shaker: "snare", cowbell: "snare", guiro: "snare", claves: "snare",
 };
 
 export const ballad = partStyle({

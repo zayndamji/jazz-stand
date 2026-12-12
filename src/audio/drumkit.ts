@@ -34,6 +34,15 @@ const TRIM: Record<DrumSound, number> = {
   tomLow: 0.75,
   brush: 0.035,
   brushTap: 0.12,
+  // The hand percussion (scripts/fetch_percussion.py), set from each sample's peak against the cross-stick's,
+  // a little under it so the percussion sits behind the kit. Not yet balanced by ear against a record.
+  conga: 1.6,
+  congaLow: 2.2,
+  congaSlap: 0.22,
+  shaker: 5,
+  cowbell: 0.55,
+  guiro: 6,
+  claves: 3,
 };
 
 /** Seeded white noise, so the synthesized brushes are the same on every load. */

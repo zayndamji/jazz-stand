@@ -20,6 +20,13 @@ export const GM_DRUMS: Record<DrumSound, number> = {
   tomLow: 45,
   brush: 38,
   brushTap: 38,
+  conga: 63,
+  congaLow: 64,
+  congaSlap: 62,
+  shaker: 70,
+  cowbell: 56,
+  guiro: 73,
+  claves: 75,
 };
 
 /** Each track's channel, General MIDI program, pan (0 to 127) and name. Drums are on channel 10 (9 from 0). */

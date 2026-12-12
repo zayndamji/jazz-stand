@@ -7,7 +7,7 @@ import { patternBass, patternComp, patternDrums, type BassFigure, type DrumGroov
 /**
  * Calypso, straight eighths with a two-beat bounce (St. Thomas): the bass on 1, the and of 2 and 3, the guitar
  * skanking on the offbeats, the piano pushing between them, the drums with the kick on 1, the and of 2 and 3, the
- * cross-stick on 2 and 4 and the bell on the offbeats. Not measured against a record yet.
+ * cross-stick on 2 and 4 and the cowbell on the offbeats. Not measured against a record yet.
  */
 
 const BASS: BassFigure[] = [
@@ -28,7 +28,7 @@ const groove = (top: "hat" | "ride"): DrumGroove => ({
   weight: 1,
   lines: {
     [top]: [[0.3, 0.48, 0.3, 0.48, 0.3, 0.48, 0.3, 0.52]],
-    bell: [[0, 0.38, 0, 0.38, 0, 0.38, 0, 0.4], [0, 0.38, 0, 0.38, 0.32, 0.38, 0, 0.4]],
+    cowbell: [[0, 0.34, 0, 0.34, 0, 0.34, 0, 0.36], [0, 0.34, 0, 0.34, 0.28, 0.34, 0, 0.36]],
     rim: [[0, 0, 0.5, 0, 0, 0, 0.52, 0]],
     kick: [[0.62, 0, 0, 0.42, 0.58, 0, 0, 0]],
   },
@@ -51,6 +51,6 @@ export const calypso = partStyle({
     patternBass({ figures: BASS, home: 36 }),
     patternComp({ track: "guitar", grooves: SKANK, voicing: "guitar", legato: 0.6 }),
     patternComp({ grooves: PIANO, voicing: "open", register: 2, push: true }),
-    patternDrums({ head: [groove("hat")], solo: [groove("ride")], fills: FILLS, breathe: ["hat", "bell"] }),
+    patternDrums({ head: [groove("hat")], solo: [groove("ride")], fills: FILLS, breathe: ["hat", "cowbell"] }),
   ],
 });

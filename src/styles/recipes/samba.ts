@@ -4,7 +4,8 @@ import { ADDS, ANDS, BASS_FIGURES, BASS_VARIATIONS, HAT, KICK, PIANO_GROOVES, PU
 
 /**
  * Samba: the bossa band at a samba's pace and push. The same bass and piano, the guitar on partido-alto figures
- * (syncopated, busier than bossa's), sixteenth notes on the hi-hat around the eighths, and the drums up in the mix.
+ * (syncopated, busier than bossa's), sixteenth notes on the hi-hat around the eighths, a shaker (the ganzá) on
+ * every sixteenth, and the drums up in the mix.
  * Not measured against a record yet.
  */
 
@@ -52,6 +53,6 @@ export const samba = partStyle({
   setup: { tempo: 200 },
   moment: bossaMoment({ guitar: GUITAR, sparseGuitar: 2, hats: HATS, bass: BASS_FIGURES, bassVariations: BASS_VARIATIONS }),
   ending: bossaEnding(),
-  parts: [bossaBass(), bossaPush(PUSH), bossaGuitar({ figures: GUITAR }), bossaPiano({ grooves: PIANO_GROOVES, adds: ADDS }), bossaDrums({ hat: HAT, hats: HATS, ands: ANDS, kick: KICK, rim: RIM })],
+  parts: [bossaBass(), bossaPush(PUSH), bossaGuitar({ figures: GUITAR }), bossaPiano({ grooves: PIANO_GROOVES, adds: ADDS }), bossaDrums({ hat: HAT, hats: HATS, ands: ANDS, kick: KICK, rim: RIM, shaker: [0.42, 0.26, 0.3, 0.34, 0.42, 0.26, 0.3, 0.34, 0.42, 0.26, 0.3, 0.34, 0.42, 0.26, 0.3, 0.38] })],
   finish: ringGuitar,
 });

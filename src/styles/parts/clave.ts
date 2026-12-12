@@ -239,6 +239,8 @@ export interface ClaveDrumsOptions {
   kick: [number, number][];
   /** The pattern on the bell in every chorus (a mambo's cowbell), not the ride in the heads. */
   bellAlways?: boolean;
+  /** What plays the bell's pattern (the ride's bell unless given: a mambo's cowbell). */
+  bellSound?: DrumSound;
 }
 
 /** Whether a solo chorus plays the cáscara on the bell (most do), the same through the chorus. */
@@ -265,7 +267,7 @@ export function claveDrums(o: ClaveDrumsOptions): Part {
       const bigFill = formEnd && (straight || random() < 0.6) ? (random() < 0.5 ? "two" : "one") : null;
       const stopAt = bigFill === "two" ? 4 : bigFill === "one" ? 6 : fill ? 7 : 8;
       const bell = o.bellAlways || (!straight && (plan.role === "peak" || (solo && bellFor(bar.chorus))));
-      for (const [slot, v] of o.cascara[side]) if (slot < stopAt) drum(t + slot / 2, bell ? "bell" : "ride", v * lift * (bell ? 0.9 : 1), 0.14);
+      for (const [slot, v] of o.cascara[side]) if (slot < stopAt) drum(t + slot / 2, bell ? (o.bellSound ?? "bell") : "ride", v * lift * (bell ? 0.9 : 1), 0.14);
       const hand = straight || head ? "clave" : handBook.grooveFor(bar.chorus, bar.label, () => (random() < 0.55 ? "clave" : "conga"));
       if (hand === "clave") for (const slot of o.clave[side]) if (slot < stopAt) drum(t + slot / 2, "rim", 0.5 * lift);
       if (hand === "conga") for (const [slot, sound, v] of o.conga) if (slot < stopAt) drum(t + slot / 2, sound, v * lift);

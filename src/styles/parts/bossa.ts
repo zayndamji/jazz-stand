@@ -462,6 +462,8 @@ export interface BossaDrumsOptions {
   kick: { beat: number; velocity: number }[];
   /** The cross-stick's beats. */
   rim: number[];
+  /** A shaker on every sixteenth, velocity per sixteenth of the bar (a samba's ganzá); none unless given. */
+  shaker?: number[];
 }
 
 /**
@@ -499,6 +501,7 @@ export function bossaDrums(o: BossaDrumsOptions): Part {
       const kickAt = (beat: number) => barBass.some((e) => Math.abs(e.time - (t + beat)) < 0.1 && e.duration > 0.42);
       for (const k of o.kick) if (!(bigFill && k.beat >= 3) && kickAt(k.beat)) drum(t + k.beat, "kick", k.velocity * lift * Math.sqrt(bassGain));
       if (!sparse || solo) for (const beat of o.rim) if (beat < (bigFill ? 3 : fill ? 3.5 : 4)) drum(t + beat, "rim", 0.5 * lift);
+      if (o.shaker) o.shaker.forEach((v, k) => v && k / 4 < hatEnd / 2 && drum(t + k / 4, "shaker", v * lift * hatLevel, 0.08));
       if (i > 0 && prev && marksSection(prev, bar) && (isFormEnd(prev, bar) || (!straight && random() < (solo ? 0.5 : 0.35)))) drum(t, "crash", isFormEnd(prev, bar) ? 0.6 : 0.46, 0.05);
       if (bigFill) {
         const sounds: DrumSound[] = straight || random() < 0.5 ? ["snare", "snare", "tomHigh", "tomLow"] : ["rim", "snare", "snare", "tomLow"];

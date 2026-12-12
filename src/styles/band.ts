@@ -9,6 +9,7 @@ export type PocketName = keyof typeof POCKETS;
 /** Which timing pocket each drum plays in, unless a style names its own: cymbals with the ride, skins with the snare, toms and crash as fills. */
 export const DRUM_POCKETS: Record<DrumSound, PocketName> = {
   ride: "ride", bell: "ride", hat: "hat", pedal: "pedal", kick: "kick", snare: "snare", rim: "snare", tomHigh: "fill", tomLow: "fill", crash: "fill", brush: "snare", brushTap: "snare",
+  conga: "snare", congaLow: "snare", congaSlap: "snare", shaker: "hat", cowbell: "ride", guiro: "hat", claves: "snare",
 };
 
 export interface BandOptions {

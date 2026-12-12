@@ -5,8 +5,14 @@ import type { TimelineBar } from "../engine/timeline";
  * "guide" the guide-tone line the piano can play (`src/engine/guide.ts`).
  */
 export type Track = "bass" | "piano" | "guitar" | "drums" | "melody" | "left" | "guide";
-/** "bell" is the ride cymbal's bell. "brush" is a sweep across the snare, "brushTap" a brush stroke on it; both are synthesized. */
-export type DrumSound = "kick" | "rim" | "hat" | "pedal" | "ride" | "bell" | "snare" | "tomHigh" | "tomLow" | "crash" | "brush" | "brushTap";
+/**
+ * "bell" is the ride cymbal's bell. "brush" is a sweep across the snare, "brushTap" a brush stroke on it; both are synthesized.
+ * The hand percussion: "conga" an open tone on the conga, "congaLow" on the tumba, "congaSlap" a slap, "shaker", "cowbell",
+ * "guiro" (a short scrape) and "claves".
+ */
+export type DrumSound =
+  | "kick" | "rim" | "hat" | "pedal" | "ride" | "bell" | "snare" | "tomHigh" | "tomLow" | "crash" | "brush" | "brushTap"
+  | "conga" | "congaLow" | "congaSlap" | "shaker" | "cowbell" | "guiro" | "claves";
 
 /** One note or drum hit, timed in beats from the start of playback. */
 export interface NoteEvent {

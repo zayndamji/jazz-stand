@@ -6,8 +6,9 @@ import { patternBass, patternComp, patternDrums, type BassFigure, type DrumGroov
 
 /**
  * Cha-cha-chá, straight eighths at a medium tempo: the bass on 1, the and of 2 and 3, with the "cha-cha" on 4 and
- * its and leading into the next bar; the piano on a guajeo of offbeats; the cowbell (the ride's bell) on the beats,
- * the cross-stick on 4 and its and, the kick on 1 and 3. Not measured against a record yet.
+ * its and leading into the next bar; the piano on a guajeo of offbeats; the cowbell on the beats, the guiro's
+ * long-short-short, the congas' tumbao (a slap on 2, open tones on 4 and its and), the kick on 1 and 3. Not
+ * measured against a record yet.
  */
 
 const BASS: BassFigure[] = [
@@ -24,9 +25,11 @@ const GUAJEO: Groove[] = [
 const groove: DrumGroove = {
   weight: 1,
   lines: {
-    bell: [[0.52, 0, 0.46, 0, 0.52, 0, 0.46, 0]],
-    hat: [[0.36, 0, 0.3, 0.28, 0.36, 0, 0.3, 0.28]],
-    rim: [[0, 0, 0, 0, 0, 0, 0.48, 0.44]],
+    cowbell: [[0.5, 0, 0.42, 0, 0.5, 0, 0.42, 0]],
+    guiro: [[0.5, 0, 0.36, 0.36, 0.5, 0, 0.36, 0.36]],
+    congaSlap: [[0, 0, 0.5, 0, 0, 0, 0, 0]],
+    conga: [[0, 0, 0, 0, 0, 0, 0.52, 0.48], [0, 0, 0, 0, 0, 0, 0.52, 0]],
+    congaLow: [[0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0.5]],
     kick: [[0.55, 0, 0, 0, 0.5, 0, 0, 0]],
   },
 };
@@ -47,6 +50,6 @@ export const chaCha = partStyle({
   parts: [
     patternBass({ figures: BASS, home: 36 }),
     patternComp({ grooves: GUAJEO, voicing: "open", register: 3, legato: 0.6, push: true }),
-    patternDrums({ head: [groove], fills: FILLS, breathe: ["hat"] }),
+    patternDrums({ head: [groove], fills: FILLS, breathe: ["guiro"] }),
   ],
 });
