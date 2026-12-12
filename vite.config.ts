@@ -44,5 +44,6 @@ export default defineConfig({
   // Agent worktrees live in .claude/worktrees: their tests are theirs to run, and a file
   // written there (an index.html) must not reload the page. Nor must a saved recording.
   server: { watch: { ignored: ["**/.claude/worktrees/**", "**/tunes/*/analysis/**"] } },
-  test: { exclude: [...configDefaults.exclude, ".claude/**"] },
+  // Some style tests play long takes over many seeds (2 s alone), slower under a full parallel run.
+  test: { exclude: [...configDefaults.exclude, ".claude/**"], testTimeout: 15000 },
 });
