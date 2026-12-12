@@ -34,3 +34,20 @@ export function swung(options: SwungOptions = {}) {
     };
   };
 }
+
+/**
+ * A bar in straight eighths: its shape, the drum level and the clock, as `swung` but with no swing to draw
+ * (`sw` is 0.5). Draws the shapes once a run, then the clock each bar.
+ */
+export function straightEighths() {
+  return (run: Run) => {
+    const { kit, music, straight } = run;
+    const shapes = straight ? steadyBars(music) : shapeBars(music, kit.random, true);
+    return (bar: TimelineBar, i: number): Moment => {
+      const { intensity: lift, plan, inPhrase, phraseEnd, shout } = shapes[i];
+      kit.drumLevel = drumGain(bar, plan);
+      kit.clock.bar();
+      return { bar, i, t: bar.startBeat, next: music[i + 1], prev: music[i - 1], lift, plan, inPhrase, phraseEnd, shout, solo: plan.role === "solo" || plan.role === "peak", sw: 0.5 };
+    };
+  };
+}

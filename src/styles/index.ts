@@ -2,7 +2,7 @@ import { ballad } from "./ballad";
 import { bossa } from "./bossa";
 import { five } from "./recipes/five";
 import { latin } from "./latin";
-import { latinWaltz } from "./latin-waltz";
+import { latinWaltz } from "./recipes/latin-waltz";
 import { swing } from "./swing";
 import { waltz } from "./waltz";
 import type { Chart } from "../chart/types";

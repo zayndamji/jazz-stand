@@ -61,6 +61,8 @@ export interface Moment {
   solo: boolean;
   /** The bar's swing ratio (0.5 straight). */
   sw: number;
+  /** Set by a part to end the bar there: the parts after it don't play (a bar with nothing to play). */
+  stop?: boolean;
   /** Where this bar's bass notes start in the event list (set by the bass part when it starts the bar). */
   bassFrom?: number;
   /** What a part tells the parts after it in this bar (the bass's figure for the kick, the bass under each beat for the piano). */
@@ -111,7 +113,10 @@ export function partStyle(def: PartStyle): Style {
       kit.music.forEach((bar, i) => {
         const m = momentOf(bar, i);
         if (bar.final && ending) return ending(m);
-        for (const play of players) play(m);
+        for (const play of players) {
+          play(m);
+          if (m.stop) break;
+        }
       });
       return def.finish ? def.finish(run) : keepInRange(kit.events).sort((a, b) => a.time - b.time);
     },

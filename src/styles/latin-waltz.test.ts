@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { waltzForm } from "../fixtures";
 import { buildSchedule } from "../engine/schedule";
 import type { Chart } from "../chart/types";
-import { latinWaltz, pairOf } from "./latin-waltz";
+import { latinWaltz, pairOf } from "./recipes/latin-waltz";
 
 const chart: Chart = { ...waltzForm, style: "latin-waltz", tempo: 133 };
 const base = { countIn: false, transpose: 0 } as const;
