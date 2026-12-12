@@ -85,6 +85,8 @@ export interface PartStyle {
   mix?: Partial<Record<Track, number>>;
   /** How the band is set up (band.ts). */
   setup?: BandOptions;
+  /** "electric" plays the bass part on the electric bass (funk, rock); the upright unless given. */
+  bass?: "electric";
   /** The shared state's starting values (the bass's home note). */
   state?: Partial<BandState>;
   /** Made once per run: works out each bar's `Moment` (and does the style's per-bar bookkeeping, the clock and the drum level). */
@@ -154,6 +156,7 @@ export function partStyle(def: PartStyle): Style {
         }
       });
       const notes = def.finish ? def.finish(run) : keepInRange(kit.events).sort((a, b) => a.time - b.time);
+      if (def.bass === "electric") for (const e of notes) if (e.track === "bass") e.sound = "electric";
       return feel?.drums === "brushes" ? withBrushes(notes) : notes;
     },
   };

@@ -106,7 +106,7 @@ const RESTRIKE_LEVEL = 0.8;
 /** Seconds the band fades over at the end of the song (a user's stop keeps `FADE`). How long it rings first: `ringSeconds` in schedule.ts. */
 export const END_FADE = 1.5;
 
-export const SPRITES: SpriteName[] = ["piano", "bass", "guitar", "drums"];
+export const SPRITES: SpriteName[] = ["piano", "bass", "ebass", "guitar", "drums"];
 /** The room's reverb: seconds of decay and of pre-delay (`roomImpulse`). */
 const ROOM = { decay: 1.4, preDelay: 0.01 };
 
@@ -126,11 +126,13 @@ export function swappedIn(schedule: Schedule, at: number): Schedule {
   return restruck.length ? { ...schedule, events: [...schedule.events, ...restruck].sort((a, b) => a.time - b.time) } : schedule;
 }
 
-export type SpriteName = "piano" | "bass" | "guitar" | "drums";
+export type SpriteName = "piano" | "bass" | "ebass" | "guitar" | "drums";
 
 /** The band's instruments on their channels: one sampler per pitched track, the drum kit and the click. */
 export interface Voices {
   samplers: Record<Exclude<Track, "drums">, SpriteSampler>;
+  /** The electric bass, on the bass channel, for notes marked `sound: "electric"`. */
+  electric: SpriteSampler;
   drums: DrumKit;
   click: Click;
 }
@@ -165,7 +167,7 @@ export function buildDesk(level: number, impulse: Tone.ToneAudioBuffer): { maste
 
 /** The instruments, on the sample files, in the current Tone context, each into its channel. */
 export function buildVoices(files: Record<SpriteName, Tone.ToneAudioBuffer>, channels: Record<Mixable, Tone.Channel>): Voices {
-  const { piano, bass, guitar, drums } = files;
+  const { piano, bass, ebass, guitar, drums } = files;
   const keys = (release: number, low: number, high: number) => new SpriteSampler({ buffer: piano, regions: sprites.piano.regions, release, brightness: { low, high } });
   // A small treble lift for presence; each pluck is darker the softer it is (1.8 to 8 kHz by velocity),
   // as a nylon string played softly is, since the samples have one loudness.
@@ -184,6 +186,7 @@ export function buildVoices(files: Record<SpriteName, Tone.ToneAudioBuffer>, cha
       bass: new SpriteSampler({ buffer: bass, regions: sprites.bass.regions, release: 0.25 }).connect(channels.bass),
       guitar: new SpriteSampler({ buffer: guitar, regions: sprites.guitar.regions, release: 0.12, brightness: { low: 1800, high: 8000 } }).connect(guitarTone),
     },
+    electric: new SpriteSampler({ buffer: ebass, regions: sprites.ebass.regions, release: 0.12 }).connect(channels.bass),
     drums: kit,
     click: new Click().connect(channels.metronome),
   };
@@ -203,7 +206,7 @@ export function strike(voices: Voices, e: NoteEvent, time: number, duration: num
     return;
   }
   if (!e.notes) return;
-  const instrument = voices.samplers[e.track];
+  const instrument = e.sound === "electric" && e.track === "bass" ? voices.electric : voices.samplers[e.track];
   e.notes.forEach((n, i) => {
     // Guitar strum: low string first, a few milliseconds apart, on top of any chord offsets.
     const strum = e.track === "guitar" ? (e.offsets ? 0 : i * 0.008) : 0;
@@ -716,7 +719,7 @@ export class Player {
   /** Fade out whatever is sounding (or about to) at `at`, over `fade` seconds: quickly but not as a click, unless the song is ending. */
   private releaseAll(fade = FADE, at?: number) {
     if (!this.voices) return;
-    for (const sampler of Object.values(this.voices.samplers)) sampler.releaseAll(fade, at);
+    for (const sampler of [...Object.values(this.voices.samplers), this.voices.electric]) sampler.releaseAll(fade, at);
     this.voices.drums.stopAll(fade, at);
   }
 

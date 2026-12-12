@@ -11,12 +11,12 @@ const { latinForm } = await import("../fixtures");
 describe("Player.preload", () => {
   beforeEach(() => loadSprite.mockReset());
 
-  it("fetches the four sample files once, however often it's called", async () => {
+  it("fetches the five sample files once, however often it's called", async () => {
     loadSprite.mockResolvedValue({});
     const p = new Player();
     await Promise.all([p.preload(), p.preload()]);
     await p.preload();
-    expect(loadSprite).toHaveBeenCalledTimes(4);
+    expect(loadSprite).toHaveBeenCalledTimes(5);
     const files = loadSprite.mock.calls.map(([url]) => url as string);
     for (const name of ["piano", "bass", "guitar", "drums"]) expect(files.some((f) => f.includes(name))).toBe(true);
   });
@@ -26,7 +26,7 @@ describe("Player.preload", () => {
     const p = new Player();
     await expect(p.preload()).rejects.toThrow("offline");
     await p.preload();
-    expect(loadSprite).toHaveBeenCalledTimes(8);
+    expect(loadSprite).toHaveBeenCalledTimes(10);
   });
 });
 

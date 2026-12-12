@@ -45,6 +45,7 @@ export const rock = partStyle({
   name: "Rock",
   band: ["bass", "piano", "drums"],
   mix: { bass: 8, piano: 1, drums: 6 },
+  bass: "electric",
   moment: straightEighths(),
   ending: chordsOnBeats(),
   parts: [

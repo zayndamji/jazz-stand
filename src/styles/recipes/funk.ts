@@ -62,6 +62,7 @@ export const funk = partStyle({
   name: "Funk",
   band: ["bass", "piano", "drums"],
   mix: { bass: 9, piano: 0.5, drums: 6 },
+  bass: "electric",
   moment: straightEighths(),
   ending: chordsOnBeats(),
   parts: [

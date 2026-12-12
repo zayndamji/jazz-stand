@@ -35,6 +35,8 @@ export interface NoteEvent {
   gain?: number;
   /** Which drum for the drums track. */
   drum?: DrumSound;
+  /** An electric bass in place of the upright, on the bass track (a style's `bass: "electric"`). */
+  sound?: "electric";
 }
 
 /** How the band should play beyond the chords, set per playback. */
