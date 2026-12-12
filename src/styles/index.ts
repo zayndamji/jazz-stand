@@ -1,4 +1,4 @@
-import { ballad } from "./ballad";
+import { ballad } from "./recipes/ballad";
 import { bossa } from "./bossa";
 import { five } from "./recipes/five";
 import { latin } from "./latin";

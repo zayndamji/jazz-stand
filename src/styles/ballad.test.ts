@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Chart } from "../chart/types";
 import { balladForm } from "../fixtures";
 import { buildSchedule } from "../engine/schedule";
-import { BASS_RELEASE, PIANO_RELEASE, ballad } from "./ballad";
+import { BASS_RELEASE, PIANO_RELEASE, ballad } from "./recipes/ballad";
 
 const chart = balladForm;
 const schedule = buildSchedule(chart, ballad, { choruses: 2, countIn: false, transpose: 0 });
