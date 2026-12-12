@@ -4,7 +4,7 @@ import { bossaForm, latinForm, swingForm } from "../fixtures";
 import { bandFor, buildSchedule, type Schedule } from "../engine/schedule";
 import type { TimelineBar } from "../engine/timeline";
 import { STYLES } from ".";
-import { CASCARA, CLAVE, claveSide, latin } from "./latin";
+import { CASCARA, CLAVE, claveSide, latin } from "./recipes/latin";
 import { isFormEnd } from "./context";
 import type { NoteEvent } from "./types";
 

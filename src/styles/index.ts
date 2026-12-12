@@ -1,7 +1,7 @@
 import { ballad } from "./recipes/ballad";
 import { bossa } from "./bossa";
 import { five } from "./recipes/five";
-import { latin } from "./latin";
+import { latin } from "./recipes/latin";
 import { latinWaltz } from "./recipes/latin-waltz";
 import { swing } from "./swing";
 import { waltz } from "./waltz";
