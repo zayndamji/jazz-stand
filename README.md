@@ -45,18 +45,21 @@ Each tune is a folder in `tunes/<id>/` (gitignored). The folder name is the tune
   "tempo": 120,
   "beatsPerBar": 4,
   "style": "swing",
-  "intro": { "label": "Intro", "bars": ["Gm7 C7", "Gm7 C7"] },
   "form": [{ "label": "A", "bars": ["F7", "Bb7", "F7", "Cm7 F7", "Bb7", "Bdim7", "F7", "D7", "Gm7", "C7", "F7 D7", "Gm7 C7"] }],
-  "ending": [{ "label": "End", "bars": ["F6"] }]
+  "arrangement": {
+    "intro": { "label": "Intro", "bars": ["Gm7 C7", "Gm7 C7"] },
+    "ending": [{ "label": "End", "bars": ["F6"] }]
+  }
 }
 ```
 
 - Bars: chords split the bar evenly (`"Em7/A A7"`), a `/` holds the chord for a beat (`"Am7 / / Fmaj7"` changes on beat 4), and `"%"` repeats the last bar. A bar of another length starts with its meter: `"2/4 G7"` is two beats in a 4/4 tune (a record's extra half bar). The band plays the start of its usual bar there, and the chart marks it; in a typed head, start that bar's line with `2/4` too.
 - Chord symbols take the usual spellings: `Bø7`, `C°7`, `C-^7`, `G7(b9,b13)`, `G7alt`, `D7sus2`.
-- Sections: a section can name its own style, for tunes that change feel (`{ "label": "B", "style": "swing", "bars": [...] }` in a Latin tune), `"break": true` stops the band for a solo break, and `"play"` keeps a section to the head choruses (`"head"`), the solos (`"solos"`), the first chorus (`"first"`, an interlude into the solos) or the last (`"last"`, an out-head played differently from the in-head). At the top level, `"soloStyle"` plays the solo choruses in another style and `"soloOrder"` reorders their sections.
+- Form and arrangement: `form` holds only the tune's changes, as the iReal or Real Book chart prints them. Everything the band adds goes in `arrangement`: `intro`, `ending`, `solos` (what the solo choruses play: form sections by index, or a vamp of their own), `afterHead` (an interlude played once before the solos), `outHead` (a head played differently on the way out), `styles` (a section's own style by label, `{ "B": "swing" }` for a swing bridge in a Latin tune) and `soloStyle`. A section with `"break": true` stops the band for a solo break.
+- Feel: `"feel": { "comp": "sparse", "density": 0.8, "swing": 0.62, "drums": "brushes", "twoFeel": true, "pedal": "E" }` shapes how the band plays in any style. `comp` is sparse, busy or blues comping, `density` 0.5 to 1.5 how busy the band plays, `swing` where the offbeat eighth falls (0.5 straight), `drums` sticks or brushes.
 - Key: store every tune in its original concert key (a B♭ part in D is a tune in C). Write minor keys with an `m` (`"Em"`).
 - Lead sheet: save `tunes/<id>/head.musicxml` from MuseScore, or type the melody as `head.txt` and run `scripts/musictoolkit text-to-musicxml tunes/<id>/head.txt` (the format is in its `--help`).
-- `npm test` checks every chart's chords and style. The full shape, with optional fields such as `twoFeel`, `band`, `comp` and `mix`, is `Chart` in [`src/chart/types.ts`](src/chart/types.ts).
+- `npm test` checks every chart's chords and style. The full shape is `ChartFile` in [`src/chart/arrangement.ts`](src/chart/arrangement.ts), with the optional fields (`band`, `mix`, `trade`) of `Chart` in [`src/chart/types.ts`](src/chart/types.ts). Charts written the older way, with `intro`, `ending` and `play` marks on form sections, still load.
 
 ### Adding a solo transcription
 
