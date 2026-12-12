@@ -158,6 +158,8 @@ export interface ClavePianoOptions {
   adds: { slot: number; weight: number }[];
   /** A montuno's level under the comping's, so it stays behind the soloist. */
   montunoLevel: number;
+  /** How often a montuno is picked against a comping figure, in the head, the solos and the peak (0.12, 0.2, 0.5). */
+  montuno?: { head: number; solo: number; peak: number };
 }
 
 /**
@@ -184,7 +186,7 @@ export function clavePiano(o: ClavePianoOptions): Part {
         : intro
           ? o.grooves[o.intro]
           : pianoBook.grooveFor(bar.chorus, bar.label, (avoid) =>
-              weighted(o.grooves.map((f) => ({ weight: f.weight * (f.montuno ? (plan.role === "peak" ? 0.5 : solo ? 0.2 : 0.12) : 1) * plan.density ** (f.montuno ? 2 : 0), value: f })), random, avoid),
+              weighted(o.grooves.map((f) => ({ weight: f.weight * (f.montuno ? (plan.role === "peak" ? (o.montuno?.peak ?? 0.5) : solo ? (o.montuno?.solo ?? 0.2) : (o.montuno?.head ?? 0.12)) : 1) * plan.density ** (f.montuno ? 2 : 0), value: f })), random, avoid),
             );
       const settled = straight || head;
       const chances = straight ? { first: 0, middle: 0, last: 0 } : settled ? { first: 0.04, middle: 0.1, last: 0.25 } : { first: 0.06, middle: 0.18, last: 0.35 };
@@ -235,6 +237,8 @@ export interface ClaveDrumsOptions {
   conga: [number, DrumSound, number][];
   /** The kick with the bass. */
   kick: [number, number][];
+  /** The pattern on the bell in every chorus (a mambo's cowbell), not the ride in the heads. */
+  bellAlways?: boolean;
 }
 
 /** Whether a solo chorus plays the cáscara on the bell (most do), the same through the chorus. */
@@ -260,7 +264,7 @@ export function claveDrums(o: ClaveDrumsOptions): Part {
       const fill = (marksSection(bar, next) || switching) && !next?.final && (formEnd || switching || (!straight && random() < (shout ? 0.9 : solo ? 0.6 : 0.45)));
       const bigFill = formEnd && (straight || random() < 0.6) ? (random() < 0.5 ? "two" : "one") : null;
       const stopAt = bigFill === "two" ? 4 : bigFill === "one" ? 6 : fill ? 7 : 8;
-      const bell = !straight && (plan.role === "peak" || (solo && bellFor(bar.chorus)));
+      const bell = o.bellAlways || (!straight && (plan.role === "peak" || (solo && bellFor(bar.chorus))));
       for (const [slot, v] of o.cascara[side]) if (slot < stopAt) drum(t + slot / 2, bell ? "bell" : "ride", v * lift * (bell ? 0.9 : 1), 0.14);
       const hand = straight || head ? "clave" : handBook.grooveFor(bar.chorus, bar.label, () => (random() < 0.55 ? "clave" : "conga"));
       if (hand === "clave") for (const slot of o.clave[side]) if (slot < stopAt) drum(t + slot / 2, "rim", 0.5 * lift);

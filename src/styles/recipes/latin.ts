@@ -49,14 +49,14 @@ export const CASCARA: [number, number][][] = [
 ];
 
 /** The conga's tumbao on the kit's left hand: a slap on 2 (cross-stick), open tones on 4 and its and (low tom). */
-const CONGA: [number, DrumSound, number][] = [
+export const CONGA: [number, DrumSound, number][] = [
   [2, "rim", 0.46],
   [6, "tomLow", 0.4],
   [7, "tomLow", 0.36],
 ];
 
 /** Kick with the bass's tumbao: the and of 2 and 4. */
-const KICK: [number, number][] = [
+export const KICK: [number, number][] = [
   [3, 0.48],
   [6, 0.44],
 ];
@@ -68,19 +68,19 @@ const g = (id: string, weight: number, a: CompHit[], b: CompHit[], montuno = fal
  * comping figures hold their chords; a montuno's notes are short and alternate an octave and a chord.
  * The first montuno is the straight feel's, the anticipations the intro's.
  */
-const PIANO_GROOVES = [
+export const PIANO_GROOVES = [
   g("montuno", 1, [[1, 0.4, 0.46], [3, 0.4, 0.44], [4, 0.4, 0.48], [6, 0.4, 0.44]], [[0, 0.4, 0.48], [2, 0.4, 0.44], [3, 0.4, 0.46], [5, 0.4, 0.44], [7, 0.45, 0.48]], true),
   g("offbeats", 0.75, [[1, 0.4, 0.46], [3, 0.4, 0.46], [5, 0.4, 0.44], [7, 0.4, 0.46]], [[1, 0.4, 0.46], [2, 0.4, 0.44], [4, 0.4, 0.46], [5, 0.4, 0.44], [7, 0.45, 0.48]], true),
   g("anticipate", 1, [[0, 0.5, 0.44], [3, 1.2, 0.46]], [[3, 0.9, 0.44], [7, 1.2, 0.46]]),
   g("clave", 0.9, [[2, 0.5, 0.44], [4, 0.9, 0.46]], [[0, 0.6, 0.46], [3, 0.6, 0.44], [6, 1.2, 0.46]]),
   g("push", 0.6, [[1, 0.6, 0.44], [4, 1.2, 0.46]], [[3, 0.6, 0.44], [7, 1.4, 0.46]]),
 ];
-const INTRO_GROOVE = 2;
+export const INTRO_GROOVE = 2;
 /** A montuno's eighths sit under the comping's level, so the figure stays behind the soloist. */
-const MONTUNO_LEVEL = 0.82;
+export const MONTUNO_LEVEL = 0.82;
 
 /** Where a varied comping bar may add a hit: the ands most. */
-const ADDS = [1, 2, 3, 4, 5, 6, 7].map((slot) => ({ slot, weight: slot % 2 ? 1 : 0.6 }));
+export const ADDS = [1, 2, 3, 4, 5, 6, 7].map((slot) => ({ slot, weight: slot % 2 ? 1 : 0.6 }));
 
 export const latin = partStyle({
   id: "latin",

@@ -38,17 +38,17 @@ export { otherPc, overGuitar, placeBass } from "../parts/bossa";
  */
 
 /** Cross-stick on 2 and 4: the records' rim lands there, not on a clave. */
-const RIM = [1, 3];
+export const RIM = [1, 3];
 
 /** Added to the hats' offbeat eighths: on the records the ands sit nearly level with the beats. */
-const ANDS = 0.1;
+export const ANDS = 0.1;
 
 
 /**
  * Guitar figures, two bars each. The first follows the reference track; a section keeps one
  * through the chorus (`pick`), so the guitar's rhythm is steady and choruses still differ.
  */
-const GUITAR_FIGURES: GuitarFigure[] = [
+export const GUITAR_FIGURES: GuitarFigure[] = [
   {
     weight: 0.35,
     bars: [
@@ -79,19 +79,19 @@ const GUITAR_FIGURES: GuitarFigure[] = [
     ],
   },
 ];
-const SPARSE = 2; // the figure for the intro
+export const SPARSE = 2; // the figure for the intro
 
 /** Chance that guitar and piano push a chord change to the and of 4, by the bar's place in the phrase: into a new phrase most. */
-const PUSH = [0.12, 0.25, 0.12, 0.6];
+export const PUSH = [0.12, 0.25, 0.12, 0.6];
 
 /** Hi-hat velocity on each eighth: 2 and 4 strongest, offbeats soft. Light, like the references. */
-const HAT = [0.46, 0.28, 0.6, 0.3, 0.48, 0.34, 0.6, 0.28];
+export const HAT = [0.46, 0.28, 0.6, 0.3, 0.48, 0.34, 0.6, 0.28];
 
 /**
  * Two-bar hi-hat figures (velocity per eighth, 0 leaves it out). The references alternate
  * figures like these every two bars rather than repeating one bar all through.
  */
-const HAT_FIGURES: HatFigure[] = [
+export const HAT_FIGURES: HatFigure[] = [
   { weight: 0.4, bars: [HAT, HAT] },
   { weight: 0.2, bars: [HAT, [0.46, 0.28, 0.6, 0.42, 0.48, 0.3, 0.6, 0.42]] }, // the ands of 2 and 4 lifted in bar 2
   { weight: 0.15, bars: [[0.5, 0.22, 0.56, 0.24, 0.5, 0.22, 0.56, 0.24], [0.5, 0.22, 0.56, 0.24, 0.5, 0.26, 0.56, 0.3]] }, // on the beat, offbeats very soft
@@ -116,19 +116,19 @@ const HAT_FIGURES: HatFigure[] = [
  * bassist plays "both" and varies one bar in three or four, never the same variation two bars running
  * (a figure held for a section, the half notes most, read as static: Blue Bossa's novelty fell to 0.40).
  */
-const BASS_FIGURES: BassFigures = {
+export const BASS_FIGURES: BassFigures = {
   both: { pickups: [true, true], strike3: true },
   tie: { pickups: [true, true], strike3: false },
   open: { pickups: [true, false], strike3: true },
   half: { pickups: [false, false], strike3: true },
 };
-const BASS_VARIATIONS: { weight: number; value: BassFigure }[] = [
+export const BASS_VARIATIONS: { weight: number; value: BassFigure }[] = [
   { weight: 0.45, value: "tie" },
   { weight: 0.35, value: "open" },
   { weight: 0.2, value: "half" },
 ];
 
-const KICK = [
+export const KICK = [
   { beat: 0, velocity: 0.6 },
   { beat: 1.5, velocity: 0.42 },
   { beat: 2, velocity: 0.55 },
@@ -146,7 +146,7 @@ const g = (id: string, weight: number, a: CompHit[], b: CompHit[]): Groove => ({
  * Both bars of a groove share a place (the busiest eighth is in 53 to 71% of the references' bars).
  * The first is the straight feel's; the second, held, the intro's.
  */
-const PIANO_GROOVES: Groove[] = [
+export const PIANO_GROOVES: Groove[] = [
   g("home", 0.25, [[0, 0.9, 0.46], [5, 0.8, 0.42]], [[2, 0.8, 0.44], [5, 0.7, 0.42]]),
   g("long", 0.12, [[0, 2.4, 0.44]], [[3, 1.6, 0.42]]),
   g("answer", 0.25, [[1, 0.6, 0.44], [4, 0.8, 0.44]], [[4, 0.8, 0.46], [6, 0.6, 0.42]]),
@@ -156,7 +156,7 @@ const PIANO_GROOVES: Groove[] = [
 ];
 
 /** Where a varied bar may add a hit (the and of 4 is the push's). */
-const ADDS = [1, 2, 3, 4, 5, 6].map((slot) => ({ slot, weight: slot === 4 ? 1 : slot === 1 || slot === 3 ? 0.9 : 0.7 }));
+export const ADDS = [1, 2, 3, 4, 5, 6].map((slot) => ({ slot, weight: slot === 4 ? 1 : slot === 1 || slot === 3 ? 0.9 : 0.7 }));
 
 export const bossa = partStyle({
   id: "bossa",

@@ -98,7 +98,8 @@ function harmony(run: Run) {
  * A swing bar: its shape (kept in the state for the parts), the drum level, the clock, the swing ratio (harder as
  * the solos build, half as much up tempo), and whether the bar plays in two ().
  */
-export function swingMoment(curve: [number, number][]) {
+export function swingMoment(curve: [number, number][], options: { range?: [number, number]; depth?: number } = {}) {
+  const [low, high] = options.range ?? [0.55, 0.75];
   return (run: Run) => {
     const { kit, music, straight, feel, state } = run;
     const shapes = straight ? steadyBars(music) : shapeBars(music, kit.random, true);
@@ -111,7 +112,7 @@ export function swingMoment(curve: [number, number][]) {
       const { intensity: lift, phraseEnd, plan, shout, inPhrase } = shapes[i];
       kit.drumLevel = drumGain(bar, plan);
       kit.clock.bar();
-      const sw = straight ? base : Math.min(0.75, Math.max(0.55, base + plan.swing * (fast ? 0.5 : 1) + gauss(kit.random) * 0.006));
+      const sw = straight ? base : Math.min(high, Math.max(low, base + plan.swing * (fast ? 0.5 : 1) * (options.depth ?? 1) + gauss(kit.random) * 0.006));
       return { bar, i, t: bar.startBeat, next: music[i + 1], prev: music[i - 1], lift, plan, inPhrase, phraseEnd, shout, solo: plan.role === "solo" || plan.role === "peak", sw, inTwo: twoAt(i) };
     };
   };

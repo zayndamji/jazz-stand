@@ -62,7 +62,7 @@ const g = (id: string, weight: number, a: CompHit[], b: CompHit[]): Groove => ({
  * and. A chord rings until about the next hit (`holdLength`) unless it is written as a stab (0.3,
  * the short half of a short-long figure). Slot 7 (the and of 4) anticipates the next chord.
  */
-const GROOVES: Groove[] = [
+export const GROOVES: Groove[] = [
   g("ands", 0.18, [[3, 0.3, 0.5], [7, 0.5, 0.52]], [[3, 0.3, 0.5], [6, 0.45, 0.48]]),
   g("charleston", 0.16, [[0, 0.3, 0.5], [3, 0.6, 0.48]], [[0, 0.3, 0.5], [3, 0.4, 0.48], [7, 0.5, 0.5]]),
   g("two-four", 0.16, [[2, 0.45, 0.5], [6, 0.3, 0.5]], [[2, 0.45, 0.5], [5, 0.4, 0.48]]),
@@ -74,7 +74,7 @@ const GROOVES: Groove[] = [
 ];
 
 /** Up-tempo grooves: fewer, longer hits, and bars left empty for the soloist. */
-const GROOVES_FAST: Groove[] = [
+export const GROOVES_FAST: Groove[] = [
   g("held", 0.3, [[0, 1.6, 0.5]], [[3, 1.4, 0.48]]),
   g("pushed", 0.25, [[3, 1.4, 0.48]], []),
   g("one-and", 0.25, [[0, 0.5, 0.45], [5, 1.0, 0.45]], [[1, 0.9, 0.45]]),
@@ -86,7 +86,7 @@ const GROOVES_FAST: Groove[] = [
  * comp (4 a bar on the real-player Autumn Leaves track, mostly on 2, 3 and 4): pushes on the ands,
  * the and of 4 anticipating the next chord more often, and one lighter bar in each pair.
  */
-const GROOVES_BUSY: Groove[] = [
+export const GROOVES_BUSY: Groove[] = [
   g("ands", 0.2, [[2, 0.35, 0.48], [3, 0.3, 0.44], [6, 0.35, 0.48], [7, 0.6, 0.5]], [[2, 0.35, 0.48], [3, 0.3, 0.44], [6, 0.4, 0.48]]),
   g("quarters", 0.2, [[0, 0.35, 0.46], [2, 0.35, 0.48], [4, 0.35, 0.44], [6, 0.35, 0.48]], [[2, 0.35, 0.48], [4, 0.3, 0.44], [5, 0.3, 0.46], [6, 0.35, 0.48]]),
   g("charleston", 0.18, [[0, 0.5, 0.47], [3, 0.3, 0.46], [4, 0.3, 0.43], [7, 0.6, 0.5]], [[0, 0.35, 0.46], [2, 0.3, 0.46], [3, 0.3, 0.44], [5, 0.35, 0.46]]),
@@ -95,18 +95,18 @@ const GROOVES_BUSY: Groove[] = [
 ];
 
 /** Two-feel grooves: sparse and on the beat more often, under a melody. */
-const GROOVES_TWO: Groove[] = [
+export const GROOVES_TWO: Groove[] = [
   g("held", 0.4, [[0, 1.5, 0.45]], [[0, 0.8, 0.45], [3, 0.5, 0.4]]),
   g("charleston", 0.35, [[0, 0.8, 0.45], [3, 0.5, 0.4]], [[3, 1.4, 0.45]]),
   g("space", 0.25, [[0, 1.5, 0.45]], []),
 ];
 
 /** Where a varied bar may add a hit: 2, 4 and the ands before them most, as the references comp. */
-const ADDS = [1, 2, 3, 4, 5, 6, 7].map((slot) => ({ slot, weight: slot === 2 || slot === 6 ? 1 : slot === 3 || slot === 4 ? 0.9 : slot === 7 ? 0.6 : 0.55 }));
+export const ADDS = [1, 2, 3, 4, 5, 6, 7].map((slot) => ({ slot, weight: slot === 2 || slot === 6 ? 1 : slot === 3 || slot === 4 ? 0.9 : slot === 7 ? 0.6 : 0.55 }));
 
-const SPANG: RideCell = { id: "spang", hits: [[0, 0, 0.5], [1, 0, 0.62], [1, 1, 0.36], [2, 0, 0.5], [3, 0, 0.62], [3, 1, 0.36]] };
+export const SPANG: RideCell = { id: "spang", hits: [[0, 0, 0.5], [1, 0, 0.62], [1, 1, 0.36], [2, 0, 0.5], [3, 0, 0.62], [3, 1, 0.36]] };
 /** Variations around the home pattern; the full references play 4 to 16 distinct cymbal bars per 32 (context/whole-track-comparison.md). */
-const RIDE: RideCell[] = [
+export const RIDE: RideCell[] = [
   SPANG,
   { id: "quarters", hits: [[0, 0, 0.52], [1, 0, 0.58], [2, 0, 0.52], [3, 0, 0.58]] },
   { id: "skip4", hits: [[0, 0, 0.5], [1, 0, 0.62], [2, 0, 0.5], [3, 0, 0.62], [3, 1, 0.38]] },
@@ -120,11 +120,11 @@ const RIDE: RideCell[] = [
   { id: "push", hits: [[0, 0, 0.5], [1, 0, 0.6], [1, 1, 0.34], [2, 0, 0.5], [3, 0, 0.56], [3, 1, 0.5]] },
 ];
 /** Swung eighths all through: only at the peak. */
-const DOUBLE: RideCell = { id: "double", hits: [0, 1, 2, 3].flatMap((b): [number, 0 | 1, number][] => [[b, 0, b % 2 ? 0.6 : 0.52], [b, 1, 0.36]]) };
+export const DOUBLE: RideCell = { id: "double", hits: [0, 1, 2, 3].flatMap((b): [number, 0 | 1, number][] => [[b, 0, b % 2 ? 0.6 : 0.52], [b, 1, 0.36]]) };
 /** Rings through 3 and leaves beat 4 open: a phrase end without a fill. */
-const LONG: RideCell = { id: "long", hits: [[0, 0, 0.56], [1, 0, 0.6], [1, 1, 0.36], [2, 0, 0.58]] };
+export const LONG: RideCell = { id: "long", hits: [[0, 0, 0.56], [1, 0, 0.6], [1, 1, 0.36], [2, 0, 0.58]] };
 
-const BASS_TOUCH: { weight: number; value: BassTouch }[] = [
+export const BASS_TOUCH: { weight: number; value: BassTouch }[] = [
   { weight: 0.3, value: { length: () => 0.92, lean: [0.08, -0.06, 0.03, -0.05] } }, // legato, on 1
   { weight: 0.2, value: { length: () => 0.55, lean: [0.05, -0.02, 0.04, -0.02] } }, // short, bouncing
   { weight: 0.2, value: { length: (b) => (b % 2 ? 0.5 : 0.95), lean: [-0.02, 0.1, -0.05, 0.1] } }, // long-short, 2 and 4 pulled
@@ -136,7 +136,7 @@ const BASS_TOUCH: { weight: number; value: BassTouch }[] = [
  * Fill vocabulary. `t` is a triplet or (fast) swung-eighth step. Small fills mark
  * four-bar phrases, medium ones section ends, big ones the end of the form.
  */
-function fills(sw: number, fast: boolean) {
+export function fills(sw: number, fast: boolean) {
   const t = fast ? sw : 1 / 3;
   const step = (k: number) => (fast ? Math.floor(k / 2) + (k % 2 ? sw : 0) : k / 3);
   const small: Fill[] = [
@@ -170,7 +170,7 @@ function fills(sw: number, fast: boolean) {
 }
 
 /** Snare (and kick) comping figures over one bar, as [beat, sound, velocity]; `sw` is the swung offbeat. */
-const SNARE_COMP: ((sw: number) => [number, DrumSound, number][])[] = [
+export const SNARE_COMP: ((sw: number) => [number, DrumSound, number][])[] = [
   (sw) => [[1 + sw, "snare", 0.2]],
   (sw) => [[3 + sw, "snare", 0.2]],
   (sw) => [[1 + sw, "snare", 0.16], [3 + sw, "snare", 0.22]],
@@ -182,7 +182,7 @@ const SNARE_COMP: ((sw: number) => [number, DrumSound, number][])[] = [
 ];
 
 /** Level factor for the swing ride and hats (2 dB). */
-const CYMBALS = 10 ** (2 / 20);
+export const CYMBALS = 10 ** (2 / 20);
 
 export const swing = partStyle({
   id: "swing",
