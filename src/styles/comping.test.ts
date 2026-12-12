@@ -6,7 +6,7 @@ import { five } from "./recipes/five";
 import { DAMPER, GrooveBook, grooveBar, vary, type CompHit, type Groove } from "./comping";
 import { seededRandom } from "./random";
 import { swing } from "./swing";
-import { waltz } from "./waltz";
+import { waltz } from "./recipes/waltz";
 import type { Style } from "./types";
 
 const groove: Groove = { id: "test", weight: 1, bars: [[[0, 0.6, 0.5], [3, 0.4, 0.48]], [[2, 0.45, 0.5], [6, 0.45, 0.5]]] };

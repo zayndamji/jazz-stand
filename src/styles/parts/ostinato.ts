@@ -3,7 +3,7 @@ import { BASS_HIGH, BASS_LOW, chordAfter } from "../context";
 import { gauss } from "../feel";
 import type { Part } from "../parts";
 import { landing, nearest, walk } from "../swing";
-import { phrygianLine } from "../waltz";
+import { phrygianLine } from "./waltz";
 
 /** True when a bar holds one chord, or two with the second on `split`: the bars an ostinato or a vamp figure plays over. */
 export const splitBar = (bar: TimelineBar, split: number) => bar.chords.length === 1 || (bar.chords.length === 2 && bar.chords[1].beat === split);

@@ -6,7 +6,7 @@ import { fiveForm, swingForm, waltzForm } from "../fixtures";
 import { loadSettings, tuneKey } from "../pages/settings";
 import { STYLES, playableStyle, playsMeter, stylesFor } from "../styles";
 import { five } from "../styles/recipes/five";
-import { phrygianLine, quartal, waltz } from "../styles/waltz";
+import { phrygianLine, quartal, waltz } from "../styles/recipes/waltz";
 import { buildSchedule, clickLabel, clicksOn, MIN_REPEATS, performanceBeats } from "./schedule";
 import { SWING_RANGE } from "./voicing";
 import { chartBars, itemAtFraction, nextChord, performanceFraction, playOrder, rangeOrder, stepBar } from "./timeline";

@@ -8,7 +8,7 @@ import { drumTalk, pianoTouch } from "../feel";
 import type { Part } from "../parts";
 import { weighted } from "../shape";
 import type { DrumSound } from "../types";
-import { voiceFor } from "../waltz";
+import { voiceFor } from "./waltz";
 
 /**
  * The parts of a straight-eighth 3/4 that lilts two against three over two-bar pairs, as on Yusef Lateef's
