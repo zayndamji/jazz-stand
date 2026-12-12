@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { bossaForm, fiveForm, swingForm, waltzForm } from "../fixtures";
 import { buildSchedule } from "../engine/schedule";
 import { bossa } from "./bossa";
-import { five } from "./five";
+import { five } from "./recipes/five";
 import { DAMPER, GrooveBook, grooveBar, vary, type CompHit, type Groove } from "./comping";
 import { seededRandom } from "./random";
 import { swing } from "./swing";

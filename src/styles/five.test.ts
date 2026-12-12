@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseBar } from "../chart/chords";
 import { fiveForm } from "../fixtures";
 import { buildSchedule, clicksOn } from "../engine/schedule";
-import { five } from "./five";
+import { five } from "./recipes/five";
 
 const s = buildSchedule(fiveForm, five, { choruses: 2, countIn: false, transpose: 0 });
 const inBar = (b: (typeof s.bars)[0], track: string) => s.events.filter((e) => e.track === track && e.time >= b.startBeat - 0.1 && e.time < b.startBeat + 4.9);

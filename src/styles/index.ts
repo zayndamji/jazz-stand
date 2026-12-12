@@ -1,6 +1,6 @@
 import { ballad } from "./ballad";
 import { bossa } from "./bossa";
-import { five } from "./five";
+import { five } from "./recipes/five";
 import { latin } from "./latin";
 import { latinWaltz } from "./latin-waltz";
 import { swing } from "./swing";
