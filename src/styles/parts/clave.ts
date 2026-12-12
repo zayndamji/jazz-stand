@@ -1,7 +1,7 @@
 import type { ParsedChord } from "../../chart/chords";
 import { chordAt, type TimelineBar, type TimelineChord } from "../../engine/timeline";
 import { PIANO_RANGE, type VoicingRange } from "../../engine/voicing";
-import { otherPc, placeBass } from "../bossa";
+import { otherPc, placeBass } from "./bossa";
 import { BASS_HIGH, BASS_LOW, bassUnder, chordAfter, isFormEnd, marksSection, shifted, voiceClear } from "../context";
 import { DAMPER, GrooveBook, grooveBar, holdLength, type CompHit, type Groove } from "../comping";
 import { drumGain, gauss, pianoTouch } from "../feel";

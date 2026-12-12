@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseChord } from "../chart/chords";
 import { chordScale } from "../chart/scales";
 import { bossaForm } from "../fixtures";
-import { bossa } from "../styles/bossa";
+import { bossa } from "../styles/recipes/bossa";
 import { chordAfter } from "../styles/context";
 import { buildSchedule, chorusesFor, clicksOn, performanceBeats } from "./schedule";
 import { validateChart } from "../charts";

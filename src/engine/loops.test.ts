@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { bossaForm } from "../fixtures";
-import { bossa } from "../styles/bossa";
+import { bossa } from "../styles/recipes/bossa";
 import type { Chart } from "../chart/types";
 import { swing } from "../styles/swing";
 import type { NoteEvent } from "../styles/types";

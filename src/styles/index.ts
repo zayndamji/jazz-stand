@@ -1,5 +1,5 @@
 import { ballad } from "./recipes/ballad";
-import { bossa } from "./bossa";
+import { bossa } from "./recipes/bossa";
 import { five } from "./recipes/five";
 import { latin } from "./recipes/latin";
 import { latinWaltz } from "./recipes/latin-waltz";

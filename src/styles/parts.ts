@@ -36,6 +36,8 @@ export interface BandState {
 /** A playing run of a style: the band, the feel, the bars that hold music and the shared state. */
 export interface Run {
   kit: Band;
+  /** The run's seed, for a part that keeps its own random sequence (the bossa guitarist's hand). */
+  seed: number;
   feel: Feel;
   music: TimelineBar[];
   state: BandState;
@@ -106,7 +108,7 @@ export function partStyle(def: PartStyle): Style {
       const kit = band(bars, seed, feel, def.setup);
       if (!kit.music.length) return kit.events;
       const state: BandState = { piano: null, guitar: null, bassNote: 40, lastBass: 40, planned: null, pushedIn: false, ...def.state };
-      const run: Run = { kit, feel, music: kit.music, state, straight: feel?.variation === "straight" };
+      const run: Run = { kit, seed, feel, music: kit.music, state, straight: feel?.variation === "straight" };
       const momentOf = def.moment(run);
       const ending = def.ending?.(run);
       const players = def.parts.map((p) => p(run));

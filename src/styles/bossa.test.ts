@@ -3,7 +3,7 @@ import type { Chart } from "../chart/types";
 import { bossaForm } from "../fixtures";
 import { buildSchedule, type Schedule } from "../engine/schedule";
 import type { NoteEvent } from "./types";
-import { bossa } from "./bossa";
+import { bossa } from "./recipes/bossa";
 import { chordAfter } from "./context";
 
 /** A made-up minor bossa with half-diminished chords and a last bar of two chords. */

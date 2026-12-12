@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { bossaForm, fiveForm, swingForm, waltzForm } from "../fixtures";
 import { buildSchedule } from "../engine/schedule";
-import { bossa } from "./bossa";
+import { bossa } from "./recipes/bossa";
 import { five } from "./recipes/five";
 import { DAMPER, GrooveBook, grooveBar, vary, type CompHit, type Groove } from "./comping";
 import { seededRandom } from "./random";
