@@ -5,7 +5,7 @@ import { BASS_HIGH, BASS_LOW, bassUnder, chordAfter, isFormEnd, marksSection, sh
 import { barPlans, chorusPlans, drumGain, gauss } from "../feel";
 import type { Moment, Part, Run } from "../parts";
 import { weighted } from "../shape";
-import { landing, nearest, twoBeat, walk } from "../swing";
+import { landing, nearest, twoBeat, walk } from "../lines";
 import type { NoteEvent } from "../types";
 
 /**

@@ -5,7 +5,7 @@ import { bossa } from "./recipes/bossa";
 import { five } from "./recipes/five";
 import { DAMPER, GrooveBook, grooveBar, vary, type CompHit, type Groove } from "./comping";
 import { seededRandom } from "./random";
-import { swing } from "./swing";
+import { swing } from "./recipes/swing";
 import { waltz } from "./recipes/waltz";
 import type { Style } from "./types";
 

@@ -3,7 +3,7 @@ import type { Chart } from "../chart/types";
 import { bossaForm, balladForm, swingForm } from "../fixtures";
 import { buildSchedule, type Schedule } from "../engine/schedule";
 import type { NoteEvent } from "./types";
-import { plane, planeScale, scalePcs, swing } from "./swing";
+import { plane, planeScale, scalePcs, swing } from "./recipes/swing";
 import { parseChord } from "../chart/chords";
 import { POCKETS, jitterAt } from "./feel";
 

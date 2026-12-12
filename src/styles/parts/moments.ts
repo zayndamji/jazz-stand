@@ -2,7 +2,7 @@ import type { TimelineBar } from "../../engine/timeline";
 import { drumGain, gauss } from "../feel";
 import type { Moment, Run } from "../parts";
 import { shapeBars, steadyBars } from "../shape";
-import { EVEN_SWING, swingRatio } from "../swing";
+import { EVEN_SWING, swingRatio } from "../lines";
 
 export interface SwungOptions {
   /** The swing ratio by tempo (swing.ts `swingRatio` points); the even curve when left out. */

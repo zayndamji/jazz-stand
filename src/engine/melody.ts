@@ -2,7 +2,7 @@ import type { Chart } from "../chart/types";
 import { child, childrenOf, parseXml, textOf } from "../import/xml";
 import { gauss } from "../styles/feel";
 import { seededRandom } from "../styles/random";
-import { EVEN_SWING, swingRatio } from "../styles/swing";
+import { EVEN_SWING, swingRatio } from "../styles/lines";
 import type { NoteEvent } from "../styles/types";
 import { chartBars, type BarRef, type TimelineBar } from "./timeline";
 import { GUITAR_RANGE, hasMinorNinth, VOICING_LOW, voicingOptions } from "./voicing";

@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { FIXTURES, swingForm } from "../fixtures";
 import { STYLES } from "../styles";
-import { swingRatio } from "../styles/swing";
+import { swingRatio } from "../styles/lines";
 import type { NoteEvent } from "../styles/types";
 import { BALLAD_SWING, fitUnderMelody, melodyEvents, melodySwing, parseMelody, type MelodyNote } from "./melody";
 import { buildSchedule } from "./schedule";

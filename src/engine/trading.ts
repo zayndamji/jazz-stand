@@ -1,6 +1,6 @@
 import { gauss } from "../styles/feel";
 import { seededRandom } from "../styles/random";
-import { EVEN_SWING, swingRatio } from "../styles/swing";
+import { EVEN_SWING, swingRatio } from "../styles/lines";
 import type { DrumSound, NoteEvent } from "../styles/types";
 import type { TimelineBar } from "./timeline";
 

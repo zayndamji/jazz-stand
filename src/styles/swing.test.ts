@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { swingForm } from "../fixtures";
 import { buildSchedule } from "../engine/schedule";
 import { endsSection, isFormEnd } from "./context";
-import { EVEN_SWING, swing, swingRatio } from "./swing";
+import { EVEN_SWING, swing, swingRatio } from "./recipes/swing";
 
 const chart = swingForm;
 const schedule = buildSchedule(chart, swing, { choruses: 2, countIn: false, transpose: 0 });

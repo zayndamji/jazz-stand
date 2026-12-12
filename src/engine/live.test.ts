@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { swingForm } from "../fixtures";
-import { swing } from "../styles/swing";
+import { swing } from "../styles/recipes/swing";
 import { buildSchedule, type PlaybackOptions } from "./schedule";
 
 const opts: PlaybackOptions = { choruses: "loop", countIn: true, transpose: 0 };

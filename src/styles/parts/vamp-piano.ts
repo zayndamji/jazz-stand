@@ -5,7 +5,7 @@ import { DAMPER, GrooveBook, grooveBar, holdLength, type Groove } from "../compi
 import { pianoTouch } from "../feel";
 import type { Part } from "../parts";
 import { weighted } from "../shape";
-import { nearest } from "../swing";
+import { nearest } from "../lines";
 import { isVamp } from "./ostinato";
 
 type Hit = [beat: number, length: number, velocity: number];

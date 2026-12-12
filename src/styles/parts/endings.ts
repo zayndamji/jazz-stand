@@ -3,7 +3,7 @@ import { SWING_RANGE, VOICING_LOW, voiceChord, type VoicingRange } from "../../e
 import { shifted, type VoicingContext } from "../context";
 import { pianoTouch } from "../feel";
 import type { Part } from "../parts";
-import { landing } from "../swing";
+import { landing } from "../lines";
 
 export interface ChordsOnBeatsOptions {
   /** How a chord is voiced (the rootless shapes when left out; the waltz's quartal voicings). */

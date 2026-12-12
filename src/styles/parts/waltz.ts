@@ -6,7 +6,7 @@ import { DAMPER, GrooveBook, grooveBar, holdLength, type Groove } from "../compi
 import { drumTalk, gauss, pianoTouch } from "../feel";
 import type { Part, Run } from "../parts";
 import { weighted } from "../shape";
-import { landing, nearest, scalePcs, walk } from "../swing";
+import { landing, nearest, scalePcs, walk } from "../lines";
 import type { DrumSound, NoteEvent } from "../types";
 
 /**

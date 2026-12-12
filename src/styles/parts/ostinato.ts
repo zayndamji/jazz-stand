@@ -2,7 +2,7 @@ import { chordAt, type TimelineBar } from "../../engine/timeline";
 import { BASS_HIGH, BASS_LOW, chordAfter } from "../context";
 import { gauss } from "../feel";
 import type { Part } from "../parts";
-import { landing, nearest, walk } from "../swing";
+import { landing, nearest, walk } from "../lines";
 import { phrygianLine } from "./waltz";
 
 /** True when a bar holds one chord, or two with the second on `split`: the bars an ostinato or a vamp figure plays over. */

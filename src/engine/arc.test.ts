@@ -3,7 +3,7 @@ import { FIXTURES, bossaForm, fiveForm, swingForm, waltzForm } from "../fixtures
 import { STYLES, playsMeter } from "../styles";
 import { POCKETS, barPlans, chorusPlans, jitterAt } from "../styles/feel";
 import { shapeBars } from "../styles/shape";
-import { swing } from "../styles/swing";
+import { swing } from "../styles/recipes/swing";
 import { RING_SECONDS, buildSchedule, chorusLayoutChanges, performanceBeats, ringSeconds, ritardAt, ritardDepth, ritardFor } from "./schedule";
 import { chorusTranspose, playOrder, tonicChord } from "./timeline";
 

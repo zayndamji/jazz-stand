@@ -22,8 +22,11 @@ export interface BandOptions {
   clamp?: boolean;
   /** How long a drum hit lasts in beats (0.25; the synthesized brushes take 0.5). */
   drumLength?: number;
-  /** The gain of a drum hit, given the chorus's drum level; the level itself when left out (swing lifts its cymbals). */
-  drumGain?: (sound: DrumSound, level: number) => number;
+  /**
+   * A level factor for the ride and the closed hi-hat, which then follow `cymbalLevel` (a style's own smoothed
+   * chorus level) instead of the drum level: swing lifts its cymbals 2 dB. Left out, every drum follows the drum level.
+   */
+  cymbals?: number;
 }
 
 /**
@@ -47,7 +50,7 @@ export function band(bars: TimelineBar[], seed: number, feel: Feel | undefined, 
     : (time: number, part: PocketName) => time + clock.at(part);
   const pocket = options.pocket ?? DRUM_POCKETS;
   const length = options.drumLength ?? 0.25;
-  const gainOf = options.drumGain ?? ((_: DrumSound, level: number) => level);
+  const cymbals = options.cymbals;
   const kit = {
     random,
     human,
@@ -59,8 +62,10 @@ export function band(bars: TimelineBar[], seed: number, feel: Feel | undefined, 
     place,
     /** The chorus's drum level (feel.ts `drumGain`), as a gain that leaves the sample layer alone; set once a bar. */
     drumLevel: 1,
+    /** The ride's and hi-hat's own level, for a style that sets `cymbals`. */
+    cymbalLevel: 1,
     drum(time: number, sound: DrumSound, velocity: number, s = spread) {
-      events.push({ track: "drums", drum: sound, time: place(time, pocket[sound]), duration: length, velocity: human(velocity, s), gain: gainOf(sound, kit.drumLevel) });
+      events.push({ track: "drums", drum: sound, time: place(time, pocket[sound]), duration: length, velocity: human(velocity, s), gain: cymbals !== undefined && (sound === "ride" || sound === "hat") ? cymbals * kit.cymbalLevel : kit.drumLevel });
     },
   };
   return kit;

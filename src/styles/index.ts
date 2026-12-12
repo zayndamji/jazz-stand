@@ -3,7 +3,7 @@ import { bossa } from "./recipes/bossa";
 import { five } from "./recipes/five";
 import { latin } from "./recipes/latin";
 import { latinWaltz } from "./recipes/latin-waltz";
-import { swing } from "./swing";
+import { swing } from "./recipes/swing";
 import { waltz } from "./recipes/waltz";
 import type { Chart } from "../chart/types";
 import type { Style } from "./types";
