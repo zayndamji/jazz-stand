@@ -4,10 +4,10 @@ import { SWING_RANGE, VOICING_LOW } from "../engine/voicing";
 import { placeBass } from "./bossa";
 import { BASS_HIGH, BASS_LOW, bassOnsets, bassStruck, chordAfter, isFormEnd, keepInRange, marksSection, moveOn, shifted, type VoicingContext } from "./context";
 import { DAMPER } from "./comping";
-import { drumGain, drumTalk, pianoTouch, timing } from "./feel";
-import { seededRandom } from "./random";
+import { drumGain, drumTalk, pianoTouch } from "./feel";
+import { band } from "./band";
 import { shapeBars, steadyBars, weighted } from "./shape";
-import type { DrumSound, NoteEvent, Style } from "./types";
+import type { DrumSound, Style } from "./types";
 import { voiceFor } from "./waltz";
 
 /**
@@ -83,10 +83,6 @@ const run = (sounds: DrumSound[], from: number): Hit[] => sounds.map((s, k) => [
 const MEDIUM: Hit[][] = [run(["snare", "snare", "tomHigh", "tomLow"], 2), run(["tomHigh", "tomHigh", "tomLow", "tomLow"], 2), run(["snare", "tomHigh", "snare", "tomLow"], 2)];
 const BIG: Hit[][] = [run(["snare", "snare", "snare", "tomHigh", "tomHigh", "tomLow"], 0), run(["tomHigh", "snare", "tomHigh", "tomLow", "snare", "tomLow"], 0)];
 
-const POCKET: Record<DrumSound, "ride" | "hat" | "pedal" | "kick" | "snare" | "fill"> = {
-  ride: "ride", bell: "ride", hat: "hat", pedal: "pedal", kick: "kick", snare: "snare", rim: "snare",
-  tomHigh: "fill", tomLow: "fill", crash: "fill", brush: "snare", brushTap: "snare",
-};
 
 type Figure = "one-three" | "push";
 
@@ -99,17 +95,9 @@ export const latinWaltz: Style = {
   // the piano plays soft, so its tone stays as dark as the 1961 record's.
   mix: { bass: 9, piano: 1.5, drums: 4 },
   generate(bars, seed, feel) {
-    const random = seededRandom(seed);
-    const human = (v: number, spread = 0.08) => Math.min(1, Math.max(0.05, v + (random() - 0.5) * spread));
-    const clock = timing(random, feel.tempo);
-    const events: NoteEvent[] = [];
-    const music = bars.filter((b) => !b.countIn);
+    const kit = band(bars, seed, feel, { clamp: true });
+    const { random, human, clock, events, music, place, drum } = kit;
     if (!music.length) return events;
-    const first = music[0].startBeat;
-    const place = (time: number, part: Parameters<typeof clock.at>[0]) => Math.max(first, time + clock.at(part));
-    let drumLevel = 1;
-    const drum = (time: number, sound: DrumSound, velocity: number, spread = 0.08) =>
-      events.push({ track: "drums", drum: sound, time: place(time, POCKET[sound]), duration: 0.25, velocity: human(velocity, spread), gain: drumLevel });
 
     const straight = feel.variation === "straight";
     const shapes = straight ? steadyBars(music) : shapeBars(music, random, true);
@@ -135,7 +123,7 @@ export const latinWaltz: Style = {
       const next = music[i + 1];
       const prev = music[i - 1];
       const { intensity: lift, inPhrase, phraseEnd, plan, shout } = shapes[i];
-      drumLevel = drumGain(bar, plan);
+      kit.drumLevel = drumGain(bar, plan);
       clock.bar();
       const pair = pairOf(bar, i);
       const solo = plan.role === "solo" || plan.role === "peak";

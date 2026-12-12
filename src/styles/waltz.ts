@@ -3,8 +3,8 @@ import { chordAt, type TimelineBar } from "../engine/timeline";
 import { hasMinorNinth, SWING_RANGE, VOICING_LOW, voiceChord, type VoicingRange } from "../engine/voicing";
 import { bassOnsets, bassStruck, chordAfter, isFormEnd, keepInRange, marksSection, moveOn, PIANO_FLOOR, shifted, type VoicingContext } from "./context";
 import { DAMPER, GrooveBook, grooveBar, holdLength, type CompHit, type Groove } from "./comping";
-import { drumGain, drumTalk, gauss, pianoTouch, timing } from "./feel";
-import { seededRandom } from "./random";
+import { drumGain, drumTalk, gauss, pianoTouch } from "./feel";
+import { band } from "./band";
 import { shapeBars, steadyBars, weighted } from "./shape";
 import { EVEN_SWING, landing, nearest, scalePcs, swingRatio, walk } from "./swing";
 import type { DrumSound, NoteEvent, Style } from "./types";
@@ -143,10 +143,6 @@ function waltzFills(sw: number) {
   return { small, medium, big };
 }
 
-const DRUM_POCKET: Record<DrumSound, "ride" | "hat" | "pedal" | "kick" | "snare" | "fill"> = {
-  ride: "ride", bell: "ride", hat: "hat", pedal: "pedal", kick: "kick", snare: "snare", rim: "snare",
-  tomHigh: "fill", tomLow: "fill", crash: "fill", brush: "snare", brushTap: "snare",
-};
 
 const has = (c: ParsedChord, name: string) => c.intervalNames.includes(name);
 /** Chords the modal records voice in fourths: minor (not half-diminished), major sevenths and sixths, sus. */
@@ -247,19 +243,9 @@ export const waltz: Style = {
   // the waltz references have them at -23 to -25 dB of the band.
   mix: { bass: 9, piano: 2.5, drums: 4 },
   generate(bars, seed, feel) {
-    const random = seededRandom(seed);
-    const human = (v: number, spread = 0.08) => Math.min(1, Math.max(0.05, v + (random() - 0.5) * spread));
-    const clock = timing(random, feel.tempo);
-    const events: NoteEvent[] = [];
-    const music = bars.filter((b) => !b.countIn);
+    const kit = band(bars, seed, feel, { clamp: true });
+    const { random, human, clock, events, music, place, drum } = kit;
     if (!music.length) return events;
-    const first = music[0].startBeat;
-    /** A time in beats with its pocket, never before the first bar. */
-    const place = (time: number, part: Parameters<typeof clock.at>[0]) => Math.max(first, time + clock.at(part));
-    // The chorus's drum level (feel.ts `ChorusPlan.drums`), as a gain that leaves the sample layer alone.
-    let drumLevel = 1;
-    const drum = (time: number, sound: DrumSound, velocity: number, spread = 0.08) =>
-      events.push({ track: "drums", drum: sound, time: place(time, DRUM_POCKET[sound]), duration: 0.25, velocity: human(velocity, spread), gain: drumLevel });
 
     const base = swingRatio(feel.tempo, EVEN_SWING);
     const fast = feel.tempo >= UP;
@@ -304,7 +290,7 @@ export const waltz: Style = {
       const next = music[i + 1];
       const prev = music[i - 1];
       const { intensity: lift, phraseEnd, plan, shout, inPhrase } = shapes[i];
-      drumLevel = drumGain(bar, plan);
+      kit.drumLevel = drumGain(bar, plan);
       clock.bar();
       const sw = straight ? base : Math.min(0.72, Math.max(0.55, base + plan.swing * 0.8 + gauss(random) * 0.006));
       const eighth = (n: number) => Math.floor(n / 2) + (n % 2 ? sw : 0);

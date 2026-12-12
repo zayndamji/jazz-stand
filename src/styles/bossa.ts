@@ -4,7 +4,8 @@ import { guitarFingers, guitarThumb, TOP_CENTER } from "../engine/guitar";
 import { PIANO_RANGE, voiceChord, voicingIntervals, type VoicingRange } from "../engine/voicing";
 import { BASS_HIGH, BASS_LOW, bassOnsets, bassStruck, bassUnder, chordAfter, isFormEnd, marksSection, shifted, voiceClear } from "./context";
 import { DAMPER, GrooveBook, grooveBar, holdLength, type CompHit, type Groove } from "./comping";
-import { drumGain, gauss, pianoTouch, timing } from "./feel";
+import { drumGain, gauss, pianoTouch } from "./feel";
+import { band } from "./band";
 import { seededRandom } from "./random";
 import { shapeBars, steadyBars, weighted } from "./shape";
 import type { DrumSound, NoteEvent, Style } from "./types";
@@ -275,19 +276,10 @@ export const bossa: Style = {
   // Getz/Gilberto records (the guitar 4.5 dB up and the piano 5 dB down from the backing tracks' balance).
   mix: { bass: 3, guitar: -1.5, piano: -3.5, drums: 0 },
   generate(bars, seed, feel) {
-    const random = seededRandom(seed);
+    const kit = band(bars, seed, feel, { tempo: 150 });
+    const { random, human, clock, events, drum } = kit;
     // The guitar's pinch and thumb draw on their own sequence, so the rest of the band plays as it would without them.
     const hand = seededRandom(seed + 101);
-    const human = (v: number, spread = 0.08) => Math.min(1, Math.max(0.05, v + (random() - 0.5) * spread));
-    const clock = timing(random, feel?.tempo ?? 150);
-    const pocket: Record<DrumSound, "hat" | "ride" | "kick" | "snare" | "pedal" | "fill"> = {
-      hat: "hat", ride: "ride", bell: "ride", kick: "kick", rim: "snare", snare: "snare", pedal: "pedal", crash: "fill", tomHigh: "fill", tomLow: "fill", brush: "snare", brushTap: "snare",
-    };
-    const events: NoteEvent[] = [];
-    // The chorus's drum level (feel.ts `ChorusPlan.drums`), as a gain that leaves the sample layer alone.
-    let drumLevel = 1;
-    const drum = (time: number, sound: DrumSound, velocity: number, spread = 0.08) =>
-      events.push({ track: "drums", drum: sound, time: time + clock.at(pocket[sound]), duration: 0.25, velocity: human(velocity, spread), gain: drumLevel });
 
     let piano: number[] | null = null;
     let guitar: number[] | null = null;
@@ -351,7 +343,7 @@ export const bossa: Style = {
       const next = music[i + 1];
       const prev = music[i - 1];
       const { intensity: lift, plan, shout } = shapes[i];
-      drumLevel = drumGain(bar, plan);
+      kit.drumLevel = drumGain(bar, plan);
       clock.bar();
       const solos = plan.role === "solo" || plan.role === "peak";
       if (cycle === 0 && straight) {

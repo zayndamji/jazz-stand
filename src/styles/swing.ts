@@ -4,8 +4,8 @@ import { chordAt, type TimelineBar, type TimelineChord } from "../engine/timelin
 import { GUITAR_RANGE, hasMinorNinth, SWING_RANGE, type VoicingRange } from "../engine/voicing";
 import { BASS_HIGH, BASS_LOW, BASS_TOP, bassStruck, bassUnder, chordAfter, endsSection, inBassRange, isFormEnd, marksSection, moveOn, shifted, voiceClear } from "./context";
 import { DAMPER, GrooveBook, grooveBar, holdLength, type CompHit, type Groove } from "./comping";
-import { drumGain, drumTalk, gauss, pianoTouch, timing, type ChorusPlan } from "./feel";
-import { seededRandom } from "./random";
+import { drumGain, drumTalk, gauss, pianoTouch, type ChorusPlan } from "./feel";
+import { band } from "./band";
 import { shapeBars, steadyBars, weighted } from "./shape";
 import type { DrumSound, NoteEvent, Style } from "./types";
 
@@ -425,10 +425,6 @@ const SNARE_COMP: ((sw: number) => [number, DrumSound, number][])[] = [
 const CYMBALS = 10 ** (2 / 20);
 
 /** Which timing pocket (feel.ts) each drum sits in. */
-const DRUM_POCKET: Record<DrumSound, "ride" | "hat" | "pedal" | "kick" | "snare" | "fill"> = {
-  ride: "ride", bell: "ride", hat: "hat", pedal: "pedal", kick: "kick", snare: "snare", rim: "snare",
-  tomHigh: "fill", tomLow: "fill", crash: "fill", brush: "snare", brushTap: "snare",
-};
 
 export const swing: Style = {
   id: "swing",
@@ -441,17 +437,11 @@ export const swing: Style = {
   // (drums 3 to 7 dB nearer in the solos, context/original-records.md).
   mix: { bass: 9, guitar: -6, piano: 1.5, drums: 6 },
   generate(bars, seed, feel) {
-    const random = seededRandom(seed);
-    const human = (v: number, spread = 0.08) => Math.min(1, Math.max(0.05, v + (random() - 0.5) * spread));
-    const clock = timing(random, feel.tempo);
-    const events: NoteEvent[] = [];
-    // The ride and closed hats 2 dB up: eleven swing backing tracks average -25.4 dB in the hat band, the site measured -28.5.
-    // The chorus's drum level (feel.ts `ChorusPlan.drums`), as a gain that leaves the sample layer alone.
-    let drumLevel = 1;
     // The ride and hats follow the chorus level through `rideDb` (below), smoothed and scaled down.
     let cymbalLevel = 1;
-    const drum = (time: number, sound: DrumSound, velocity: number, spread = 0.08) =>
-      events.push({ track: "drums", drum: sound, time: time + clock.at(DRUM_POCKET[sound]), duration: 0.25, velocity: human(velocity, spread), gain: sound === "ride" || sound === "hat" ? CYMBALS * cymbalLevel : drumLevel });
+    // The ride and closed hats 2 dB up: eleven swing backing tracks average -25.4 dB in the hat band, the site measured -28.5.
+    const kit = band(bars, seed, feel, { drumGain: (sound, level) => (sound === "ride" || sound === "hat" ? CYMBALS * cymbalLevel : level) });
+    const { random, human, clock, events, drum } = kit;
 
     const base = swingRatio(feel.tempo);
     const fast = feel.tempo >= UP_TEMPO;
@@ -572,7 +562,7 @@ export const swing: Style = {
       const next = music[i + 1];
       const prev = music[i - 1];
       const { intensity: lift, phraseEnd, plan, shout, inPhrase } = shapes[i];
-      drumLevel = drumGain(bar, plan);
+      kit.drumLevel = drumGain(bar, plan);
       clock.bar();
       // The swing breathes: harder as the solos build, a little different every bar.
       const sw = straight ? base : Math.min(0.75, Math.max(0.55, base + plan.swing * (fast ? 0.5 : 1) + gauss(random) * 0.006));
@@ -992,7 +982,7 @@ export const swing: Style = {
       // chorus level in dB) and a velocity factor from the chorus energy, each moving a little a
       // bar, so it rises into the solos over a few bars instead of jumping at the barline, and
       // rises about 5 to 6 dB from head to peak (the bass and piano about 2), not 9.
-      const rideDbTarget = 0.75 * 20 * Math.log10(drumLevel);
+      const rideDbTarget = 0.75 * 20 * Math.log10(kit.drumLevel);
       const rideVelocityTarget = Math.max(0.9, Math.min(1.1, 1 + (plan.energy - 0.99))) * (inTwo ? 0.95 : 1) * (fast ? 0.95 : 1);
       rideDb = rideDb === null ? rideDbTarget : rideDb + Math.max(-2.5, Math.min(1.5, rideDbTarget - rideDb));
       rideVelocity = rideVelocity === null ? rideVelocityTarget : rideVelocity + Math.max(-0.05, Math.min(0.03, rideVelocityTarget - rideVelocity));

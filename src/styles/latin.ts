@@ -4,8 +4,8 @@ import { PIANO_RANGE, type VoicingRange } from "../engine/voicing";
 import { otherPc, placeBass } from "./bossa";
 import { BASS_HIGH, BASS_LOW, bassUnder, chordAfter, isFormEnd, marksSection, shifted, voiceClear } from "./context";
 import { DAMPER, GrooveBook, grooveBar, holdLength, type CompHit, type Groove } from "./comping";
-import { drumGain, gauss, pianoTouch, timing } from "./feel";
-import { seededRandom } from "./random";
+import { drumGain, gauss, pianoTouch } from "./feel";
+import { band } from "./band";
 import { shapeBars, steadyBars, weighted } from "./shape";
 import type { DrumSound, NoteEvent, Style } from "./types";
 
@@ -116,16 +116,8 @@ export const latin: Style = {
   // A piano trio's balance, the bass leading: between the bossa's and the swing's until measured.
   mix: { bass: 7, piano: 1, drums: 3 },
   generate(bars, seed, feel) {
-    const random = seededRandom(seed);
-    const human = (v: number, spread = 0.08) => Math.min(1, Math.max(0.05, v + (random() - 0.5) * spread));
-    const clock = timing(random, feel?.tempo ?? 180);
-    const pocket: Record<DrumSound, "hat" | "ride" | "kick" | "snare" | "pedal" | "fill"> = {
-      hat: "hat", ride: "ride", bell: "ride", kick: "kick", rim: "snare", snare: "snare", pedal: "pedal", crash: "fill", tomHigh: "fill", tomLow: "fill", brush: "snare", brushTap: "snare",
-    };
-    const events: NoteEvent[] = [];
-    let drumLevel = 1;
-    const drum = (time: number, sound: DrumSound, velocity: number, spread = 0.08) =>
-      events.push({ track: "drums", drum: sound, time: time + clock.at(pocket[sound]), duration: 0.25, velocity: human(velocity, spread), gain: drumLevel });
+    const kit = band(bars, seed, feel, { tempo: 180 });
+    const { random, human, clock, events, drum } = kit;
 
     const music = bars.filter((b) => !b.countIn);
     const straight = feel?.variation === "straight";
@@ -149,7 +141,7 @@ export const latin: Style = {
       const prev = music[i - 1];
       const side = claveSide(bar, i);
       const { intensity: lift, plan, shout } = shapes[i];
-      drumLevel = drumGain(bar, plan);
+      kit.drumLevel = drumGain(bar, plan);
       clock.bar();
       const solos = plan.role === "solo" || plan.role === "peak";
       const head = !solos;

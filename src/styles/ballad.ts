@@ -1,8 +1,8 @@
 import type { TimelineBar } from "../engine/timeline";
 import { PIANO_RANGE, VOICING_LOW, type VoicingRange } from "../engine/voicing";
 import { BASS_HIGH, BASS_LOW, bassUnder, chordAfter, isFormEnd, marksSection, shifted, voiceClear } from "./context";
-import { barPlans, chorusPlans, drumGain, gauss, timing } from "./feel";
-import { seededRandom } from "./random";
+import { barPlans, chorusPlans, drumGain, gauss } from "./feel";
+import { band, type PocketName } from "./band";
 import { weighted } from "./shape";
 import { landing, nearest, twoBeat, walk } from "./swing";
 import type { DrumSound, NoteEvent, Style } from "./types";
@@ -32,6 +32,11 @@ export const BASS_RELEASE = 0.25;
 /** Beats between notes of a rolled chord, low to high. */
 const ROLL = 0.025;
 
+/** The brushes' timing: the kick and hi-hat foot in their own pockets, every stroke and sweep with the snare. */
+const BRUSH_POCKETS: Record<DrumSound, PocketName> = {
+  ride: "snare", bell: "snare", hat: "snare", pedal: "pedal", kick: "kick", snare: "snare", rim: "snare", tomHigh: "snare", tomLow: "snare", crash: "snare", brush: "snare", brushTap: "snare",
+};
+
 export const ballad: Style = {
   id: "ballad",
   name: "Ballad",
@@ -39,20 +44,12 @@ export const ballad: Style = {
   // Bass leads; the upper band (piano brightness, brushes) measured 4 dB over the references.
   mix: { bass: 13, piano: 2.5, drums: 3.5 },
   generate(bars, seed, feel) {
-    const random = seededRandom(seed);
-    const human = (v: number, spread = 0.06) => Math.min(1, Math.max(0.05, v + (random() - 0.5) * spread));
-    const clock = timing(random, feel?.tempo ?? 62);
-    /** Seconds as beats at the tempo. */
-    const beats = (seconds: number) => (seconds * (feel?.tempo ?? 62)) / 60;
-    const events: NoteEvent[] = [];
-    const music = bars.filter((b) => !b.countIn);
-    const first = music[0]?.startBeat ?? 0;
-    const place = (time: number, part: Parameters<typeof clock.at>[0]) => Math.max(first, time + clock.at(part));
     // The brushes follow the chorus arc at half the swing's depth (the head 2 dB under the solos, the
     // out-head about 1), as a gain that leaves the brush sound alone; the plans draw nothing from `random`.
-    let drumLevel = 1;
-    const drum = (time: number, sound: DrumSound, velocity: number, spread = 0.06) =>
-      events.push({ track: "drums", drum: sound, time: place(time, sound === "kick" ? "kick" : sound === "pedal" ? "pedal" : "snare"), duration: 0.5, velocity: human(velocity, spread), gain: drumLevel });
+    const kit = band(bars, seed, feel, { tempo: 62, spread: 0.06, clamp: true, drumLength: 0.5, pocket: BRUSH_POCKETS });
+    const { random, human, clock, events, music, place, drum } = kit;
+    /** Seconds as beats at the tempo. */
+    const beats = (seconds: number) => (seconds * kit.tempo) / 60;
     /** A chord rolled from the bottom up, every note held to the same end; the top note sings out a little, the inner notes sit under it. */
     const roll = (time: number, notes: number[], length: number, velocity: number) => {
       const start = place(time, "piano");
@@ -80,7 +77,7 @@ export const ballad: Style = {
       const t = bar.startBeat;
       const next = music[i + 1];
       clock.bar();
-      drumLevel = Math.sqrt(drumGain(bar, plans[i]));
+      kit.drumLevel = Math.sqrt(drumGain(bar, plans[i]));
       // The form builds: Garner's 1954 record plays the bridge and the last A loudest (per-bar
       // level -22 to -12 dB), so the bridge lifts 1.5 dB and the section after it 2.5.
       if (bar.chorus !== chorus) [chorus, pastBridge] = [bar.chorus, false];
