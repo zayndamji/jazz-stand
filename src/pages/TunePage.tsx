@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Player, type Mixable, type Position } from "../audio/player";
 import { isMinorKey, keyPitchClass, parseBar, spellingPc, transposeSymbol } from "../chart/chords";
-import { INSTRUMENTS } from "../chart/instruments";
+import { INSTRUMENTS, sheetShift, soloistInstrument } from "../chart/instruments";
 import { TEMPO, type Chart } from "../chart/types";
 import { hasHead, loadMelody } from "../charts/heads";
 import { hasPerformance, loadPerformance } from "../charts/performances";
@@ -54,11 +54,15 @@ const readVolume = () => {
   const v = Number(readStored(VOLUME_KEY) ?? 1);
   return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 1;
 };
-/** The player's instrument, kept between tunes and visits. */
-const readInstrument = () => {
-  const id = readStored(INSTRUMENT_KEY);
-  return INSTRUMENTS.some((i) => i.id === id) ? id! : "C";
+/** An instrument stored under `key`, if it is one. */
+const storedInstrument = (key: string) => {
+  const id = readStored(key);
+  return INSTRUMENTS.some((i) => i.id === id) ? id! : undefined;
 };
+/** The player's instrument, kept between tunes and visits. */
+const readInstrument = () => storedInstrument(INSTRUMENT_KEY) ?? "C";
+/** A transcription printed for its soloist's part remembers the instrument chosen on it apart from the other tunes. */
+const soloInstrumentKey = (id: string) => `${INSTRUMENT_KEY}.${id}`;
 
 /** "up 2" or "down 3": how far a key is from the original, in half steps. */
 const steps = (n: number) => (n > 0 ? `up ${n}` : `down ${-n}`);
@@ -141,7 +145,12 @@ export function TunePage({
   /** What a drill on the learn page changes for as long as it runs; never stored. */
   const [learnView, setLearnView] = useState<LearnView | null>(null);
   const transpose = learnView?.transpose ?? transposeSetting;
-  const [instrumentId, setInstrumentId] = useState(() => link.instrument ?? readInstrument());
+  // A transcription opens printed for its soloist's part (a tenor solo in the tenor's written pitch), unless a link or a
+  // choice made on it says otherwise; other tunes share the player's instrument.
+  const ownInstrument = transcription ? soloistInstrument(transcription.instrument) : undefined;
+  const [instrumentId, setInstrumentId] = useState(
+    () => link.instrument ?? (ownInstrument ? (storedInstrument(soloInstrumentKey(chart.id)) ?? ownInstrument) : readInstrument()),
+  );
   const linkedInstrument = useRef(link.instrument);
   // A transcription is head, solo, head: three choruses, the solo one chorus however long.
   const [repeat, setRepeat] = useState<Repeat>(transcription ? 3 : initial.choruses);
@@ -276,8 +285,11 @@ export function TunePage({
     // An instrument that came from a link isn't remembered until the player picks one.
     if (linkedInstrument.current === instrumentId) return;
     linkedInstrument.current = undefined;
-    store(INSTRUMENT_KEY, instrumentId);
-  }, [instrumentId]);
+    if (ownInstrument) {
+      // the default isn't a choice: stored only once it differs from the soloist's part or one was stored before
+      if (instrumentId !== ownInstrument || readStored(soloInstrumentKey(chart.id)) !== null) store(soloInstrumentKey(chart.id), instrumentId);
+    } else store(INSTRUMENT_KEY, instrumentId);
+  }, [instrumentId, ownInstrument, chart.id]);
   useEffect(() => store(SHORTCUTS_KEY, singleKeys ? "1" : "0"), [singleKeys]);
 
   const instrument = INSTRUMENTS.find((i) => i.id === instrumentId)!;
@@ -1350,7 +1362,7 @@ export function TunePage({
           )}
           <label className="field">
             <span>
-              Instrument <span className="field-note">all tunes</span>
+              Instrument <span className="field-note">{ownInstrument ? "this solo" : "all tunes"}</span>
             </span>
             <select value={instrumentId} onChange={(e) => setInstrumentId(e.target.value)}>
               {INSTRUMENTS.map((i) => (
@@ -1557,7 +1569,7 @@ export function TunePage({
         <div hidden={!showSheet}>
           <LeadSheet
             chartId={chart.id}
-            shift={shift}
+            shift={sheetShift(shift, instrument)}
             bar={sheetBar}
             cue={cueSheetBar}
             loopBars={loopSheetBars}

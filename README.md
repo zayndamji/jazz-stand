@@ -13,7 +13,7 @@ The repo is the framework only. Your tunes stay on your machine, out of git, and
 - A band that plays like a live one: a lighter head, a build through the solos, fills at phrase ends, and no two choruses note for note the same.
 - Chord chart and lead sheet views, with the bar that's playing highlighted. Click any bar to play from it.
 - Loop a section or any run of bars, with an optional speed-up on each pass.
-- Transpose the tune, or print it for a B♭, E♭ or F instrument while the band stays in concert pitch.
+- Transpose the tune, or print it for a B♭, E♭ or F instrument or a tenor sax (B♭ an octave up) while the band stays in concert pitch.
 - Practice tools: chord tones and a scale that fits for the chord that's playing and the next, as note names, a keyboard, or both; a guide-tone line of 3rds and 7ths under the chords, which the piano can play; trade fours or eights with the drums, play the melody with the band, hide the chords to learn a tune by heart, move the key every chorus.
 - A mixer with mute, solo and presets such as "Bass and drums".
 - A learn page for every tune: the chord sounding and the next with their notes and scales, the notes they share lined up, plus drills that each practise one skill (every scale and chord of the tune, finding the bars the band plays, naming the chord, the chord that comes next, a transcribed solo phrase by phrase), with a learning hub that keeps your record in the browser.
@@ -64,7 +64,7 @@ Each tune is a folder in `tunes/<id>/` (gitignored). The folder name is the tune
 
 ### Adding a solo transcription
 
-A transcription is a tune folder whose chart has a `transcription` field (`{ "soloist": "Ann Example", "instrument": "piano", "record": "Live at Somewhere", "year": 1958 }`); the library lists it under Solo transcriptions at `/solo/<id>`. Its chart's `form` is the head and `arrangement.solos` the solo choruses (the whole solo plays as one middle chorus), and its `head.musicxml` holds the head and the transcribed solo as they should be read (a pianist's left hand on a second staff, voice 5). When the soloist's own head is transcribed too, the form is the in-head and `arrangement.outHead` the out-head (`afterHead` takes a pickup bar between head and solo).
+A transcription is a tune folder whose chart has a `transcription` field (`{ "soloist": "Ann Example", "instrument": "piano", "record": "Live at Somewhere", "year": 1958 }`); the library lists it under Solo transcriptions at `/solo/<id>`. Its chart's `form` is the head and `arrangement.solos` the solo choruses (the whole solo plays as one middle chorus), and its `head.musicxml` holds the head and the transcribed solo as they should be read (a pianist's left hand on a second staff, voice 5). When the soloist's own head is transcribed too, the form is the in-head and `arrangement.outHead` the out-head (`afterHead` takes a pickup bar between head and solo). A horn soloist (`"instrument": "tenor saxophone"`, trumpet, alto sax) is one line with no left hand; the page opens printed for the soloist's part (a tenor solo in the tenor's written pitch) and remembers an instrument picked there for that solo alone.
 
 How the solo sounds comes from `tunes/<id>/performance.json`, every note as played:
 
