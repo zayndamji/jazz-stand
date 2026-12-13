@@ -6,9 +6,10 @@ import { patternBass, patternComp, patternDrums, type BassFigure, type DrumGroov
 
 /**
  * Cha-cha-chá, straight eighths at a medium tempo: the bass on 1, the and of 2 and 3, with the "cha-cha" on 4 and
- * its and leading into the next bar; the piano on a guajeo of offbeats; the cowbell on the beats, the guiro's
- * long-short-short, the congas' tumbao (a slap on 2, open tones on 4 and its and), the kick on 1 and 3. Not
- * measured against a record yet.
+ * its and leading into the next bar; the piano on a guajeo of offbeats; the cowbell on the beats, a short guiro
+ * stroke on 1 and 3 over a soft shaker on the eighths, the congas' tumbao (a slap on 2, open tones on 4 and its
+ * and), a light kick on 1 and 3. Balance and percussion measured against two cha-cha backing tracks
+ * (local/measure/style-refs/cha-cha/).
  */
 
 const BASS: BassFigure[] = [
@@ -26,7 +27,10 @@ const groove: DrumGroove = {
   weight: 1,
   lines: {
     cowbell: [[0.5, 0, 0.42, 0, 0.5, 0, 0.42, 0]],
-    guiro: [[0.5, 0, 0.36, 0.36, 0.5, 0, 0.36, 0.36]],
+    // A short guiro stroke on 1 and 3 and a soft shaker on every eighth, beats stronger: the two references keep a
+    // steady eighth-note texture (offbeats 57 to 89% of the beats); a guiro on six strokes a bar stood out.
+    guiro: [[0.42, 0, 0, 0, 0.38, 0, 0, 0]],
+    shaker: [[0.36, 0.24, 0.32, 0.24, 0.36, 0.24, 0.32, 0.26]],
     congaSlap: [[0, 0, 0.5, 0, 0, 0, 0, 0]],
     conga: [[0, 0, 0, 0, 0, 0, 0.52, 0.48], [0, 0, 0, 0, 0, 0, 0.52, 0]],
     congaLow: [[0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0.5]],
@@ -52,6 +56,6 @@ export const chaCha = partStyle({
   parts: [
     patternBass({ figures: BASS, home: 36 }),
     patternComp({ grooves: GUAJEO, voicing: "open", register: 3, legato: 0.6, push: true }),
-    patternDrums({ head: [groove], fills: FILLS, breathe: ["guiro"], levels: { kick: -6, guiro: 6, cowbell: 2, conga: 2 } }),
+    patternDrums({ head: [groove], fills: FILLS, breathe: ["shaker"], levels: { kick: -6, guiro: -2, cowbell: 2, conga: 2, shaker: -3 } }),
   ],
 });

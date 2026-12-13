@@ -45,6 +45,12 @@ const TRIM: Record<DrumSound, number> = {
   claves: 3,
 };
 
+/**
+ * Seconds a sound starts ahead of its time, for a sample whose body comes after its start: the guiro's scrape
+ * peaks 45 to 80 ms in, and a player starts it early so it lands on the beat.
+ */
+const LEAD: Partial<Record<DrumSound, number>> = { guiro: 0.04 };
+
 /** Seeded white noise, so the synthesized brushes are the same on every load. */
 function noise(length: number, seed: number): Float32Array {
   const out = new Float32Array(length);
@@ -138,7 +144,7 @@ export class DrumKit {
    * last crash to ring out before it fades the band at the end of a song (`ringSeconds` in schedule.ts).
    */
   play(sound: DrumSound, time: number, velocity: number, gain = 1, until?: number) {
-    time = snapTime(time);
+    time = snapTime(Math.max(0, time - (LEAD[sound] ?? 0)));
     if (until !== undefined) until = snapTime(until);
     const layers = this.layers.get(sound);
     if (!layers?.length) return;
