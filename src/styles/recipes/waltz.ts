@@ -140,6 +140,8 @@ export const waltz = partStyle({
   // Like swing (the bass leads, the piano just under it), the cymbals a little more up:
   // the waltz references have them at -23 to -25 dB of the band.
   mix: { bass: 9, piano: 2.5, drums: 4 },
+  // Overall level from measured loudness (local/measure/style_loudness.py), so styles play about equally loud.
+  level: -0.5,
   setup: { clamp: true },
   moment: swung({ depth: 0.8, range: [0.55, 0.72] }),
   ending: chordsOnBeats({ voice: voiceFor }),

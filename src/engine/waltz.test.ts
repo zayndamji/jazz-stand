@@ -7,7 +7,7 @@ import { loadSettings, tuneKey } from "../pages/settings";
 import { STYLES, playableStyle, playsMeter, stylesFor } from "../styles";
 import { five } from "../styles/recipes/five";
 import { phrygianLine, quartal, waltz } from "../styles/recipes/waltz";
-import { buildSchedule, clickLabel, clicksOn, MIN_REPEATS, performanceBeats } from "./schedule";
+import { buildSchedule, clickLabel, clicksOn, MIN_REPEATS, performanceBeats, styleMix } from "./schedule";
 import { SWING_RANGE } from "./voicing";
 import { chartBars, itemAtFraction, nextChord, performanceFraction, playOrder, rangeOrder, stepBar } from "./timeline";
 
@@ -129,8 +129,8 @@ describe("chart mix and pedal", () => {
 
   it("adds the chart's mix to its own style only", () => {
     const chart = { ...waltzForm, mix: { drums: -5 } };
-    expect(buildSchedule(chart, waltz, { choruses: 1, countIn: false, transpose: 0 }).mix.drums).toBe((waltz.mix?.drums ?? 0) - 5);
-    expect(buildSchedule(chart, STYLES.swing, { choruses: 1, countIn: false, transpose: 0 }).mix.drums).toBe(STYLES.swing.mix?.drums);
+    expect(buildSchedule(chart, waltz, { choruses: 1, countIn: false, transpose: 0 }).mix.drums).toBe((styleMix(waltz).drums ?? 0) - 5);
+    expect(buildSchedule(chart, STYLES.swing, { choruses: 1, countIn: false, transpose: 0 }).mix.drums).toBe(styleMix(STYLES.swing).drums);
     expect(validateChart({ ...chart, mix: { drums: 40 } }).length).toBeGreaterThan(0);
     expect(validateChart({ ...chart, pedal: "H" }).length).toBeGreaterThan(0);
   });

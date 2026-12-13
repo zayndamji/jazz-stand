@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Chart } from "../chart/types";
 import { bossaForm, latinForm, swingForm } from "../fixtures";
-import { bandFor, buildSchedule, type Schedule } from "../engine/schedule";
+import { bandFor, buildSchedule, styleMix, type Schedule } from "../engine/schedule";
 import type { TimelineBar } from "../engine/timeline";
 import { STYLES } from ".";
 import { CASCARA, CLAVE, claveSide, latin } from "./recipes/latin";
@@ -131,7 +131,7 @@ describe("sections in their own style", () => {
     const s = play(latinForm);
     const bar = s.bars.find(bridge)!;
     const swingBass = inBar(s, bar, "bass");
-    const expected = 10 ** (((STYLES.swing.mix?.bass ?? 0) - (latin.mix?.bass ?? 0)) / 20);
+    const expected = 10 ** (((styleMix(STYLES.swing).bass ?? 0) - (styleMix(latin).bass ?? 0)) / 20);
     for (const e of swingBass) expect(e.gain).toBeCloseTo(expected, 6);
   });
 

@@ -6,7 +6,7 @@ import perfJson from "../fixtures/transcription-perf.json";
 import { STYLES } from "../styles";
 import { parseMelody } from "./melody";
 import { PERFORMANCE_LEVEL, partEvents, performanceEvents, performedLevel, recordParts, validatePerformance, type Performance } from "./performance";
-import { buildSchedule, SOLOIST_LIFT, type PlaybackOptions } from "./schedule";
+import { buildSchedule, SOLOIST_LIFT, styleMix, type PlaybackOptions } from "./schedule";
 import { buildTimeline, playOrder } from "./timeline";
 
 const perf = perfJson as Performance;
@@ -147,7 +147,7 @@ describe("the soloist's level", () => {
     const s = buildSchedule(chart, waltz, base);
     expect(s.mix.melody).toBe(SOLOIST_LIFT);
     expect(s.mix.left).toBe(SOLOIST_LIFT);
-    expect(s.mix.bass ?? 0).toBe(waltz.mix?.bass ?? 0);
+    expect(s.mix.bass ?? 0).toBe(styleMix(waltz).bass ?? 0);
     const plain = buildSchedule({ ...chart, transcription: undefined }, waltz, base);
     expect(plain.mix.melody).toBeUndefined();
   });

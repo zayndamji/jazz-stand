@@ -49,10 +49,12 @@ export const samba = partStyle({
   name: "Samba",
   band: ["bass", "guitar", "piano", "drums"],
   reads: ["comp"],
-  mix: { bass: 3, guitar: -0.5, piano: -3.5, drums: 3 },
+  mix: { bass: 3, guitar: -0.5, piano: -3.5, drums: 0 },
+  // Overall level from measured loudness (local/measure/style_loudness.py), so styles play about equally loud.
+  level: 2,
   setup: { tempo: 200 },
   moment: bossaMoment({ guitar: GUITAR, sparseGuitar: 2, hats: HATS, bass: BASS_FIGURES, bassVariations: BASS_VARIATIONS }),
   ending: bossaEnding(),
-  parts: [bossaBass(), bossaPush(PUSH), bossaGuitar({ figures: GUITAR }), bossaPiano({ grooves: PIANO_GROOVES, adds: ADDS }), bossaDrums({ hat: HAT, hats: HATS, ands: ANDS, kick: KICK, rim: RIM, shaker: [0.42, 0.26, 0.3, 0.34, 0.42, 0.26, 0.3, 0.34, 0.42, 0.26, 0.3, 0.34, 0.42, 0.26, 0.3, 0.38] })],
+  parts: [bossaBass(), bossaPush(PUSH), bossaGuitar({ figures: GUITAR }), bossaPiano({ grooves: PIANO_GROOVES, adds: ADDS }), bossaDrums({ hat: HAT, hats: HATS, ands: ANDS, kick: KICK, rim: RIM, shaker: [0.32, 0.2, 0.23, 0.26, 0.32, 0.2, 0.23, 0.26, 0.32, 0.2, 0.23, 0.26, 0.32, 0.2, 0.23, 0.29] })],
   finish: ringGuitar,
 });

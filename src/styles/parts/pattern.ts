@@ -208,6 +208,11 @@ export interface PatternDrumsOptions {
   fills: { phrase: FillHit[][]; section: FillHit[][]; form: FillHit[][] };
   /** Sounds whose weak strokes (under 0.35) now and then drop out, as a hand breathes (the hi-hat, a shaker). */
   breathe?: DrumSound[];
+  /**
+   * A level in dB for a sound of the grooves, as gain on top of the chorus's drum level, so the sample layer the
+   * velocity picks stays (the hi-hat brought up to a record's balance).
+   */
+  levels?: Partial<Record<DrumSound, number>>;
 }
 
 /**
@@ -217,6 +222,7 @@ export interface PatternDrumsOptions {
  */
 export function patternDrums(o: PatternDrumsOptions): Part {
   const grid = o.grid ?? 2;
+  const gains = Object.fromEntries(Object.entries(o.levels ?? {}).map(([s, db]) => [s, 10 ** (db / 20)])) as Partial<Record<DrumSound, number>>;
   return ({ kit, straight }) => {
     const { drum, random } = kit;
     const books = { head: new GrooveBook<DrumGroove>(random, 0.5), solo: new GrooveBook<DrumGroove>(random, 0.5), peak: new GrooveBook<DrumGroove>(random, 0.5) };
@@ -251,6 +257,7 @@ export function patternDrums(o: PatternDrumsOptions): Part {
           if (beat >= stopAt - 0.01 || (crash && slot === 0 && (sound === "kick" || sound === "ride" || sound === "hat"))) return;
           if (!straight && o.breathe?.includes(sound) && v < 0.35 && random() < 0.12) return;
           drum(t + beat, sound, v * level, 0.1);
+          if (gains[sound]) kit.events[kit.events.length - 1].gain! *= gains[sound]!;
         });
       }
       if (fill) for (const [b, sound, v] of fill) drum(t + b, sound, v * (0.9 + 0.2 * (lift - 0.9)));

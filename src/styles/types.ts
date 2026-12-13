@@ -88,4 +88,9 @@ export interface Style {
   twoFeel?: boolean;
   /** Level changes in dB for this style's band, on top of the player's defaults. */
   mix?: Partial<Record<Track, number>>;
+  /**
+   * The style's overall level in dB, added to every part of its band on top of `mix`, so that every style plays
+   * about as loud as the others (set from measured loudness; `mix` sets the balance inside the band).
+   */
+  level?: number;
 }

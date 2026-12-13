@@ -62,12 +62,14 @@ export const funk = partStyle({
   name: "Funk",
   band: ["bass", "piano", "drums"],
   mix: { bass: 9, piano: 0.5, drums: 6 },
+  // Overall level from measured loudness (local/measure/style_loudness.py), so styles play about equally loud.
+  level: -3,
   bass: "electric",
   moment: straightEighths(),
   ending: chordsOnBeats(),
   parts: [
     patternBass({ figures: BASS, home: 36 }),
     patternComp({ grooves: STABS, grid: 4, voicing: "rootless", register: 2, legato: 0.5 }),
-    patternDrums({ grid: 4, head: [groove(0.14)], solo: [groove(0.2), groove(0.2, "ride")], fills: FILLS, breathe: ["hat"] }),
+    patternDrums({ grid: 4, head: [groove(0.14)], solo: [groove(0.2), groove(0.2, "ride")], fills: FILLS, breathe: ["hat"], levels: { hat: 6, ride: 6 } }),
   ],
 });

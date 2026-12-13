@@ -48,6 +48,8 @@ export const five = partStyle({
   // Against Brubeck's 1959 record (piano-solo window, rhythm section only): the piano 9.5 dB under
   // the bass in the mid band and the cymbals about 3 dB louder than the backing tracks had them.
   mix: { bass: 9, piano: -4, drums: 5.5 },
+  // Overall level from measured loudness (local/measure/style_loudness.py), so styles play about equally loud.
+  level: 1.5,
   setup: { clamp: true },
   state: { bassNote: 39, lastBass: 39 },
   moment: swung(),

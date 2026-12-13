@@ -29,6 +29,8 @@ export const bebop = partStyle({
   reads: ["comp"],
   // The bass and ride in front, the piano a little further back than in Swing, under the soloist.
   mix: { bass: 9, guitar: -6, piano: 0, drums: 6.5 },
+  // Overall level from measured loudness (local/measure/style_loudness.py), so styles play about equally loud.
+  level: -1,
   setup: { cymbals: CYMBALS },
   state: { registerDrift: 0, strolling: false, pianoLow: null },
   moment: swingMoment(RECORD_SWING),

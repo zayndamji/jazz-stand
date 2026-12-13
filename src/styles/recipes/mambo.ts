@@ -27,7 +27,7 @@ export const mambo = partStyle({
   name: "Mambo",
   band: ["bass", "piano", "drums"],
   reads: ["comp"],
-  mix: { bass: 7, piano: 1.5, drums: 4 },
+  mix: { bass: 2, piano: 5, drums: 8 },
   setup: { tempo: 190 },
   state: { lastBass: 34 },
   moment: claveMoment(),

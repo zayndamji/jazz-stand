@@ -409,9 +409,16 @@ export function chorusLayoutChanges(chart: Chart, from: number, to: number, at: 
   return at > 0 && layout(from) !== layout(to);
 }
 
+/** A style's level for each part of its band: its `mix` plus its overall `level`. */
+export function styleMix(style: Style): Partial<Record<Track, number>> {
+  const mix = { ...(style.mix ?? {}) };
+  if (style.level) for (const track of style.band) mix[track] = (mix[track] ?? 0) + style.level;
+  return mix;
+}
+
 /** The style's mix with the chart's own level changes (`Chart.mix`), which apply in the chart's own style only. */
 export function mixFor(chart: Chart, style: Style): Partial<Record<Track, number>> {
-  const mix = { ...(style.mix ?? {}) };
+  const mix = styleMix(style);
   if (style.id === chart.style) for (const [track, db] of Object.entries(chart.mix ?? {}) as [Track, number][]) mix[track] = (mix[track] ?? 0) + db;
   // A transcription is about the soloist: both hands sit well in front of the band, their own dynamics kept.
   if (chart.transcription) for (const track of ["melody", "left"] as const) mix[track] = (mix[track] ?? 0) + SOLOIST_LIFT;
@@ -485,12 +492,13 @@ export function playStyles(bars: TimelineBar[], style: Style, feel: Feel, beatsP
   for (const id of ids) {
     const s = STYLES[id] ?? style;
     const parts = band ?? s.band;
+    const own = styleMix(s), chosen = styleMix(style);
     for (const e of inOwnMeters(s, bars, feel, beatsPerBar)) {
       const bar = barAt(e.time);
       if (idOf(bar) !== id || !parts.includes(e.track)) continue;
       const stop = change[bar.index] + STYLE_OVERLAP;
       const duration = e.track !== "drums" && e.time + e.duration > stop ? Math.max(0.05, stop - e.time) : e.duration;
-      const db = (s.mix?.[e.track] ?? 0) - (style.mix?.[e.track] ?? 0);
+      const db = (own[e.track] ?? 0) - (chosen[e.track] ?? 0);
       out.push(db || duration !== e.duration ? { ...e, duration, ...(db ? { gain: (e.gain ?? 1) * 10 ** (db / 20) } : {}) } : e);
     }
   }

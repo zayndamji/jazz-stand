@@ -83,6 +83,8 @@ export interface PartStyle {
   meters?: number[];
   twoFeel?: boolean;
   mix?: Partial<Record<Track, number>>;
+  /** Overall level in dB (`Style.level`). */
+  level?: number;
   /** How the band is set up (band.ts). */
   setup?: BandOptions;
   /** "electric" plays the bass part on the electric bass (funk, rock); the upright unless given. */
@@ -131,6 +133,7 @@ export function partStyle(def: PartStyle): Style {
     ...(def.meters && { meters: def.meters }),
     ...(def.twoFeel && { twoFeel: def.twoFeel }),
     ...(def.mix && { mix: def.mix }),
+    ...(def.level && { level: def.level }),
     generate(bars, seed, feel) {
       const kit = band(bars, seed, feel, def.setup);
       if (!kit.music.length) return kit.events;

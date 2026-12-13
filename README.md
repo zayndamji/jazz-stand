@@ -90,10 +90,10 @@ You can also import a tune with "Import a tune" under Your tunes in the library:
 
 Each style is a recipe file in `src/styles/recipes/`, and every file there shows up in the Style menu. Copy [`src/styles/template.ts`](src/styles/template.ts) to `src/styles/recipes/<id>.ts` and change its `id` and `name`. A recipe sets:
 
-- `band`: the parts that play (`bass`, `piano`, `guitar`, `drums`), with `mix` levels in dB, and `bass: "electric"` for the electric bass.
+- `band`: the parts that play (`bass`, `piano`, `guitar`, `drums`), with `mix` levels in dB for the balance inside the band, `level` in dB so the style plays about as loud as the others, and `bass: "electric"` for the electric bass.
 - `meters`: the beats per bar it plays (4 unless given).
 - `moment`: how each bar's time is worked out, `straightEighths()` or `swung()` from `src/styles/parts/moments.ts`.
-- `parts`: what plays each bar. The pattern parts in `src/styles/parts/pattern.ts` take tables: bass figures by chord role (root, 5th, a half step into the next chord), comping grooves as two bars of eighth or sixteenth slots, and drum grooves as a velocity per slot for each sound, the hand percussion included, plus fills. For a band that improvises, use the parts the original styles are made of, in `src/styles/parts/` (walking bass, swing piano, clave parts).
+- `parts`: what plays each bar. The pattern parts in `src/styles/parts/pattern.ts` take tables: bass figures by chord role (root, 5th, a half step into the next chord), comping grooves as two bars of eighth or sixteenth slots, and drum grooves as a velocity per slot for each sound, the hand percussion included, plus fills and a level per sound. For a band that improvises, use the parts the original styles are made of, in `src/styles/parts/` (walking bass, swing piano, clave parts).
 - `ending`: what the last bar plays, such as `chordsOnBeats()`.
 
 Every style answers the chart's `feel` (density, comping, swing, brushes) without code of its own. Then:

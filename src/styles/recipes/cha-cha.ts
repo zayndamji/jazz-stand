@@ -44,12 +44,14 @@ export const chaCha = partStyle({
   id: "cha-cha",
   name: "Cha-cha",
   band: ["bass", "piano", "drums"],
-  mix: { bass: 7, piano: 1, drums: 3 },
+  mix: { bass: -3, piano: 3, drums: 6 },
+  // Overall level from measured loudness (local/measure/style_loudness.py), so styles play about equally loud.
+  level: 1.5,
   moment: straightEighths(),
   ending: chordsOnBeats(),
   parts: [
     patternBass({ figures: BASS, home: 36 }),
     patternComp({ grooves: GUAJEO, voicing: "open", register: 3, legato: 0.6, push: true }),
-    patternDrums({ head: [groove], fills: FILLS, breathe: ["guiro"] }),
+    patternDrums({ head: [groove], fills: FILLS, breathe: ["guiro"], levels: { kick: -6, guiro: 6, cowbell: 2, conga: 2 } }),
   ],
 });
