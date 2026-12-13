@@ -232,6 +232,17 @@ describe("the record's bass and drums", () => {
     expect(drums[2].gain).toBeCloseTo(10 ** (-6 / 20));
   });
 
+  it("play a comping part on its own track, and take the band's piano's place", () => {
+    const comped = { ...withBand, piano: [{ bar: 4, beat: 0, length: 2, midi: 60, vel: 70 }, { bar: 4, beat: 0, length: 2, midi: 64, vel: 70 }] };
+    expect(validatePerformance(comped)).toEqual([]);
+    expect(recordParts(comped)).toEqual(["piano", "bass", "drums"]);
+    expect(validatePerformance({ ...comped, guitar: [{ bar: 4, beat: 0, vel: 60 }] })[0]).toMatch(/guitar note 1/);
+    const piano = partEvents(chart, bars, comped, solo, "piano");
+    expect(piano.map((e) => [e.track, e.notes![0]])).toEqual([["piano", 60], ["piano", 64]]);
+    const s = buildSchedule(chart, waltz, { ...base, performance: { ...played, data: comped, band: true } });
+    expect(track(s, "piano").filter((e) => inSolo(s, e)).flatMap((e) => e.notes!)).toEqual([60, 64]);
+  });
+
   it("take the band's place over the performance's bars with Band on the record's, and only there", () => {
     const s = buildSchedule(chart, waltz, { ...base, performance: { ...played, data: withBand, band: true } });
     expect(track(s, "bass").filter((e) => inSolo(s, e)).map((e) => e.notes![0])).toEqual([41, 45, 43]);

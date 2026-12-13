@@ -11,7 +11,7 @@ interface Props {
   shift: number;
   /** Semitones to print the other parts in (the record's bass and drums, in concert pitch): the tune's transposition. */
   concertShift?: number;
-  /** Names of the score's other parts to show (`part-name`: "Bass", "Drums"): the parts playing; the rest are hidden. */
+  /** Ids of the score's other parts to show (`P-piano`, `P-bass`... as `part-staves` writes them): the parts playing; the rest are hidden. */
   showParts?: string[];
   /** Printed bar to highlight, from 1, or null. */
   bar: number | null;
@@ -271,7 +271,7 @@ export function LeadSheet({ chartId, shift, concertShift = shift, showParts = []
     o.Sheet.Transpose = shift;
     o.Sheet.Instruments.forEach((part, i) => {
       part.Transpose = i === 0 ? 0 : concertShift - shift;
-      if (i > 0) part.Visible = showParts.includes(part.Name);
+      if (i > 0) part.Visible = showParts.includes(part.IdString);
     });
     // With more than one part showing, each staff is named (in full on the first system, abbreviated after), which also
     // leaves room at the left for a grand staff's brace.

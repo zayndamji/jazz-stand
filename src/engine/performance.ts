@@ -26,15 +26,18 @@ export interface Performance {
   span: [number, number];
   notes: PerformedNote[];
   /**
-   * The record's bass, note by note (transcribed from its bass stem, on the same beat grid as the soloist): with
-   * Band "The record's" it plays in `span` bars in place of the band's bass. Missing: the band's bass plays.
+   * The record's piano, guitar and bass, note by note (transcribed from their stems, on the same beat grid as the
+   * soloist): with Band "The record's" each plays in `span` bars in place of the band's part on that track. Missing:
+   * the band's own plays.
    */
+  piano?: PartNote[];
+  guitar?: PartNote[];
   bass?: PartNote[];
   /** The record's drums, hit by hit, as sounds of the site's kit: like `bass`, in place of the band's drums. */
   drums?: DrumHit[];
 }
 
-/** A note of the record's bass, timed like a `PerformedNote`. */
+/** A note of one of the record's pitched parts (`PITCHED_PARTS`), timed like a `PerformedNote`. */
 export interface PartNote {
   /** Printed measure, from 1. */
   bar: number;
@@ -60,9 +63,12 @@ export interface DrumHit {
   db?: number;
 }
 
-/** The record's parts a performance can hold, each played on the band's track of the same name. */
-export const RECORD_PARTS = ["bass", "drums"] as const;
+/** The record's pitched parts a performance can hold, each played on the band's track of the same name. */
+export const PITCHED_PARTS = ["piano", "guitar", "bass"] as const;
+/** The record's parts a performance can hold, in score order: the pitched ones and the drums. */
+export const RECORD_PARTS = [...PITCHED_PARTS, "drums"] as const;
 export type RecordPart = (typeof RECORD_PARTS)[number];
+type PitchedPart = (typeof PITCHED_PARTS)[number];
 
 const DRUMS: DrumSound[] = ["kick", "rim", "hat", "pedal", "ride", "bell", "snare", "tomHigh", "tomLow", "crash", "brush", "brushTap"];
 
@@ -121,12 +127,14 @@ export function validatePerformance(p: unknown): string[] {
     if (!ok && errors.length < 5) errors.push(`note ${i + 1} needs bar, beat, length, midi (21 to 108), vel (1 to 127) and hand ("rh" or "lh")`);
   });
   const timed = (n: Partial<PartNote>) => Number.isInteger(n?.bar) && Number.isFinite(n?.beat) && Number.isInteger(n?.vel) && n.vel! >= 1 && n.vel! <= 127;
-  if (perf.bass !== undefined) {
-    if (!Array.isArray(perf.bass)) errors.push("bass must be a list");
+  for (const part of PITCHED_PARTS) {
+    const notes = perf[part];
+    if (notes === undefined) continue;
+    if (!Array.isArray(notes)) errors.push(`${part} must be a list`);
     else
-      perf.bass.forEach((n, i) => {
+      notes.forEach((n, i) => {
         const ok = timed(n) && n.length > 0 && Number.isInteger(n.midi) && n.midi >= 21 && n.midi <= 108;
-        if (!ok && errors.length < 8) errors.push(`bass note ${i + 1} needs bar, beat, length, midi (21 to 108) and vel (1 to 127)`);
+        if (!ok && errors.length < 8) errors.push(`${part} note ${i + 1} needs bar, beat, length, midi (21 to 108) and vel (1 to 127)`);
       });
   }
   if (perf.drums !== undefined) {
@@ -237,9 +245,9 @@ export function performanceEvents(chart: Chart, bars: TimelineBar[], perf: Perfo
 }
 
 /**
- * The record's bass and drums as note events, like `performanceEvents`: each playing bar for which `plays` is true
- * takes its printed measure's notes at their own beats; the bass in the bar's key, held past the bar only into the
- * next printed measure; drum hits as they are (they ring by themselves), a hit's `db` as gain. Velocity vel / 127, the band's own scale.
+ * The record's parts as note events, like `performanceEvents`: each playing bar for which `plays` is true takes its
+ * printed measure's notes at their own beats; a pitched part (piano, guitar, bass) on its track, in the bar's key, held
+ * past the bar only into the next printed measure; drum hits as they are (they ring by themselves), a hit's `db` as gain. Velocity vel / 127, the band's own scale.
  */
 export function partEvents(chart: Chart, bars: TimelineBar[], perf: Pick<Performance, RecordPart>, plays: (bar: TimelineBar) => boolean, part: RecordPart): NoteEvent[] {
   const sheet = new Map(chartBars(chart).map((b) => [key(b.ref), b.sheetNumber]));
@@ -264,7 +272,7 @@ export function partEvents(chart: Chart, bars: TimelineBar[], perf: Pick<Perform
       }
       const length = continues ? note.length : Math.min(note.length, (bar.beats ?? chart.beatsPerBar) - note.beat);
       if (length <= 0.02) continue;
-      events.push({ track: "bass", time: time(note.beat), duration: length, velocity, notes: [note.midi + bar.transpose] });
+      events.push({ track: part as PitchedPart, time: time(note.beat), duration: length, velocity, notes: [note.midi + bar.transpose] });
     }
   });
   return events;
