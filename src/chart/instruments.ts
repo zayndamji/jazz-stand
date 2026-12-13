@@ -32,6 +32,11 @@ export function soloistInstrument(name: string | undefined): string | undefined 
   return undefined;
 }
 
+/** The sampled sound a transcription's line plays on in place of the piano, for a soloist the site has samples of. */
+export function soloistSound(name: string | undefined): "tenor" | undefined {
+  return /tenor sax/.test((name ?? "").toLowerCase()) ? "tenor" : undefined;
+}
+
 /** Half steps the lead sheet's notes move for a transposition of `folded` half steps (within a tritone) on this
  * instrument: the octave its written part sits in kept (a tenor part an octave over a B♭ one). */
 export const sheetShift = (folded: number, instrument: Instrument) => folded + 12 * (instrument.octaves ?? 0);

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Player, type Mixable, type Position } from "../audio/player";
 import { isMinorKey, keyPitchClass, parseBar, spellingPc, transposeSymbol } from "../chart/chords";
-import { INSTRUMENTS, sheetShift, soloistInstrument } from "../chart/instruments";
+import { INSTRUMENTS, sheetShift, soloistInstrument, soloistSound } from "../chart/instruments";
 import { TEMPO, type Chart } from "../chart/types";
 import { hasHead, loadMelody } from "../charts/heads";
 import { hasPerformance, loadPerformance } from "../charts/performances";
@@ -333,7 +333,9 @@ export function TunePage({
   // only has to start the audio. A failure shows when Play is pressed, which waits on the same files.
   useEffect(() => {
     getPlayer().preload().catch(() => {});
-  }, []);
+    // a tenor transcription's line has samples of its own, fetched only here
+    if (soloistSound(transcription?.instrument) === "tenor") getPlayer().needTenor().catch(() => {});
+  }, [transcription?.instrument]);
 
   // Remember when this tune was opened, for the library's "Recently opened" order.
   useEffect(() => recordOpened(chart.id), [chart.id]);

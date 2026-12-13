@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Join the source samples of each instrument into one MP3 and write the region table.
 
-Reads assets/samples/<instrument>/*.mp3 (piano, bass, ebass, guitar, drums), decodes each
+Reads assets/samples/<instrument>/*.mp3 (piano, bass, ebass, guitar, tenor, drums), decodes each
 file to 44.1 kHz stereo, joins them in sorted file order with 0.1 s of silence before
 each one and after the last, and encodes public/samples/<instrument>/<instrument>.mp3
 with libmp3lame (-q:a 5, drums -q:a 4: the cymbals need it). Also writes
@@ -35,7 +35,7 @@ TABLE = ROOT / "src" / "audio" / "sprites.json"
 
 RATE = 44100
 GAP = 0.1  # seconds of silence before each sample and after the last
-INSTRUMENTS = {"piano": "5", "bass": "5", "ebass": "5", "guitar": "5", "drums": "4"}  # LAME -q:a
+INSTRUMENTS = {"piano": "5", "bass": "5", "ebass": "5", "guitar": "5", "tenor": "5", "drums": "4"}  # LAME -q:a
 # File stems spell sharps with "s" ("Fs3") and may use flats; regions are named with sharps ("F#3").
 FLAT_TO_SHARP = {"Cs": "C#", "Ds": "D#", "Fs": "F#", "Gs": "G#", "As": "A#", "Db": "C#", "Eb": "D#", "Gb": "F#", "Ab": "G#", "Bb": "A#"}
 

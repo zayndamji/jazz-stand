@@ -67,7 +67,8 @@ def tune_and_level(src: Path, dst: Path, name: str) -> tuple[float, float]:
     rms = 20 * np.log10(np.sqrt(np.mean(y[: RATE // 2] ** 2)) + 1e-12)
     gain = LEVEL - rms
     ratio = 2 ** (-cents / 1200)
-    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(src), "-af", f"asetrate={RATE * ratio:.3f},aresample={RATE},volume={gain:.2f}dB", "-ar", str(RATE), str(dst)], check=True)
+    # resampled to RATE first: asetrate retunes by reinterpreting the rate, so a 48 kHz source would also drop 147 cents
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(src), "-af", f"aresample={RATE},asetrate={RATE * ratio:.3f},aresample={RATE},volume={gain:.2f}dB", "-ar", str(RATE), str(dst)], check=True)
     return float(cents), float(gain)
 
 LICENSE = """# Electric bass samples

@@ -73,6 +73,8 @@ export interface OfflineOptions {
   settings: PlayerSettings;
   /** The decoded sample files (a player's `files()`). */
   samples: Record<SpriteName, Tone.ToneAudioBuffer>;
+  /** The tenor saxophone's decoded file (a player's `tenorFile()`), for a tenor transcription's line; without it the line plays on the piano. */
+  tenor?: Tone.ToneAudioBuffer | null;
   /** Seed for the drums' draws and the room (`Player.seed`); null draws from Math.random. */
   seed?: number | null;
   /** Seconds to render from the Transport's start: by default to the end of the song (`songSeconds`), required for a loop. */
@@ -151,7 +153,7 @@ export async function renderOffline(schedule: Schedule, opts: OfflineOptions): P
   inContext(() => {
     const player = new Player();
     player.seed = opts.seed ?? null;
-    player.build(opts.samples);
+    player.build(opts.samples, opts.tenor ?? null);
     player.useSettings(opts.settings);
     opts.onPlayer?.(player);
     // `play` starts the Transport "+0.05" from now; start it at `start` exactly instead.

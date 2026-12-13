@@ -90,8 +90,20 @@ export interface SpriteSamplerOptions {
   regions: Regions;
   /** Fade-out in seconds after a note ends. */
   release: number;
-  /** Low-pass per voice: cutoff runs from `low` Hz at velocity 0 to `high` Hz at velocity 1. */
-  brightness?: { low: number; high: number };
+  /**
+   * Low-pass per voice: cutoff runs from `low` Hz at velocity 0 to `high` Hz at velocity 1. With `follow`, `low` and
+   * `high` are multiples of the note's own frequency (a horn's overtones fall off by harmonic, not by Hz).
+   */
+  brightness?: { low: number; high: number; follow?: boolean };
+  /**
+   * A horn's vibrato on a held note: the pitch swings `cents` either way `rate` times a second, starting `delay`
+   * seconds into the note and growing to full depth over `rise` seconds.
+   */
+  vibrato?: { rate: number; cents: number; delay: number; rise: number };
+  /** dB a second a held note's level falls from 150 ms in (a horn player easing off the note). */
+  decay?: number;
+  /** A breath under each note: pink noise band-passed around `hz`, `db` under the note's level. */
+  breath?: { hz: number; db: number };
   /**
    * Vary each note, for an instrument sampled once per pitch (the guitar), so a repeated chord isn't the same
    * recording again: start up to `offset` seconds into the sample, detune up to `cents`, move the brightness by up to
@@ -138,6 +150,18 @@ export function fadeVoice(amp: GainNode, start: number, at: number, fade: number
   amp.gain.cancelScheduledValues(at);
   if (start >= at) amp.gain.setValueAtTime(0, at);
   else amp.gain.setTargetAtTime(0, at, Math.max(0.005, fade / 5));
+}
+
+/** The playback rate through a held note with vibrato: `rate` swinging `cents` either way, rising in over `rise` s. */
+export function vibratoCurve(rate: number, vib: { rate: number; cents: number; rise: number }, seconds: number): number[] {
+  const n = Math.max(2, Math.ceil(seconds * 100));
+  const out: number[] = new Array(n);
+  for (let i = 0; i < n; i++) {
+    const t = (i / (n - 1)) * seconds;
+    const depth = vib.cents * Math.min(1, t / Math.max(0.01, vib.rise));
+    out[i] = rate * 2 ** ((depth * Math.sin(2 * Math.PI * vib.rate * t)) / 1200);
+  }
+  return out;
 }
 
 /**
@@ -210,7 +234,8 @@ export class SpriteSampler {
     const b = this.options.brightness;
     if (b) {
       const v = Math.min(1, Math.max(0, velocity));
-      filter = new Tone.Filter({ type: "lowpass", rolloff: -12, frequency: Math.min(16000, b.low * (b.high / b.low) ** v * tone) });
+      const scale = b.follow ? 440 * 2 ** ((midi - 69) / 12) : 1;
+      filter = new Tone.Filter({ type: "lowpass", rolloff: -12, frequency: Math.min(16000, scale * b.low * (b.high / b.low) ** v * tone) });
       Tone.connect(amp, filter);
       filter.connect(this.output);
     } else Tone.connect(amp, this.output);
@@ -223,6 +248,32 @@ export class SpriteSampler {
     const { hold, fade } = noteSpan(duration, maxLen, release);
     source.fadeOut = fade;
     source.stop(snapTime(time + hold));
+    const vib = this.options.vibrato;
+    if (vib && hold > vib.delay + 0.1) source.playbackRate.setValueCurveAtTime(vibratoCurve(rate, vib, hold - vib.delay), time + vib.delay, hold - vib.delay);
+    const decay = this.options.decay;
+    if (decay && hold > 0.25) {
+      amp.gain.setValueAtTime(gain, time + 0.15);
+      amp.gain.exponentialRampToValueAtTime(gain * 10 ** (-decay * (hold - 0.15) / 20), time + hold);
+    }
+    let breath: Tone.Noise | undefined;
+    const br = this.options.breath;
+    if (br) {
+      // the breath follows the note: in with its attack, out with its release
+      breath = new Tone.Noise("pink");
+      const shape = new Tone.Filter({ type: "bandpass", frequency: br.hz, Q: 0.8 });
+      const level = Tone.getContext().createGain();
+      const peak = velocity * gain * 10 ** (br.db / 20);
+      level.gain.setValueAtTime(0, time);
+      level.gain.linearRampToValueAtTime(peak, time + 0.03);
+      level.gain.setValueAtTime(peak, time + hold);
+      level.gain.linearRampToValueAtTime(0, time + hold + fade);
+      breath.connect(shape);
+      Tone.connect(shape, level);
+      Tone.connect(level, filter ?? this.output);
+      breath.start(time).stop(time + hold + fade + 0.05);
+      const noise = breath;
+      noise.onstop = () => whenRendered(source.context, () => { level.disconnect(); shape.dispose(); noise.dispose(); });
+    }
 
     const voice: Voice = { source, amp, start: time };
     this.voices.add(voice);

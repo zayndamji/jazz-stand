@@ -33,7 +33,7 @@
   const { renderOffline, interleave, songSeconds } = await import("/src/audio/offline.ts");
   const seconds = requested ?? songSeconds(schedule, bpm);
   if (seconds === null) return "This schedule loops: set window.RECORD_SECONDS.";
-  const render = await renderOffline(schedule, { settings, samples: await samples, seed, seconds });
+  const render = await renderOffline(schedule, { settings, samples: await samples, tenor: await player.tenorFile(), seed, seconds });
   const pcm = interleave(render.buffer, render.start, seconds);
   const rate = render.buffer.sampleRate;
   const post = (file, body, query = "") => fetch(`/__recording?tune=${tune}&name=${file}${query}`, { method: "POST", body }).then(async (r) => (r.ok ? r.text() : Promise.reject(new Error(await r.text()))));

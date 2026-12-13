@@ -73,6 +73,12 @@ describe("performanceEvents", () => {
     expect(last.duration).toBeCloseTo(3);
   });
 
+  it("plays a tenor saxophonist's line on the tenor's samples, and a pianist's on the piano", () => {
+    const tenor = { ...chart, transcription: { ...chart.transcription!, instrument: "tenor saxophone" } };
+    expect(performanceEvents(tenor, bars, perf, solo, { hands: ["rh"] }).every((e) => e.sound === "tenor")).toBe(true);
+    expect(performanceEvents(chart, bars, perf, solo, { hands: ["rh", "lh"] }).some((e) => e.sound)).toBe(false);
+  });
+
   it("plays every note at one level with even dynamics", () => {
     const events = performanceEvents(chart, bars, perf, solo, { hands: ["rh", "lh"], dynamics: "even" });
     expect(new Set(events.map((e) => e.velocity))).toEqual(new Set([PERFORMANCE_LEVEL]));

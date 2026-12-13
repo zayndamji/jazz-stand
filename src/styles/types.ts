@@ -35,8 +35,11 @@ export interface NoteEvent {
   gain?: number;
   /** Which drum for the drums track. */
   drum?: DrumSound;
-  /** An electric bass in place of the upright, on the bass track (a style's `bass: "electric"`). */
-  sound?: "electric";
+  /**
+   * Another sampled instrument on the track: an electric bass in place of the upright on the bass track (a style's
+   * `bass: "electric"`), or a tenor saxophone in place of the piano on the melody track (a tenor transcription's line).
+   */
+  sound?: "electric" | "tenor";
 }
 
 /** How the band should play beyond the chords, set per playback. */

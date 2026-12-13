@@ -183,7 +183,7 @@ Measuring recordings, typing heads and transcribing solos use the [music toolkit
 - The piano plays rootless voicings and the guitar real guitar grips over its thumb, each voice-led from the last and sharing the tensions the next chord asks for.
 - The player schedules everything on the Tone.js clock in beats, so tempo, key and style changes apply while playing.
 - The lead sheet is MusicXML rendered by OpenSheetMusicDisplay and transposed with the chart.
-- A transcription's solo plays from its performance file, note by note at the beats and velocities it was played with, through the same piano samples; the record itself is never played or shipped.
+- A transcription's solo plays from its performance file, note by note at the beats and velocities it was played with, through the piano samples (a tenor saxophonist's through tenor samples, loaded only on that page); the record itself is never played or shipped.
 - There is no server. Everything, including the audio, runs in the browser.
 
 ## Project layout
@@ -217,7 +217,7 @@ Measuring recordings, typing heads and transcribing solos use the [music toolkit
 - Fluid R3 GM SoundFont by Frank Wen (MIT): bass samples, rendered to MP3 by Benjamin Gleitzman in [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts) (renderings CC BY 3.0)
 - [FreePats Spanish Classical Guitar](https://github.com/freepats/spanish-classical-guitar) by roberto@zenvoid.org (CC0): nylon guitar samples
 - [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums) by Versilian Studios and Karoryfer Samples (CC0): drum samples
-- [Versilian Community Sample Library](https://github.com/sgossner/VCSL) by Versilian Studios (CC0): congas, shaker, cowbell, guiro and claves
+- [Versilian Community Sample Library](https://github.com/sgossner/VCSL) by Versilian Studios (CC0): congas, shaker, cowbell, guiro, claves and the tenor saxophone
 - "Cona(A)-Slap" by [Sassaby](https://freesound.org/people/Sassaby/sounds/512065/) on Freesound (CC0): conga slap
 - [Pastabass](https://github.com/sfzinstruments/karoryfer.pastabass) by Karoryfer Samples (CC0): electric bass samples
 - Brushes are synthesized in `src/audio/drumkit.ts`
