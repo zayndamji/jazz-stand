@@ -6,7 +6,7 @@ import { patternBass, patternComp, patternDrums, type BassFigure, type DrumGroov
 
 /**
  * Cha-cha-chá, straight eighths at a medium tempo: the bass on 1, the and of 2 and 3, with the "cha-cha" on 4 and
- * its and leading into the next bar; the piano on a guajeo of offbeats; the cowbell on the beats, a short guiro
+ * its and leading into the next bar; the piano on the beats (1, 2, 3, 4 and the and of 4, or 1, 2 and the and of 3); the cowbell on the beats, a short guiro
  * stroke on 1 and 3 over a soft shaker on the eighths, the congas' tumbao (a slap on 2, open tones on 4 and its
  * and), a light kick on 1 and 3. Balance and percussion measured against two cha-cha backing tracks
  * (local/measure/style-refs/cha-cha/).
@@ -18,9 +18,14 @@ const BASS: BassFigure[] = [
 ];
 
 const g = (id: string, weight: number, a: CompHit[], b: CompHit[]): Groove => ({ id, weight, bars: [a, b] });
-const GUAJEO: Groove[] = [
-  g("guajeo", 1, [[1, 0.35, 0.46], [2, 0.35, 0.44], [4, 0.35, 0.46], [5, 0.35, 0.44], [7, 0.4, 0.48]], [[0, 0.35, 0.46], [2, 0.35, 0.44], [3, 0.35, 0.46], [5, 0.35, 0.44], [6, 0.35, 0.46]]),
-  g("cha", 0.8, [[0, 0.8, 0.46], [6, 0.3, 0.44], [7, 0.3, 0.46]], [[2, 0.8, 0.46], [6, 0.3, 0.44], [7, 0.3, 0.46]]),
+/**
+ * The piano on the beats, as on the two cha-cha references (both strike beat 1 in nearly every bar): 1, 2, 3, 4 and
+ * the and of 4 (the "cha-cha"), and 1, 2 and the and of 3, held most of the way to the next chord.
+ */
+const PIANO: Groove[] = [
+  g("cha-cha", 1, [[0, 0.9, 0.46], [2, 0.9, 0.42], [4, 0.9, 0.44], [6, 0.45, 0.42], [7, 0.5, 0.46]], [[0, 0.9, 0.46], [2, 0.9, 0.42], [5, 1.3, 0.44]]),
+  g("montuno", 0.8, [[0, 0.9, 0.46], [2, 0.9, 0.42], [5, 1.3, 0.44]], [[0, 0.9, 0.46], [2, 0.9, 0.42], [4, 0.9, 0.44], [6, 0.45, 0.42], [7, 0.5, 0.46]]),
+  g("beats", 0.5, [[0, 0.9, 0.46], [2, 0.9, 0.42], [4, 0.9, 0.44], [6, 0.9, 0.42]], [[0, 0.9, 0.46], [2, 0.9, 0.42], [4, 0.9, 0.44], [6, 0.45, 0.42], [7, 0.5, 0.46]]),
 ];
 
 const groove: DrumGroove = {
@@ -55,7 +60,7 @@ export const chaCha = partStyle({
   ending: chordsOnBeats(),
   parts: [
     patternBass({ figures: BASS, home: 36 }),
-    patternComp({ grooves: GUAJEO, voicing: "open", register: 3, legato: 0.6, push: true }),
+    patternComp({ grooves: PIANO, voicing: "open", register: 3, legato: 0.75, push: true }),
     patternDrums({ head: [groove], fills: FILLS, breathe: ["shaker"], levels: { kick: -6, guiro: -2, cowbell: 2, conga: 2, shaker: -3 } }),
   ],
 });
