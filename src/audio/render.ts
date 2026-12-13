@@ -1,7 +1,7 @@
 import * as Tone from "tone";
 import type { ClickMode, Schedule } from "../engine/schedule";
 import { exportClicks, exportLength, exportRun, tempoMap } from "./export";
-import { buildDesk, buildVoices, channelDb, clickAt, END_FADE, roomBuffer, strike, type Mixable, type SpriteName } from "./player";
+import { buildDesk, buildVoices, channelDb, clickAt, END_FADE, roomBuffer, strike, type Mixable, type SpriteFiles } from "./player";
 import { afterRender } from "./sprite";
 
 /** Seconds of silence before beat 0, for notes the band plays a little ahead of it. */
@@ -24,7 +24,7 @@ export interface RenderOptions {
  * timed by the player's tempo and ritard (`tempoMap`), the count-in and metronome clicks, and the end's ring and fade.
  * Tone's global context is the offline one while this sets up, so the live band must be stopped first.
  */
-export async function renderAudio(files: Record<SpriteName, Tone.ToneAudioBuffer>, schedule: Schedule, o: RenderOptions): Promise<AudioBuffer> {
+export async function renderAudio(files: SpriteFiles, schedule: Schedule, o: RenderOptions): Promise<AudioBuffer> {
   const { events, end, looped } = exportRun(schedule);
   const map = tempoMap(schedule, o.bpm);
   const { fadeAt, total } = exportLength(schedule, map, end, looped);

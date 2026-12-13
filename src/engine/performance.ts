@@ -1,3 +1,4 @@
+import { isSound } from "../audio/sounds";
 import { soloistSound } from "../chart/instruments";
 import type { Chart } from "../chart/types";
 import type { DrumSound, NoteEvent } from "../styles/types";
@@ -204,8 +205,9 @@ export function performanceEvents(chart: Chart, bars: TimelineBar[], perf: Perfo
   const sounding = (bar: TimelineBar | undefined) => !!bar && !!bar.ref && !bar.countIn && !bar.tonic && bar.trade !== "drums" && bar.trade !== "out" && plays(bar);
   const numberOf = (bar: TimelineBar) => sheet.get(key(bar.ref!));
   const even = opts.dynamics === "even";
-  // a tenor saxophonist's line plays on the tenor's samples (the player falls back to the piano until they load)
-  const sound = soloistSound(chart.transcription?.instrument);
+  // a transcribed horn's line plays on its own samples where the site has them (the piano until they load)
+  const named = soloistSound(chart.transcription?.instrument);
+  const sound = named && isSound(named) ? named : undefined;
   const events: NoteEvent[] = [];
   bars.forEach((bar, i) => {
     if (!sounding(bar)) return;

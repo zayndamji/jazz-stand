@@ -333,8 +333,9 @@ export function TunePage({
   // only has to start the audio. A failure shows when Play is pressed, which waits on the same files.
   useEffect(() => {
     getPlayer().preload().catch(() => {});
-    // a tenor transcription's line has samples of its own, fetched only here
-    if (soloistSound(transcription?.instrument) === "tenor") getPlayer().needTenor().catch(() => {});
+    // a transcribed horn's line plays on its own samples, fetched only on its page
+    const sound = soloistSound(transcription?.instrument);
+    if (sound) getPlayer().needSound(sound).catch(() => {});
   }, [transcription?.instrument]);
 
   // Remember when this tune was opened, for the library's "Recently opened" order.

@@ -1,3 +1,4 @@
+import type { SoundName } from "../audio/sounds";
 import type { TimelineBar } from "../engine/timeline";
 
 /**
@@ -35,11 +36,8 @@ export interface NoteEvent {
   gain?: number;
   /** Which drum for the drums track. */
   drum?: DrumSound;
-  /**
-   * Another sampled instrument on the track: an electric bass in place of the upright on the bass track (a style's
-   * `bass: "electric"`), or a tenor saxophone in place of the piano on the melody track (a tenor transcription's line).
-   */
-  sound?: "electric" | "tenor";
+  /** Another sampled instrument in place of the track's own (`SOUNDS` in src/audio/sounds.ts): a style's electric bass, a transcribed horn's line. */
+  sound?: SoundName;
 }
 
 /** How the band should play beyond the chords, set per playback. */

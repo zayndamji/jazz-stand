@@ -13,7 +13,7 @@ The repo is the framework only. Your tunes stay on your machine, out of git, and
 - A band that plays like a live one: a lighter head, a build through the solos, fills at phrase ends, and no two choruses note for note the same.
 - Chord chart and lead sheet views, with the bar that's playing highlighted. Click any bar to play from it.
 - Loop a section or any run of bars, with an optional speed-up on each pass.
-- Transpose the tune, or print it for a B♭, E♭ or F instrument or a tenor sax (B♭ an octave up) while the band stays in concert pitch.
+- Transpose the tune, or print it for a B♭, E♭ or F instrument or a tenor or baritone sax (in their own octaves) while the band stays in concert pitch.
 - Practice tools: chord tones and a scale that fits for the chord that's playing and the next, as note names, a keyboard, or both; a guide-tone line of 3rds and 7ths under the chords, which the piano can play; trade fours or eights with the drums, play the melody with the band, hide the chords to learn a tune by heart, move the key every chorus.
 - A mixer with mute, solo and presets such as "Bass and drums".
 - A learn page for every tune: the chord sounding and the next with their notes and scales, the notes they share lined up, plus drills that each practise one skill (every scale and chord of the tune, finding the bars the band plays, naming the chord, the chord that comes next, a transcribed solo phrase by phrase), with a learning hub that keeps your record in the browser.
@@ -183,7 +183,7 @@ Measuring recordings, typing heads and transcribing solos use the [music toolkit
 - The piano plays rootless voicings and the guitar real guitar grips over its thumb, each voice-led from the last and sharing the tensions the next chord asks for.
 - The player schedules everything on the Tone.js clock in beats, so tempo, key and style changes apply while playing.
 - The lead sheet is MusicXML rendered by OpenSheetMusicDisplay and transposed with the chart.
-- A transcription's solo plays from its performance file, note by note at the beats and velocities it was played with, through the piano samples (a tenor saxophonist's through tenor samples, loaded only on that page); the record itself is never played or shipped.
+- A transcription's solo plays from its performance file, note by note at the beats and velocities it was played with, through the piano samples (a horn through its own samples where the site has them, loaded only on that page: a tenor sax so far); the record itself is never played or shipped.
 - There is no server. Everything, including the audio, runs in the browser.
 
 ## Project layout

@@ -6,6 +6,7 @@ import type { NoteEvent, Track } from "../styles/types";
 import { DrumKit } from "./drumkit";
 import { SpriteSampler, loadSprite, setTimeOrigin, snapTime, whenRendered } from "./sprite";
 import { roomImpulse } from "./room";
+import { SOUNDS, isSound, type SoundName } from "./sounds";
 import { seededRandom } from "../styles/random";
 import sprites from "./sprites.json";
 
@@ -106,7 +107,10 @@ const RESTRIKE_LEVEL = 0.8;
 /** Seconds the band fades over at the end of the song (a user's stop keeps `FADE`). How long it rings first: `ringSeconds` in schedule.ts. */
 export const END_FADE = 1.5;
 
-export const SPRITES: SpriteName[] = ["piano", "bass", "ebass", "guitar", "drums"];
+/** The band's own sample files. */
+const BAND_SPRITES = ["piano", "bass", "guitar", "drums"] as const;
+/** The files fetched whenever a tune opens: the band's and the sounds a style may ask for (`SOUNDS`' `preload`). */
+export const SPRITES: SpriteName[] = [...BAND_SPRITES, ...Object.values(SOUNDS).filter((d) => "preload" in d && d.preload).map((d) => d.sprite)];
 /** The room's reverb: seconds of decay and of pre-delay (`roomImpulse`). */
 const ROOM = { decay: 1.4, preDelay: 0.01 };
 
@@ -126,16 +130,17 @@ export function swappedIn(schedule: Schedule, at: number): Schedule {
   return restruck.length ? { ...schedule, events: [...schedule.events, ...restruck].sort((a, b) => a.time - b.time) } : schedule;
 }
 
-export type SpriteName = "piano" | "bass" | "ebass" | "guitar" | "drums";
+/** A sample file by its name in sprites.json: the band's, or a sound's (`SOUNDS`). */
+export type SpriteName = keyof typeof sprites;
+/** Decoded sample files by name: the band's always, a sound's once fetched. */
+export type SpriteFiles = Record<(typeof BAND_SPRITES)[number], Tone.ToneAudioBuffer> & Partial<Record<SpriteName, Tone.ToneAudioBuffer>>;
 
 /** The band's instruments on their channels: one sampler per pitched track, the drum kit and the click. */
 export interface Voices {
   samplers: Record<Exclude<Track, "drums">, SpriteSampler>;
-  /** The electric bass, on the bass channel, for notes marked `sound: "electric"`. */
-  electric: SpriteSampler;
-  /** The tenor saxophone, on the melody channel, for notes marked `sound: "tenor"`: there once its file has loaded
-   * (`Player.needTenor`), which only a tenor transcription asks for; until then those notes play on the piano. */
-  tenor?: SpriteSampler;
+  /** The other sampled instruments (`SOUNDS`), each on its track's channel, for notes that ask for one (`sound`): there
+   * once its file has loaded; until then those notes play on the track's own instrument. */
+  sounds: Partial<Record<SoundName, SpriteSampler>>;
   drums: DrumKit;
   click: Click;
 }
@@ -169,8 +174,8 @@ export function buildDesk(level: number, impulse: Tone.ToneAudioBuffer): { maste
 }
 
 /** The instruments, on the sample files, in the current Tone context, each into its channel. */
-export function buildVoices(files: Record<SpriteName, Tone.ToneAudioBuffer>, channels: Record<Mixable, Tone.Channel>): Voices {
-  const { piano, bass, ebass, guitar, drums } = files;
+export function buildVoices(files: SpriteFiles, channels: Record<Mixable, Tone.Channel>): Voices {
+  const { piano, bass, guitar, drums } = files;
   const keys = (release: number, low: number, high: number) => new SpriteSampler({ buffer: piano, regions: sprites.piano.regions, release, brightness: { low, high } });
   // A small treble lift for presence; each pluck is darker the softer it is (1.8 to 8 kHz by velocity),
   // as a nylon string played softly is, since the samples have one loudness.
@@ -193,28 +198,17 @@ export function buildVoices(files: Record<SpriteName, Tone.ToneAudioBuffer>, cha
       // One take per pitch: each pluck varies (start, tuning, tone, a neighbouring take) so repeats differ.
       guitar: new SpriteSampler({ buffer: guitar, regions: sprites.guitar.regions, release: 0.12, brightness: { low: 1500, high: 5000 }, vary: { offset: 0.012, cents: 4, tone: 1.25, neighbour: 0.35 } }).connect(guitarTone),
     },
-    electric: new SpriteSampler({ buffer: ebass, regions: sprites.ebass.regions, release: 0.12 }).connect(channels.bass),
+    sounds: Object.fromEntries((Object.keys(SOUNDS) as SoundName[]).flatMap((name) => (files[SOUNDS[name].sprite] ? [[name, soundVoice(name, files[SOUNDS[name].sprite]!, channels)]] : []))),
     drums: kit,
     click: new Click().connect(channels.metronome),
   };
 }
 
-/**
- * The tenor saxophone's voice on its file, shaped toward Stan Getz's tone on 'Tis Autumn (measured note by note on the
- * record's stem against a render, 2026-12-13): the samples' overtones ran 8 to 14 dB over his against the fundamental,
- * so a low-pass follows each note's pitch (1.6 to 3.5 times its frequency by velocity); his long notes carry a delayed
- * vibrato (5.6 Hz, about 19 cents either way, from 0.4 s in) and ease off about 6 dB a second; and his tone has more
- * breath between the harmonics. A short release: a horn stops when the breath does.
- */
-export const TENOR = {
-  release: 0.08,
-  brightness: { low: 1.6, high: 3.5, follow: true },
-  vibrato: { rate: 5.6, cents: 19, delay: 0.4, rise: 0.3 },
-  decay: 5,
-  breath: { hz: 2500, db: -26 },
-};
-export const tenorVoice = (buffer: Tone.ToneAudioBuffer, channels: Record<Mixable, Tone.Channel>) =>
-  new SpriteSampler({ buffer, regions: sprites.tenor.regions, ...TENOR }).connect(channels.melody);
+/** A sound's sampler (`SOUNDS`) on its file, into its track's channel. */
+export function soundVoice(name: SoundName, buffer: Tone.ToneAudioBuffer, channels: Record<Mixable, Tone.Channel>): SpriteSampler {
+  const def = SOUNDS[name];
+  return new SpriteSampler({ buffer, regions: sprites[def.sprite as SpriteName].regions, ...def.options }).connect(channels[def.track]);
+}
 
 /** A channel's level in dB: its place in the mix, the style's change, the mixer's fader; silent when muted or at zero. */
 export const channelDb = (track: Mixable, level: number, muted: boolean, styleMix: Partial<Record<Track, number>>) =>
@@ -230,8 +224,8 @@ export function strike(voices: Voices, e: NoteEvent, time: number, duration: num
     return;
   }
   if (!e.notes) return;
-  const instrument =
-    e.sound === "electric" && e.track === "bass" ? voices.electric : e.sound === "tenor" && e.track === "melody" && voices.tenor ? voices.tenor : voices.samplers[e.track];
+  const own = e.sound && SOUNDS[e.sound].track === e.track ? voices.sounds[e.sound] : undefined;
+  const instrument = own ?? voices.samplers[e.track];
   e.notes.forEach((n, i) => {
     // Guitar strum: low string first, a few milliseconds apart, on top of any chord offsets.
     const strum = e.track === "guitar" ? (e.offsets ? 0 : i * 0.008) : 0;
@@ -338,7 +332,7 @@ export class Player {
   private from: { generation: number; time: number } | null = null;
   /** Runs a jump left, playing on until the jump's beat; disposed after it. */
   private retiring: { run: Run; timer: number }[] = [];
-  private sprites: Promise<Record<SpriteName, Tone.ToneAudioBuffer>> | null = null;
+  private sprites: Promise<SpriteFiles> | null = null;
   private room!: Tone.Convolver;
   /** The seed the room's impulse was made from (null: Math.random). */
   private roomSeed: number | null = null;
@@ -351,8 +345,8 @@ export class Player {
   seed: number | null = null;
 
   private styleMix: Partial<Record<Track, number>> = {};
-  private tenorFileLoad: Promise<Tone.ToneAudioBuffer> | null = null;
-  private tenorBuffer: Tone.ToneAudioBuffer | null = null;
+  /** Sounds' files fetched on a page's request (`needSound`), apart from the band's. */
+  private soundFiles = new Map<SpriteName, Promise<Tone.ToneAudioBuffer>>();
   private master: Tone.Gain | null = null;
   private muted = false;
   /** The master level (0 to 1) the gain returns to when not muted. */
@@ -384,32 +378,30 @@ export class Player {
   }
 
   /**
-   * Fetch the tenor saxophone's file (only a tenor transcription needs it, so it isn't one of `SPRITES`) and add its
-   * voice once the instruments are built. Runs once; a failure lets a later call try again.
+   * Fetch a sound's file (`SOUNDS`) that isn't one of the band's (a transcribed horn's line) and add its voice once the
+   * instruments are built; `load` and `files` wait for it from then on. Runs once a sound; a failure lets a later call
+   * try again.
    */
-  needTenor(): Promise<void> {
-    if (!this.tenorFileLoad) {
-      this.tenorFileLoad = loadSprite(BASE + sprites.tenor.file);
-      this.tenorFileLoad.catch(() => {
-        this.tenorFileLoad = null;
-      });
+  needSound(name: string): Promise<void> {
+    if (!isSound(name)) return Promise.resolve();
+    const sprite = SOUNDS[name].sprite as SpriteName;
+    if (SPRITES.includes(sprite)) return this.fetchSprites().then(() => {});
+    let file = this.soundFiles.get(sprite);
+    if (!file) {
+      file = loadSprite(BASE + sprites[sprite].file);
+      this.soundFiles.set(sprite, file);
+      file.catch(() => this.soundFiles.delete(sprite));
     }
-    return this.tenorFileLoad.then((buffer) => {
-      this.tenorBuffer = buffer;
-      if (this.voices && !this.voices.tenor && this.channels) this.voices.tenor = tenorVoice(buffer, this.channels);
+    return file.then((buffer) => {
+      if (this.voices && !this.voices.sounds[name] && this.channels) this.voices.sounds[name] = soundVoice(name, buffer, this.channels);
     });
-  }
-
-  /** The tenor saxophone's decoded file once `needTenor` has loaded it, else null (for offline renders). */
-  tenorFile(): Promise<Tone.ToneAudioBuffer | null> {
-    return this.tenorFileLoad ? this.tenorFileLoad.catch(() => null) : Promise.resolve(null);
   }
 
   private fetchSprites() {
     if (!this.sprites) {
       // One file per instrument, loaded in parallel and shared by every voice.
       this.sprites = Promise.all(SPRITES.map((name) => loadSprite(BASE + sprites[name].file))).then(
-        (buffers) => Object.fromEntries(SPRITES.map((name, i) => [name, buffers[i]])) as Record<SpriteName, Tone.ToneAudioBuffer>,
+        (buffers) => Object.fromEntries(SPRITES.map((name, i) => [name, buffers[i]])) as SpriteFiles,
       );
       this.sprites.catch(() => {
         this.sprites = null;
@@ -425,11 +417,10 @@ export class Player {
     if (this.loaded) return this.loaded;
     const attempt = (async () => {
       // The files start loading before the audio starts, so a load without a preload loses no time.
-      const files = this.fetchSprites();
+      const files = this.files();
       await Tone.start();
+      // the sounds a page asked for come with the band's files, so a horn's line doesn't start on the piano
       this.build(await files);
-      // a tenor transcription's line waits for its own samples, so it doesn't start on the piano
-      if (this.tenorFileLoad) await this.needTenor().catch(() => {});
       await Tone.loaded();
     })();
     this.loaded = attempt;
@@ -444,19 +435,23 @@ export class Player {
    * The mixer and the instruments on decoded sample files, in Tone's current context: the page's, or an offline one
    * (`offline.ts` builds a second player there on the page's files).
    */
-  build(files: Record<SpriteName, Tone.ToneAudioBuffer>, tenor: Tone.ToneAudioBuffer | null = this.tenorBuffer) {
+  build(files: SpriteFiles) {
     if (!this.channels) this.buildMixer();
     this.voices = buildVoices(files, this.channels);
-    if (tenor) this.voices.tenor = tenorVoice(tenor, this.channels);
     Tone.getTransport().on("loop", () => this.later(() => this.onLoop(), 0));
     // The grid the instruments put their times on is counted from the Transport's start (`snapTime`).
     const context = Tone.getContext();
     Tone.getTransport().on("start", (time: number) => setTimeOrigin(context, time));
   }
 
-  /** The decoded sample files (fetched once, as `preload` does), for the offline renders (`offline.ts`, `render.ts`). */
-  files(): Promise<Record<SpriteName, Tone.ToneAudioBuffer>> {
-    return this.fetchSprites();
+  /**
+   * The decoded sample files (fetched once, as `preload` does), with the sounds a page asked for (`needSound`; one that
+   * failed is left out), for `load` and the offline renders (`offline.ts`, `render.ts`).
+   */
+  async files(): Promise<SpriteFiles> {
+    const band = await this.fetchSprites();
+    const asked = await Promise.all([...this.soundFiles].map(async ([name, file]) => [name, await file.catch(() => null)] as const));
+    return { ...band, ...Object.fromEntries(asked.filter(([, b]) => b)) } as SpriteFiles;
   }
 
   /** The master gain, compressor, room and channels: built once, so a load tried again doesn't build a second set. */
@@ -771,7 +766,7 @@ export class Player {
   /** Fade out whatever is sounding (or about to) at `at`, over `fade` seconds: quickly but not as a click, unless the song is ending. */
   private releaseAll(fade = FADE, at?: number) {
     if (!this.voices) return;
-    for (const sampler of [...Object.values(this.voices.samplers), this.voices.electric, ...(this.voices.tenor ? [this.voices.tenor] : [])]) sampler.releaseAll(fade, at);
+    for (const sampler of [...Object.values(this.voices.samplers), ...Object.values(this.voices.sounds)]) sampler?.releaseAll(fade, at);
     this.voices.drums.stopAll(fade, at);
   }
 

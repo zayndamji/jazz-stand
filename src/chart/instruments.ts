@@ -16,26 +16,32 @@ export const INSTRUMENTS: Instrument[] = [
   { id: "Bb", name: "B♭ (trumpet, tenor sax, clarinet)", offset: 2 },
   { id: "Eb", name: "E♭ (alto, baritone sax)", offset: 9 },
   { id: "F", name: "F (horn)", offset: 7 },
-  // A tenor part is written a ninth over concert, an octave above a B♭ lead sheet, where the horn's range reads on the staff.
+  // Parts written over an octave from concert: a tenor sax a ninth up (an octave over a B♭ lead sheet, where its range
+  // reads on the staff), a baritone sax an octave and a sixth up.
   { id: "tenor", name: "Tenor sax (B♭, a ninth up)", offset: 2, octaves: 1 },
+  { id: "bari", name: "Baritone sax (E♭, an octave and a sixth up)", offset: 9, octaves: 2 },
 ];
 
 /**
- * The instrument a transcription prints for by default: the soloist's own part, so a tenor player reads the notes they
- * finger. Undefined for a soloist who reads concert (a pianist) or an instrument not listed.
+ * Soloists a transcription can name (`transcription.instrument`, matched by `name`): the part its page prints by default
+ * (`part`, an `INSTRUMENTS` id, so a horn player reads the notes they finger) and the sampled sound its line plays on
+ * (`sound`, a `SOUNDS` name in src/audio/sounds.ts) where the site has one; else the piano. The first that matches
+ * wins. Adding a soloist is an entry here (a sound also needs its samples and a `SOUNDS` entry).
  */
-export function soloistInstrument(name: string | undefined): string | undefined {
-  const n = (name ?? "").toLowerCase();
-  if (/tenor sax/.test(n)) return "tenor";
-  if (/alto sax/.test(n)) return "Eb";
-  if (/trumpet|cornet|flugelhorn|clarinet|soprano sax/.test(n)) return "Bb";
-  return undefined;
-}
+export const SOLOISTS: { name: RegExp; part?: string; sound?: string }[] = [
+  { name: /tenor sax/i, part: "tenor", sound: "tenor" },
+  { name: /baritone sax|bari sax/i, part: "bari" },
+  { name: /alto sax/i, part: "Eb" },
+  { name: /soprano sax|trumpet|cornet|flugelhorn|clarinet/i, part: "Bb" },
+];
 
-/** The sampled sound a transcription's line plays on in place of the piano, for a soloist the site has samples of. */
-export function soloistSound(name: string | undefined): "tenor" | undefined {
-  return /tenor sax/.test((name ?? "").toLowerCase()) ? "tenor" : undefined;
-}
+const soloist = (name: string | undefined) => (name ? SOLOISTS.find((s) => s.name.test(name)) : undefined);
+
+/** The instrument a transcription prints for by default; undefined for a soloist who reads concert (a pianist). */
+export const soloistInstrument = (name: string | undefined): string | undefined => soloist(name)?.part;
+
+/** The sampled sound a transcription's line plays on in place of the piano, where the site has one. */
+export const soloistSound = (name: string | undefined): string | undefined => soloist(name)?.sound;
 
 /** Half steps the lead sheet's notes move for a transposition of `folded` half steps (within a tritone) on this
  * instrument: the octave its written part sits in kept (a tenor part an octave over a B♭ one). */

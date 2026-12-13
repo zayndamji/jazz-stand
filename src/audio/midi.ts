@@ -1,3 +1,4 @@
+import { SOUNDS } from "./sounds";
 import type { ClickMode, Schedule } from "../engine/schedule";
 import type { DrumSound, NoteEvent, Track } from "../styles/types";
 import { exportClicks, exportRun, tempoMap } from "./export";
@@ -130,8 +131,9 @@ export function scheduleToMidi(schedule: Schedule, o: MidiOptions): Uint8Array {
     const w = new TrackWriter();
     const ch = part.channel;
     named(w, part.name);
-    // General MIDI's fingered electric bass (33, 34 from 1) when the style plays one.
-    const program = track === "bass" && notes.some((e) => e.sound === "electric") ? 33 : part.program;
+    // A sound's own General MIDI program (an electric bass, a tenor sax) when the track's notes ask for one.
+    const sound = notes.find((e) => e.sound && SOUNDS[e.sound].track === track)?.sound;
+    const program = (sound && (SOUNDS[sound] as { midiProgram?: number }).midiProgram) ?? part.program;
     w.add(0, [0xc0 | ch, program], 0);
     w.add(0, [0xb0 | ch, 7, volume(track)], 0);
     w.add(0, [0xb0 | ch, 10, part.pan], 0);

@@ -1,5 +1,5 @@
 import * as Tone from "tone";
-import { END_FADE, Player, type PlayerSettings, type SpriteName } from "./player";
+import { END_FADE, Player, type PlayerSettings, type SpriteFiles } from "./player";
 import { afterRender } from "./sprite";
 import { ringSeconds, ritardAt, ritardFor, type Schedule } from "../engine/schedule";
 
@@ -71,10 +71,8 @@ export function songSeconds(schedule: Pick<Schedule, "bars" | "loop" | "beatsPer
 export interface OfflineOptions {
   /** The mix, metronome and tempo to play with (a player's `settings()`, read in the page's context). */
   settings: PlayerSettings;
-  /** The decoded sample files (a player's `files()`). */
-  samples: Record<SpriteName, Tone.ToneAudioBuffer>;
-  /** The tenor saxophone's decoded file (a player's `tenorFile()`), for a tenor transcription's line; without it the line plays on the piano. */
-  tenor?: Tone.ToneAudioBuffer | null;
+  /** The decoded sample files (a player's `files()`, with the sounds the page asked for). */
+  samples: SpriteFiles;
   /** Seed for the drums' draws and the room (`Player.seed`); null draws from Math.random. */
   seed?: number | null;
   /** Seconds to render from the Transport's start: by default to the end of the song (`songSeconds`), required for a loop. */
@@ -153,7 +151,7 @@ export async function renderOffline(schedule: Schedule, opts: OfflineOptions): P
   inContext(() => {
     const player = new Player();
     player.seed = opts.seed ?? null;
-    player.build(opts.samples, opts.tenor ?? null);
+    player.build(opts.samples);
     player.useSettings(opts.settings);
     opts.onPlayer?.(player);
     // `play` starts the Transport "+0.05" from now; start it at `start` exactly instead.
