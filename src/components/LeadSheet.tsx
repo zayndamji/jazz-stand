@@ -273,6 +273,11 @@ export function LeadSheet({ chartId, shift, concertShift = shift, showParts = []
       part.Transpose = i === 0 ? 0 : concertShift - shift;
       if (i > 0) part.Visible = showParts.includes(part.Name);
     });
+    // With more than one part showing, each staff is named (in full on the first system, abbreviated after), which also
+    // leaves room at the left for a grand staff's brace.
+    const named = o.Sheet.Instruments.filter((part, i) => i === 0 || part.Visible).length > 1;
+    o.setOptions({ drawPartNames: named, drawPartAbbreviations: named });
+    o.EngravingRules.RenderPartAbbreviationsForSingleStaff = named;
     // draw() lays the transposed sheet out (its updateGraphic).
     draw();
   }, [ready, shift, concertShift, showParts.join(",")]);
