@@ -64,6 +64,9 @@ const readInstrument = () => storedInstrument(INSTRUMENT_KEY) ?? "C";
 /** A transcription printed for its soloist's part remembers the instrument chosen on it apart from the other tunes. */
 const soloInstrumentKey = (id: string) => `${INSTRUMENT_KEY}.${id}`;
 
+/** The record's parts by the names `part-staves` gives their staves in a transcription's lead sheet. */
+const RECORD_PART_NAMES: Record<"bass" | "drums", string> = { bass: "Bass", drums: "Drums" };
+
 /** "up 2" or "down 3": how far a key is from the original, in half steps. */
 const steps = (n: number) => (n > 0 ? `up ${n}` : `down ${-n}`);
 
@@ -1165,6 +1168,8 @@ export function TunePage({
   const loopLabel = hidePlace && loop ? "Looping" : loopSection !== null ? `Loop ${sectionName(chart, loopSection)}` : rangeLabel;
 
   /** The band's parts the mixer keeps silent (muted, or left out by a solo), named for the header. */
+  // The record's parts drawn under the lead sheet while they play: the record's band chosen and the part not muted.
+  const recordStaves = recordBand ? recordHas.filter((p) => !effectiveMute(mix, p)).map((p) => RECORD_PART_NAMES[p]) : [];
   const silenced = TRACKS.filter((t) => t.id !== "metronome" && t.id !== "melody" && t.id !== "left" && bandFor(chart, style).includes(t.id as never) && effectiveMute(mix, t.id)).map((t) => t.name.toLowerCase());
   const listWords = (names: string[]) => {
     const text = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
@@ -1573,6 +1578,8 @@ export function TunePage({
           <LeadSheet
             chartId={chart.id}
             shift={sheetShift(shift, instrument)}
+            concertShift={fold(shownTranspose)}
+            showParts={recordStaves}
             bar={sheetBar}
             cue={cueSheetBar}
             loopBars={loopSheetBars}

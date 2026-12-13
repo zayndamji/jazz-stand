@@ -7,8 +7,12 @@ import { followPlayhead, useBarPress, useFocusFollow } from "./barPress";
 
 interface Props {
   chartId: string;
-  /** Semitones to print the melody in. */
+  /** Semitones to print the melody in (the score's first part: the soloist, a horn in its own part's key). */
   shift: number;
+  /** Semitones to print the other parts in (the record's bass and drums, in concert pitch): the tune's transposition. */
+  concertShift?: number;
+  /** Names of the score's other parts to show (`part-name`: "Bass", "Drums"): the parts playing; the rest are hidden. */
+  showParts?: string[];
   /** Printed bar to highlight, from 1, or null. */
   bar: number | null;
   /** Printed bar the band will start from when paused, or null. */
@@ -117,7 +121,7 @@ function restyle(svg: SVGElement) {
  * Renders the head from MusicXML with OpenSheetMusicDisplay, in the page's
  * own colours and font, with the same current-bar and loop marks as the chord chart.
  */
-export function LeadSheet({ chartId, shift, bar, cue, loopBars, hideChords = false, barNumber, barName, onBar, onRange, guideAt = null, soundingBeat = null }: Props) {
+export function LeadSheet({ chartId, shift, concertShift = shift, showParts = [], bar, cue, loopBars, hideChords = false, barNumber, barName, onBar, onRange, guideAt = null, soundingBeat = null }: Props) {
   const press = useBarPress(onBar, onRange);
   const host = useRef<HTMLDivElement>(null);
   const osmd = useRef<OpenSheetMusicDisplay | null>(null);
@@ -262,10 +266,16 @@ export function LeadSheet({ chartId, shift, bar, cue, loopBars, hideChords = fal
   useEffect(() => {
     const o = osmd.current;
     if (!ready || !o) return;
+    // An arrangement: the soloist's part and the chord symbols (which move with the sheet) in its instrument's key, the
+    // record's parts moved back to concert pitch, each of them drawn only while it plays.
     o.Sheet.Transpose = shift;
+    o.Sheet.Instruments.forEach((part, i) => {
+      part.Transpose = i === 0 ? 0 : concertShift - shift;
+      if (i > 0) part.Visible = showParts.includes(part.Name);
+    });
     // draw() lays the transposed sheet out (its updateGraphic).
     draw();
-  }, [ready, shift]);
+  }, [ready, shift, concertShift, showParts.join(",")]);
 
   // Redraw when the width changes, or when it shows again after a change made while it was hidden.
   useEffect(() => {
