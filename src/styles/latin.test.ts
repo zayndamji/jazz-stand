@@ -119,12 +119,19 @@ describe("sections in their own style", () => {
       expect(inBar(s, bar, "bass").some((e) => slotOf(bar, e) === 0), `bar ${bar.index}`).toBe(true);
   });
 
-  it("stops notes ringing from one style into the other", () => {
+  it("hands notes over at a style change: ringing to the new style's first note on the part, then fading", () => {
     const s = play(latinForm);
+    let handed = 0;
     for (const bar of s.bars.filter((b, i) => bridge(b) && i > 0 && !bridge(s.bars[i - 1]))) {
-      const ringing = s.events.filter((e) => e.track !== "drums" && e.time < bar.startBeat - 0.12 && e.time + e.duration > bar.startBeat + 0.1);
-      expect(ringing).toEqual([]);
+      for (const e of s.events.filter((e) => e.track !== "drums" && e.time < bar.startBeat - 0.12 && e.time + e.duration > bar.startBeat + 0.01)) {
+        const next = s.events.find((n) => n.track === e.track && n.time >= bar.startBeat - 0.12 && n !== e);
+        expect(e.time + e.duration, `${e.track} at ${e.time}`).toBeLessThanOrEqual(Math.min(next?.time ?? Infinity, bar.startBeat + 1) + 0.05 + 1e-9);
+        expect(e.release, `${e.track} at ${e.time}`).toBeGreaterThan(0.1);
+        handed++;
+      }
     }
+    // The Latin piano's push into the bridge rings on instead of stopping at the barline.
+    expect(handed).toBeGreaterThan(0);
   });
 
   it("brings the other style's notes to the chosen style's mix", () => {

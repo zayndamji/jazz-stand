@@ -468,14 +468,21 @@ export function restInBreaks(events: NoteEvent[], bars: TimelineBar[], beatsPerB
 }
 
 /** Notes ring this far (beats) into a bar of another style, so a change of feel doesn't leave a gap. */
-const STYLE_OVERLAP = 0.02;
+/** How far into the next note a note handed over at a style change rings, in beats, before its fade. */
+const HANDOVER = 0.05;
+/** The fade, in seconds, of a note handed over at a style change (a hand lifting, not a stop). */
+const HANDOVER_FADE = 0.2;
+/** How long after a style change a note of the old style may ring when the new one plays nothing on its part. */
+const HANDOVER_MOST = 1;
 
 /**
  * The band's notes when each bar may name its own style (`TimelineBar.style`, set by `buildSchedule`). With
  * one style that style plays everything. Otherwise every style plays the whole timeline, so each knows the
  * chords around it, the form and the chorus arc, and keeps its notes in its own bars (a note belongs to the
  * bar it starts in; one played a little early, up to 0.12 beat, to the bar after). A note that would ring
- * into a bar of another style stops there. The styles' own mixes differ (swing's bass sits 6 dB over the
+ * into a bar of another style hands over as a band does at a change of feel: it rings on until the new style's
+ * first note on that part (a pushed chord into a swing bridge carries to the swing piano's first comp) and fades
+ * there over `HANDOVER_FADE`, at most a beat in when the new style leaves the part out. The styles' own mixes differ (swing's bass sits 6 dB over the
  * bossa's), and the player sets one, the chosen style's: each other style's notes take the difference as `gain`.
  * Each style plays only its own parts (`band`, the chart's when it names one): a swing bridge in a bossa tune
  * has no guitar, though the bossa A's bring the guitar into the band.
@@ -485,21 +492,34 @@ export function playStyles(bars: TimelineBar[], style: Style, feel: Feel, beatsP
   const ids = [...new Set(bars.map(idOf))];
   if (ids.length === 1 && ids[0] === style.id) return inOwnMeters(style, bars, feel, beatsPerBar);
   const barAt = (time: number) => barAtBeat(bars, time + 0.03 * beatsPerBar);
-  // Where the style changes after each bar: the first beat of the next bar in another style.
+  // Where the style changes after each bar: the first beat of the next bar in another style, and the style it goes to.
   const change: number[] = [];
-  for (let i = bars.length - 1; i >= 0; i--) change[i] = i + 1 < bars.length && idOf(bars[i + 1]) !== idOf(bars[i]) ? bars[i + 1].startBeat : (change[i + 1] ?? Infinity);
+  const into = new Map<number, string>();
+  for (let i = bars.length - 1; i >= 0; i--) {
+    const turns = i + 1 < bars.length && idOf(bars[i + 1]) !== idOf(bars[i]);
+    change[i] = turns ? bars[i + 1].startBeat : (change[i + 1] ?? Infinity);
+    if (turns) into.set(bars[i + 1].startBeat, idOf(bars[i + 1]));
+  }
+  const notes = new Map(ids.map((id) => [id, inOwnMeters(STYLES[id] ?? style, bars, feel, beatsPerBar)]));
+  /** The new style's first note on `track` at a change, where the old style's note hands over. */
+  const takeover = (at: number, track: Track) => {
+    const id = into.get(at)!;
+    const first = notes.get(id)!.find((e) => e.track === track && e.time >= at - EARLY && idOf(barAt(e.time)) === id);
+    return first && first.time < at + HANDOVER_MOST ? first.time : at + HANDOVER_MOST;
+  };
   const out: NoteEvent[] = [];
   for (const id of ids) {
     const s = STYLES[id] ?? style;
     const parts = band ?? s.band;
     const own = styleMix(s), chosen = styleMix(style);
-    for (const e of inOwnMeters(s, bars, feel, beatsPerBar)) {
+    for (const e of notes.get(id)!) {
       const bar = barAt(e.time);
       if (idOf(bar) !== id || !parts.includes(e.track)) continue;
-      const stop = change[bar.index] + STYLE_OVERLAP;
-      const duration = e.track !== "drums" && e.time + e.duration > stop ? Math.max(0.05, stop - e.time) : e.duration;
+      const at = change[bar.index];
+      const end = e.track !== "drums" && e.time + e.duration > at ? Math.min(e.time + e.duration, takeover(at, e.track) + HANDOVER) : null;
+      const handed = end !== null && end < e.time + e.duration;
       const db = (own[e.track] ?? 0) - (chosen[e.track] ?? 0);
-      out.push(db || duration !== e.duration ? { ...e, duration, ...(db ? { gain: (e.gain ?? 1) * 10 ** (db / 20) } : {}) } : e);
+      out.push(db || handed ? { ...e, ...(handed ? { duration: Math.max(0.05, end - e.time), release: HANDOVER_FADE } : {}), ...(db ? { gain: (e.gain ?? 1) * 10 ** (db / 20) } : {}) } : e);
     }
   }
   return out.sort((a, b) => a.time - b.time);
