@@ -44,9 +44,9 @@ export const rock = partStyle({
   id: "rock",
   name: "Rock",
   band: ["bass", "piano", "drums"],
-  mix: { bass: 8, piano: 1, drums: 6 },
+  mix: { bass: 2.5, piano: 3, drums: 9.5 },
   // Overall level from measured loudness (local/measure/style_loudness.py), so styles play about equally loud.
-  level: -4.5,
+  level: -2,
   bass: "electric",
   moment: straightEighths(),
   ending: chordsOnBeats(),

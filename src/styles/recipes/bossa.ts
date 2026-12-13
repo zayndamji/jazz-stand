@@ -165,7 +165,7 @@ export const bossa = partStyle({
   band: ["bass", "guitar", "piano", "drums"],
   // Bass in front, the guitar leading the comping and the piano under it, light drums: the
   // Getz/Gilberto records (the guitar 4.5 dB up and the piano 5 dB down from the backing tracks' balance).
-  mix: { bass: 3, guitar: -1.5, piano: -3.5, drums: 0 },
+  mix: { bass: 4.5, guitar: -1.5, piano: -3.5, drums: -2 },
   // Overall level from measured loudness (local/measure/style_loudness.py), so styles play about equally loud.
   level: 3.5,
   setup: { tempo: 150 },

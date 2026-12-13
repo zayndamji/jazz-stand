@@ -44,9 +44,9 @@ export const chaCha = partStyle({
   id: "cha-cha",
   name: "Cha-cha",
   band: ["bass", "piano", "drums"],
-  mix: { bass: -3, piano: 3, drums: 6 },
+  mix: { bass: 1.5, piano: 0.5, drums: 4 },
   // Overall level from measured loudness (local/measure/style_loudness.py), so styles play about equally loud.
-  level: 1.5,
+  level: 3.5,
   moment: straightEighths(),
   ending: chordsOnBeats(),
   parts: [

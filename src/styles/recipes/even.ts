@@ -45,7 +45,9 @@ export const even = partStyle({
   name: "Straight eighths",
   band: ["bass", "piano", "drums"],
   reads: ["comp"],
-  mix: { bass: 9, piano: 1.5, drums: 4 },
+  mix: { bass: 6, piano: -1, drums: 9.5 },
+  // Overall level from measured loudness (local/measure/style_loudness.py), so styles play about equally loud.
+  level: 2.5,
   state: { registerDrift: 0, strolling: false, pianoLow: null },
   moment: swingMoment([[40, 0.5], [320, 0.5]], { range: [0.5, 0.52], depth: 0.15 }),
   ending: swingEnding(),

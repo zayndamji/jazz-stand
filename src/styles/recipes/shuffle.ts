@@ -53,7 +53,7 @@ export const shuffleStyle = partStyle({
   id: "shuffle",
   name: "Blues shuffle",
   band: ["bass", "piano", "drums"],
-  mix: { bass: 8, piano: 1.5, drums: 5 },
+  mix: { bass: 4, piano: -1, drums: 11 },
   moment: swung({ curve: [[40, 0.67], [320, 0.67]], depth: 0.2, range: [0.64, 0.71] }),
   ending: chordsOnBeats(),
   parts: [

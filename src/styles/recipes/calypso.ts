@@ -44,7 +44,9 @@ export const calypso = partStyle({
   id: "calypso",
   name: "Calypso",
   band: ["bass", "guitar", "piano", "drums"],
-  mix: { bass: 7, guitar: -2, piano: -1, drums: 4 },
+  mix: { bass: 7, guitar: -2, piano: -1, drums: 2 },
+  // Overall level from measured loudness (local/measure/style_loudness.py), so styles play about equally loud.
+  level: 0.5,
   moment: straightEighths(),
   ending: chordsOnBeats(),
   parts: [

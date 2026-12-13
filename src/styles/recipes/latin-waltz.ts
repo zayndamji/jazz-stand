@@ -79,9 +79,9 @@ export const latinWaltz = partStyle({
   meters: [3],
   // Matched to the record's bass, drums and piano stems mixed without the oboe (solos, band share within 2 dB);
   // the piano plays soft, so its tone stays as dark as the 1961 record's.
-  mix: { bass: 9, piano: 1.5, drums: 4 },
+  mix: { bass: 3, piano: 3, drums: 9 },
   // Overall level from measured loudness (local/measure/style_loudness.py), so styles play about equally loud.
-  level: 1,
+  level: 3.5,
   setup: { clamp: true },
   state: { held: null, runs: 0 },
   moment: straightEighths(),

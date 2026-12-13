@@ -61,9 +61,9 @@ export const funk = partStyle({
   id: "funk",
   name: "Funk",
   band: ["bass", "piano", "drums"],
-  mix: { bass: 9, piano: 0.5, drums: 6 },
+  mix: { bass: 4.5, piano: 2, drums: 9 },
   // Overall level from measured loudness (local/measure/style_loudness.py), so styles play about equally loud.
-  level: -3,
+  level: -1,
   bass: "electric",
   moment: straightEighths(),
   ending: chordsOnBeats(),

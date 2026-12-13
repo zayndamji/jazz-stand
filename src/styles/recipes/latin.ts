@@ -88,7 +88,7 @@ export const latin = partStyle({
   name: "Latin",
   band: ["bass", "piano", "drums"],
   // A piano trio's balance, the bass leading: between the bossa's and the swing's until measured.
-  mix: { bass: 7, piano: 1, drums: 3 },
+  mix: { bass: 5.5, piano: 3.5, drums: 3 },
   // Overall level from measured loudness (local/measure/style_loudness.py), so styles play about equally loud.
   level: 1.5,
   setup: { tempo: 180 },

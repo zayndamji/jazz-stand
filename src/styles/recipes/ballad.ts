@@ -33,7 +33,7 @@ export const ballad = partStyle({
   name: "Ballad",
   band: ["bass", "piano", "drums"],
   // Bass leads; the upper band (piano brightness, brushes) measured 4 dB over the references.
-  mix: { bass: 13, piano: 2.5, drums: 3.5 },
+  mix: { bass: 13, piano: 6, drums: -1 },
   // Overall level from measured loudness (local/measure/style_loudness.py), so styles play about equally loud.
   level: -1.5,
   // The brushes follow the chorus arc at half the swing's depth (the head 2 dB under the solos, the out-head about 1).
