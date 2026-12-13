@@ -148,8 +148,9 @@ export function guitarFingers(c: ParsedChord, previous: number[] | null, context
 /**
  * The thumb's note: the bass player's note when it is the chord's root, 3rd, 5th or written bass (the
  * thumb plays root and 5th on 1 and 3, as the bass does, and follows it to the 3rd where the line takes
- * it, so the two never sound different notes at once), else the chord's bass; on the low strings and
- * under the fingers by at least a minor third.
+ * it, so the two never sound different notes at once), else the chord's bass; as low as the guitar has it (the
+ * sixth and fifth strings, where a bossa player's thumb sits: F#2 to G2 on the Gilberto records) and under the
+ * fingers by at least a minor third.
  */
 export function guitarThumb(c: ParsedChord, fingers: number[], bassNote: number | null): number {
   const fifth = c.intervalNames.includes("5d") ? 6 : c.intervalNames.includes("5A") ? 8 : 7;
@@ -158,7 +159,7 @@ export function guitarThumb(c: ParsedChord, fingers: number[], bassNote: number 
   const pc = bassNote !== null && tones.includes(bassNote % 12) ? bassNote % 12 : c.bass;
   const below = (fingers[0] ?? THUMB_HIGH + 3) - 3;
   let best: number | null = null;
-  for (let n = THUMB_LOW; n <= THUMB_HIGH; n++) if (n % 12 === pc && n <= below) best = n;
+  for (let n = THUMB_LOW; n <= THUMB_HIGH && best === null; n++) if (n % 12 === pc && n <= below) best = n;
   if (best !== null) return best;
   let n = THUMB_LOW;
   while (n % 12 !== pc) n++;

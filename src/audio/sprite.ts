@@ -92,6 +92,19 @@ export interface SpriteSamplerOptions {
   release: number;
   /** Low-pass per voice: cutoff runs from `low` Hz at velocity 0 to `high` Hz at velocity 1. */
   brightness?: { low: number; high: number };
+  /**
+   * Vary each note, for an instrument sampled once per pitch (the guitar), so a repeated chord isn't the same
+   * recording again: start up to `offset` seconds into the sample, detune up to `cents`, move the brightness by up to
+   * `tone` (a factor either way), and in `neighbour` of the notes play it from the next sampled pitch instead.
+   */
+  vary?: { offset: number; cents: number; tone: number; neighbour: number };
+}
+
+/** The sampled note nearest `midi` but the given one, for `vary.neighbour` (the next one up or down). */
+export function neighbourSample(midi: number, nearest: number, sampled: number[]): number {
+  let best: number | null = null;
+  for (const s of sampled) if (s !== nearest && (best === null || Math.abs(s - midi) < Math.abs(best - midi))) best = s;
+  return best !== null && Math.abs(best - midi) <= 4 ? best : nearest;
 }
 
 /**
@@ -145,6 +158,13 @@ export class SpriteSampler {
   private readonly names: number[];
   private readonly byMidi = new Map<number, number[]>();
   private voices = new Set<Voice>();
+  /** Draws `vary`'s changes: `Math.random`, or a seeded source (`reseed`), as the drums' takes. */
+  private random: () => number = Math.random;
+
+  /** Draw `vary`'s changes from `random` from here on. */
+  reseed(random: () => number) {
+    this.random = random;
+  }
 
   constructor(private readonly options: SpriteSamplerOptions) {
     for (const [name, region] of Object.entries(options.regions)) this.byMidi.set(noteToMidi(name), region);
@@ -162,9 +182,21 @@ export class SpriteSampler {
    */
   triggerAttackRelease(midi: number, duration: number, time: number, velocity = 1, release = this.options.release, gain = 1) {
     time = snapTime(time);
-    const { midi: sampled, rate } = pickSample(midi, this.names);
+    const vary = this.options.vary;
+    let { midi: sampled, rate } = pickSample(midi, this.names);
+    let skip = 0;
+    let tone = 1;
+    if (vary) {
+      const r = this.random;
+      if (r() < vary.neighbour) sampled = neighbourSample(midi, sampled, this.names);
+      rate = 2 ** ((midi - sampled + (r() * 2 - 1) * (vary.cents / 100)) / 12);
+      skip = r() * vary.offset;
+      tone = vary.tone ** (r() * 2 - 1);
+    }
     const region = this.byMidi.get(sampled)!;
-    const { offset, maxLen } = voiceSpan(region, rate);
+    const span = voiceSpan(region, rate);
+    const offset = span.offset + skip * rate;
+    const maxLen = span.maxLen - skip;
     const source = new Tone.ToneBufferSource({
       url: this.options.buffer,
       curve: "exponential",
@@ -178,7 +210,7 @@ export class SpriteSampler {
     const b = this.options.brightness;
     if (b) {
       const v = Math.min(1, Math.max(0, velocity));
-      filter = new Tone.Filter({ type: "lowpass", rolloff: -12, frequency: b.low * (b.high / b.low) ** v });
+      filter = new Tone.Filter({ type: "lowpass", rolloff: -12, frequency: Math.min(16000, b.low * (b.high / b.low) ** v * tone) });
       Tone.connect(amp, filter);
       filter.connect(this.output);
     } else Tone.connect(amp, this.output);

@@ -57,7 +57,7 @@ const CHANNELS: Record<Mixable, { volume: number; pan: number }> = {
   bass: { volume: -6, pan: 0 },
   // Comping sits right of centre, as in the reference tracks (piano right, guitar left when both play).
   piano: { volume: -8, pan: 0.2 },
-  guitar: { volume: -3.5, pan: -0.3 },
+  guitar: { volume: -1.5, pan: -0.3 },
   drums: { volume: -4, pan: 0 },
   // The melody sits in the middle, in front of the comping: at -4 dB it measured 1 to 2 dB under the
   // piano in the swing and Latin heads (2026-11-26 audit, A-weighted); -1 puts it about 2 dB over.
@@ -171,7 +171,10 @@ export function buildVoices(files: Record<SpriteName, Tone.ToneAudioBuffer>, cha
   const keys = (release: number, low: number, high: number) => new SpriteSampler({ buffer: piano, regions: sprites.piano.regions, release, brightness: { low, high } });
   // A small treble lift for presence; each pluck is darker the softer it is (1.8 to 8 kHz by velocity),
   // as a nylon string played softly is, since the samples have one loudness.
-  const guitarTone = new Tone.Filter({ type: "highshelf", frequency: 2500, gain: 2 }).connect(channels.guitar);
+  // The nylon guitar's tone against the Gilberto records (2026-12-12): its pluck rings 3 to 5 dB hot near 3 kHz and
+  // a little nasal around 700 Hz, and the top above 2.5 kHz brighter than his.
+  const guitarTone = new Tone.Filter({ type: "highshelf", frequency: 2500, gain: -2 });
+  guitarTone.chain(new Tone.Filter({ type: "peaking", frequency: 3150, Q: 1.2, gain: -4 }), new Tone.Filter({ type: "peaking", frequency: 750, Q: 1, gain: -3 }), channels.guitar);
   const kit = new DrumKit(channels.drums);
   kit.load(drums, sprites.drums.regions, sprites.drums.kit);
   return {
@@ -184,7 +187,8 @@ export function buildVoices(files: Record<SpriteName, Tone.ToneAudioBuffer>, cha
       // The guide-tone line: the band's piano, a voice of its own so it has its own strip; a little darker than the melody.
       guide: keys(0.4, 4000, 14000).connect(channels.guide),
       bass: new SpriteSampler({ buffer: bass, regions: sprites.bass.regions, release: 0.25 }).connect(channels.bass),
-      guitar: new SpriteSampler({ buffer: guitar, regions: sprites.guitar.regions, release: 0.12, brightness: { low: 1800, high: 8000 } }).connect(guitarTone),
+      // One take per pitch: each pluck varies (start, tuning, tone, a neighbouring take) so repeats differ.
+      guitar: new SpriteSampler({ buffer: guitar, regions: sprites.guitar.regions, release: 0.12, brightness: { low: 1500, high: 5000 }, vary: { offset: 0.012, cents: 4, tone: 1.25, neighbour: 0.35 } }).connect(guitarTone),
     },
     electric: new SpriteSampler({ buffer: ebass, regions: sprites.ebass.regions, release: 0.12 }).connect(channels.bass),
     drums: kit,
@@ -740,6 +744,7 @@ export class Player {
     if (!Tone.getContext().isOffline) wakeAudio();
     if (this.seed !== null) {
       this.voices?.drums.reseed(seededRandom(this.seed));
+      this.voices?.samplers.guitar.reseed(seededRandom(this.seed + 1));
       if (this.room && this.roomSeed !== this.seed) this.room.buffer = this.roomBuffer();
     }
     const transport = Tone.getTransport();

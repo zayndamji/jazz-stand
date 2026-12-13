@@ -303,7 +303,8 @@ export function bossaPush(chances: number[]): Part {
 /**
  * The guitar: the fingers play the cycle's figure (re-voiced at each hit, each chord ringing until the next, never
  * past a change), the thumb plays 1 and 3 on the bass's own note and instant (never anticipating; under a tied and
- * of 2 it lets 3 go too), and the pushed chord on the and of 4 rings into its bar.
+ * of 2 it lets 3 go too), and the pushed chord on the and of 4 rings into its bar. The first stroke on a new chord
+ * is the strongest and repeats of it softer, as a player's hand falls on a new shape and then keeps time.
  */
 export function bossaGuitar(o: { figures: GuitarFigure[] }): Part {
   return (run) => {
@@ -313,6 +314,13 @@ export function bossaGuitar(o: { figures: GuitarFigure[] }): Part {
     const pluck = plucker(hand);
     const rings = ringsOf(run);
     void straight;
+    /** The chord the fingers last played, for the accent on a new one. */
+    let lastChord: string | null = null;
+    const accent = (symbol: string) => {
+      const fresh = symbol !== lastChord;
+      lastChord = symbol;
+      return fresh ? 1.12 : 0.86;
+    };
     return (m) => {
       const { bar, t, next, i, lift } = m;
       const push = m.push as boolean;
@@ -336,7 +344,7 @@ export function bossaGuitar(o: { figures: GuitarFigure[] }): Part {
         const at = t + beat + clock.at("guitar");
         const guitar = guitarFingers(slot.chord, state.guitar, { next: chordAfter(music, i, beat), bass: under(beat, 0.5), center: guitarCenter });
         state.guitar = guitar;
-        const event: NoteEvent = { track: "guitar", time: at, duration: 1, velocity: human(velocity * 0.6 * lift * guitarGain, 0.1), notes: guitar, ...pluck(guitar) };
+        const event: NoteEvent = { track: "guitar", time: at, duration: 1, velocity: Math.min(1, human(velocity * 0.6 * lift * guitarGain * accent(slot.chord.symbol), 0.13)), notes: guitar, ...pluck(guitar) };
         events.push(event);
         rings.fingers.push({ event, until: t + changeAfter(beat) });
         plucked.push([beat, guitar, event]);
@@ -350,7 +358,7 @@ export function bossaGuitar(o: { figures: GuitarFigure[] }): Part {
         const together = plucked.find(([b]) => Math.abs(b - beat) < 0.01);
         const sounding = together?.[1] ?? plucked.filter(([b]) => b < beat).at(-1)?.[1] ?? thumbFrom ?? guitarFingers(slot.chord, null, { next: chordAfter(music, i, beat) });
         const time = bassMains[beat / 2]?.time ?? together?.[2].time ?? t + beat + clock.at("guitar");
-        const event: NoteEvent = { track: "guitar", time, duration: 1.4, velocity: Math.max(0.05, 0.26 * lift * Math.sqrt(guitarGain) + (hand() - 0.5) * 0.06), notes: [guitarThumb(slot.chord, sounding, bassNote)] };
+        const event: NoteEvent = { track: "guitar", time, duration: 1.4, velocity: Math.min(1, Math.max(0.05, 0.75 * lift * Math.sqrt(guitarGain) + (hand() - 0.5) * 0.08)), notes: [guitarThumb(slot.chord, sounding, bassNote)] };
         events.push(event);
         if (together) {
           const chord = together[2];
@@ -363,7 +371,7 @@ export function bossaGuitar(o: { figures: GuitarFigure[] }): Part {
       if (push) {
         const guitar = guitarFingers(nextChord!.chord, state.guitar, { next: pushTo, bass: under(3.5, 1), center: guitarCenter });
         state.guitar = guitar;
-        const event: NoteEvent = { track: "guitar", time: t + 3.5 + clock.at("guitar"), duration: 1, velocity: human(0.52 * lift * guitarGain, 0.1), notes: guitar, ...pluck(guitar) };
+        const event: NoteEvent = { track: "guitar", time: t + 3.5 + clock.at("guitar"), duration: 1, velocity: Math.min(1, human(0.52 * lift * guitarGain * accent(nextChord!.chord.symbol), 0.13)), notes: guitar, ...pluck(guitar) };
         events.push(event);
         rings.fingers.push({ event, until: t + 4 + (next?.chords.find((c) => c.attack && c.beat > 0.01)?.beat ?? 4.5) });
       }
@@ -555,12 +563,18 @@ export function bossaEnding(): Part {
  */
 export function ringGuitar(run: Run): NoteEvent[] {
   const rings = ringsOf(run);
-  const ring = (list: { event: NoteEvent; until: number }[], most: number) =>
+  // A guitar's strings sound into the next stroke and die away under it, never stopping before it: a chord played
+  // again rings up to the new stroke and fades over `linger` seconds beneath it; at a chord change the fingers leave
+  // the old shape as the new one sounds, a quicker fade; a long hold dies away on its own.
+  const ring = (list: { event: NoteEvent; until: number }[], most: number, linger: number) =>
     list.forEach(({ event, until }, k) => {
-      const next = list[k + 1]?.event.time ?? Infinity;
-      event.duration = Math.max(0.3, Math.min(most, next - event.time - 0.08, until - event.time - 0.06));
+      const toNext = (list[k + 1]?.event.time ?? Infinity) - event.time;
+      const toChange = until - event.time;
+      if (toNext <= Math.min(toChange, most)) [event.duration, event.release] = [Math.max(0.3, toNext + 0.03), linger];
+      else if (toChange < most) [event.duration, event.release] = [Math.max(0.3, toChange + 0.02), 0.16];
+      else [event.duration, event.release] = [most, linger];
     });
-  ring(rings.fingers.sort((a, b) => a.event.time - b.event.time), 2);
-  ring(rings.thumbs, 1.4);
+  ring(rings.fingers.sort((a, b) => a.event.time - b.event.time), 2, 0.35);
+  ring(rings.thumbs, 1.4, 0.3);
   return run.kit.events.sort((a, b) => a.time - b.time);
 }
