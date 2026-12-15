@@ -200,11 +200,13 @@ export const swing = partStyle({
   state: { registerDrift: 0, strolling: false, pianoLow: null },
   moment: swingMoment(RECORD_SWING),
   ending: swingEnding(),
+  // The record-based band, playing together (method C, study.ts): the maintainer picked it on the style study's
+  // demo (2026-12-15) over the earlier band (A) and the record shapes alone (B).
   parts: [
-    walkingBass({ touches: BASS_TOUCH }),
+    walkingBass({ touches: BASS_TOUCH, method: "C" }),
     fourGuitar(),
-    swingPiano({ grooves: { main: GROOVES, fast: GROOVES_FAST, busy: GROOVES_BUSY, two: GROOVES_TWO }, adds: ADDS }),
-    swingDrums({ spang: SPANG, rides: RIDE, double: DOUBLE, long: LONG, snare: SNARE_COMP, fills }),
+    swingPiano({ grooves: { main: GROOVES, fast: GROOVES_FAST, busy: GROOVES_BUSY, two: GROOVES_TWO }, adds: ADDS, method: "C" }),
+    swingDrums({ spang: SPANG, rides: RIDE, double: DOUBLE, long: LONG, snare: SNARE_COMP, fills, method: "C" }),
   ],
   finish: ({ kit }) => kit.events.sort((a, b) => a.time - b.time),
 });

@@ -50,6 +50,9 @@ export function soloPlaces(music: TimelineBar[], shapes: BarShape[]): SoloPlace[
     for (let c = 0; c < n; c++) owner.set(soloChoruses[at + c], { soloist: s, chorus: c, choruses: n });
     at += n;
   });
+  // Choruses until stopped (a loop, or no final bar): no soloists to hand over; the first solo chorus builds and
+  // the rest hold a solo level, so every pass of the loop sits at about the same level.
+  const open = !music.some((b) => b.final) || music.some((b) => b.open);
   return music.map((b, k) => {
     const bars = chorusBars.get(b.chorus) ?? [k];
     const inChorus = Math.max(0, bars.indexOf(k));
@@ -58,6 +61,10 @@ export function soloPlaces(music: TimelineBar[], shapes: BarShape[]): SoloPlace[
     const solo = !!o && isSolo(k);
     const sectionEnd = bars.length >= 16 && inChorus % 8 === 7;
     if (!solo) return { solo: false, soloist: -1, chorus: 0, choruses: 0, progress: 0, frac, inChorus, chorusBars: bars.length, sectionEnd };
+    if (open) {
+      const first = b.chorus === soloChoruses[0] && !b.repeats;
+      return { solo, soloist: 0, chorus: first ? 0 : 1, choruses: 2, progress: first ? 0.6 * frac : 0.6, frac, inChorus, chorusBars: bars.length, sectionEnd };
+    }
     const progress = (o!.chorus * bars.length + inChorus) / Math.max(1, o!.choruses * bars.length - 1);
     return { solo, soloist: o!.soloist, chorus: o!.chorus, choruses: o!.choruses, progress, frac, inChorus, chorusBars: bars.length, sectionEnd };
   });
@@ -107,6 +114,9 @@ export function breath(seed: number, barIndex: number, inPhrase: number): number
  */
 export const KELLY_SLOTS = [0.5, 0.16, 0.28, 0.36, 0.3, 0.1, 0.09, 0.44];
 export const KELLY_HEAD_SLOTS = [0.3, 0.45, 0.4, 0.33, 0.25, 0.15, 0.2, 0.42];
-/** Hits a bar behind a soloist: 1 in 20% of bars, 2 in 46%, 3 in 22%, 4 in 9% (and 0 in 3%); more in the heads. */
-export const KELLY_COUNT = [0.03, 0.2, 0.46, 0.22, 0.09];
-export const KELLY_HEAD_COUNT = [0, 0.05, 0.35, 0.4, 0.2];
+/**
+ * Hits a bar (index 0 to 5) behind a soloist: 1 in 20% of bars, 2 in 46%, 3 in 22%, 4 in 9% (and 0 in 3%); more in
+ * the heads. A chart's comping colour shifts them: sparse fewer, busy 3.5 to 4.5 a bar in the solos.
+ */
+export const KELLY_COUNT = { plain: [0.03, 0.2, 0.46, 0.22, 0.09, 0], sparse: [0.08, 0.36, 0.4, 0.13, 0.03, 0], busy: [0, 0, 0.03, 0.25, 0.42, 0.3] };
+export const KELLY_HEAD_COUNT = { plain: [0, 0.05, 0.35, 0.4, 0.2, 0], sparse: [0.02, 0.2, 0.45, 0.28, 0.05, 0], busy: [0, 0.03, 0.22, 0.42, 0.28, 0.05] };

@@ -90,7 +90,6 @@ function shape(style: Style, chart: typeof swingForm, straightAnds: boolean, bea
 
 describe("predictable comping", () => {
   for (const [name, style, chart, straightAnds] of [
-    ["swing", swing, swingForm, false],
     ["bossa", bossa, bossaForm, true],
     ["waltz", waltz, waltzForm, false],
     ["5/4", five, fiveForm, false],
@@ -109,6 +108,25 @@ describe("predictable comping", () => {
       expect(m.short).toBe(true);
     });
   }
+});
+
+describe("swing comping after Kelly (context/style-study.md)", () => {
+  it("lands on beat 1 and pushes on the and of 4 often, and rarely repeats a rhythm two bars on", () => {
+    const s = buildSchedule(swingForm, swing, { choruses: 6, countIn: false, transpose: 0 });
+    const m = shape(swing, swingForm, false, 4);
+    let on1 = 0, and4 = 0, bars = 0;
+    for (const b of s.bars.filter((x) => x.ref?.part === "form" && !x.final)) {
+      const hits = s.events.filter((e) => e.track === "piano" && e.notes!.length > 1 && e.time >= b.startBeat - 0.1 && e.time < b.startBeat + 3.95).map((e) => e.time - b.startBeat);
+      bars++;
+      if (hits.some((t) => t < 0.1)) on1++;
+      if (hits.some((t) => t > 3.5)) and4++;
+    }
+    // Kelly on the 1959 record: beat 1 in 40% of bars, the and of 4 in 44%, a rhythm two bars on 3%.
+    expect(on1 / bars).toBeGreaterThan(0.2);
+    expect(and4 / bars).toBeGreaterThan(0.25);
+    expect(m.jac2).toBeLessThan(0.35);
+    expect(m.short).toBe(true);
+  });
 });
 
 describe("held comping", () => {

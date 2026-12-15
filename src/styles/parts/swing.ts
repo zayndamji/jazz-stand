@@ -178,9 +178,9 @@ export function walkingBass(o: { touches: { weight: number; value: BassTouch }[]
       const head = plan.role === "head" || plan.role === "outhead" || plan.role === "intro";
       // B, C: Chambers walks a third lower than the band did (around D2 in the solos, F2 in the heads); his notes
       // vary twice as much in loudness and his level moves bar to bar (3.8 dB); C follows the band's level.
-      const deeper = study ? (head ? -1.2 : -3.6) : 0;
-      if (study && inPhrase === 0) phraseDb = gauss(random) * 1.5;
-      const barDb = study ? phraseDb + gauss(random) * 1.2 + (together ? 0.5 * soloDb(place) + breath(run.seed, i, inPhrase) : 0) : 0;
+      const deeper = study && !straight ? (head ? -1.2 : -3.6) : 0;
+      if (study && !straight && inPhrase === 0) phraseDb = gauss(random) * 1.5;
+      const barDb = study && !straight ? phraseDb + gauss(random) * 1.2 + (together ? 0.5 * soloDb(place) + breath(run.seed, i, inPhrase) : 0) : 0;
       const barGain = 10 ** (barDb / 20);
       const inTwo = m.inTwo as boolean;
       const pc12 = (n: number) => ((n % 12) + 12) % 12;
@@ -194,7 +194,7 @@ export function walkingBass(o: { touches: { weight: number; value: BassTouch }[]
       // Where each chord's line lineStarts and what it aims at, worked out once: the approach note
       // and the next chord's first note are always a half step (or a fifth) apart.
       // B, C: Chambers stays low however the band builds; A climbs with the chorus.
-      const lean = inTwo ? 0 : study ? deeper : plan.register * 1.2;
+      const lean = inTwo ? 0 : study && !straight ? deeper : plan.register * 1.2;
       // Room under the state.piano: a chord still ringing into this bar caps the line a minor third under
       // its lowest note; above D3 the line climbs only as far as a minor third under the state.piano's last hit.
       const bassFrom = events.length;
@@ -238,7 +238,7 @@ export function walkingBass(o: { touches: { weight: number; value: BassTouch }[]
       const nextFirst = !next?.chords[0]
         ? null
         : span[i + 1].pos > 0 && !twoAt(i + 1) && !next.final
-          ? spanNote(i, next.chords[0].chord, lastStart, study ? 2 * deeper : plan.register * 1.2, climbRoof)
+          ? spanNote(i, next.chords[0].chord, lastStart, study && !straight ? 2 * deeper : plan.register * 1.2, climbRoof)
           : next.final
             ? landing(next.chords[0].chord.bass, lastStart)
             : land(next.chords[0].chord.bass, lastStart, lean, inTwo ? 2 : bar.chords.at(-1)?.length);
@@ -478,12 +478,19 @@ export function swingPiano(o: SwingPianoOptions): Part {
      * places from his (beat 1, the and of 2 and the and of 4 most), never the rhythm of two bars before; short stabs
      * and held chords mixed. C lays back through a soloist's first chorus and pushes into the next chorus more.
      */
+    let lastCount = 2;
     const studyCell = (plan: ChorusPlan, place: SoloPlace): CompHit[] => {
       const head = plan.role === "head" || plan.role === "outhead" || plan.role === "intro";
-      let counts = head ? KELLY_HEAD_COUNT : KELLY_COUNT;
+      const colour = feel.comp === "sparse" || feel.comp === "busy" ? feel.comp : "plain";
+      let counts = (head ? KELLY_HEAD_COUNT : KELLY_COUNT)[colour];
       const slots = [...(head ? KELLY_HEAD_SLOTS : KELLY_SLOTS)];
-      if (together && place.solo && place.chorus === 0 && place.frac < 0.6) counts = [0.1, 0.4, 0.35, 0.12, 0.03];
+      if (together && place.solo && place.chorus === 0 && place.frac < 0.6 && colour !== "busy") counts = [0.1, 0.4, 0.35, 0.12, 0.03, 0];
       if (together && place.frac > 0.8) slots[7] *= 1.6;
+      // Blues: the ands of 2 and 4 up, where Kelly's blues comping sits.
+      if (feel.comp === "blues") [3, 7].forEach((k) => (slots[k] *= 1.5));
+      // A busy bar is followed by a lighter one more often than not (Kelly's count correlates -0.16 bar to bar).
+      const mean = counts.reduce((a, w, k) => a + w * k, 0);
+      if (lastCount > mean + 0.6) counts = counts.map((w, k) => (k < mean ? w * 1.8 : w));
       let cell: CompHit[] = [];
       for (let tries = 0; tries < 4; tries++) {
         const n = weighted(counts.map((w, k) => ({ weight: w, value: k })), random);
@@ -495,9 +502,10 @@ export function swingPiano(o: SwingPianoOptions): Part {
           open.splice(open.findIndex((x) => x.value === slot), 1);
         }
         picked.sort((a, b) => a - b);
-        cell = picked.map((slot): CompHit => [slot, random() < 0.55 ? 0.3 : 0.6 + random() * 0.5, 0.46 + random() * 0.04]);
+        cell = picked.map((slot): CompHit => [slot, random() < 0.35 ? 0.3 : 0.7 + random() * 0.6, 0.46 + random() * 0.04]);
         if (picked.join(",") !== rhythms.at(-2)) break;
       }
+      lastCount = cell.length;
       rhythms.push(cell.map(([slot]) => slot).join(","));
       if (rhythms.length > 2) rhythms.shift();
       return cell;
@@ -541,7 +549,7 @@ export function swingPiano(o: SwingPianoOptions): Part {
         ? straightCell(bar)
         : (state.strolling as boolean)
           ? []
-          : study
+          : study && !inTwo && !fast
             ? studyCell(plan, place)
             : grooveBar(groove, inPhrase, random, chances, { adds: ADDS, busier: density * 1.3, length: 0.4, velocity: 0.47 });
       // The register moves with the chorus and drifts by section, by voice leading in between
@@ -680,8 +688,8 @@ export interface SwingDrumsOptions {
  * (a skip into 3 in 42% of bars, into 1 in 28%, both in 10%), keeping the bar before's cell about half the time.
  */
 const STUDY_RIDE: { id: string; weight: number }[] = [
-  { id: "quarters", weight: 0.22 },
-  { id: "skip2", weight: 0.3 },
+  { id: "quarters", weight: 0.15 },
+  { id: "skip2", weight: 0.34 },
   { id: "skip4", weight: 0.16 },
   { id: "spang", weight: 0.1 },
   { id: "skip1", weight: 0.1 },
@@ -798,7 +806,7 @@ export function swingDrums(o: SwingDrumsOptions): Part {
       else if (inTwo) ride = RIDE[2];
       else if (study) {
         const cells = STUDY_RIDE.map((c) => ({ weight: c.weight, value: [SPANG, ...RIDE].find((r) => r.id === c.id)! }));
-        ride = ridePrev && cells.some((c) => c.value === ridePrev) && random() < 0.45 ? ridePrev : weighted(cells, random);
+        ride = ridePrev && cells.some((c) => c.value === ridePrev) && random() < 0.4 ? ridePrev : weighted(cells, random);
         if (phraseEnd && !theFill && random() < 0.15) ride = LONG;
       } else if (phraseEnd && !theFill && random() < 0.25) ride = LONG;
       else if (plan.role === "peak" && random() < 0.1) ride = DOUBLE;
