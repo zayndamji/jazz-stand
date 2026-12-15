@@ -8,6 +8,7 @@ import { halfStep, landing, modalVamp, nearest, plane, planeScale, scalePcs, swi
 import type { Moment, Part, Run } from "../parts";
 import { shapeBars, steadyBars, weighted, type BarShape } from "../shape";
 import type { DrumSound, NoteEvent } from "../types";
+import { breath, chorusDb, chorusSnare, KELLY_COUNT, KELLY_HEAD_COUNT, KELLY_HEAD_SLOTS, KELLY_SLOTS, soloDb, soloPlaces, type Method, type SoloPlace } from "../study";
 
 /**
  * The parts of swing in 4/4 (context/style-swing.md): a walking bass (in two when asked), rootless comping on
@@ -104,6 +105,8 @@ export function swingMoment(curve: [number, number][], options: { range?: [numbe
     const { kit, music, straight, feel, state } = run;
     const shapes = straight ? steadyBars(music) : shapeBars(music, kit.random, true);
     state.shapes = shapes;
+    // Where each bar sits among the imagined soloists, for the record-based methods (study.ts; draws nothing).
+    state.places = soloPlaces(music, shapes);
     const base = feel.swing ?? swingRatio(feel.tempo, curve);
     const fast = feel.tempo >= UP_TEMPO;
     let twoAt: ((i: number) => boolean) | null = null;
@@ -113,7 +116,7 @@ export function swingMoment(curve: [number, number][], options: { range?: [numbe
       kit.drumLevel = drumGain(bar, plan);
       kit.clock.bar();
       const sw = straight ? base : Math.min(high, Math.max(low, base + plan.swing * (fast ? 0.5 : 1) * (options.depth ?? 1) + gauss(kit.random) * 0.006));
-      return { bar, i, t: bar.startBeat, next: music[i + 1], prev: music[i - 1], lift, plan, inPhrase, phraseEnd, shout, solo: plan.role === "solo" || plan.role === "peak", sw, inTwo: twoAt(i) };
+      return { bar, i, t: bar.startBeat, next: music[i + 1], prev: music[i - 1], lift, plan, inPhrase, phraseEnd, shout, solo: plan.role === "solo" || plan.role === "peak", sw, inTwo: twoAt(i), place: (state.places as SoloPlace[])[i] };
     };
   };
 }
@@ -154,7 +157,7 @@ type BassOrnament = "skip" | "rake" | "dead" | "turn";
  * asked) half notes with a pickup now and then. Ornaments over the quarters: a skip, a rake, a dead note, a turn.
  * Tells the guitar and piano the bass under each beat () and where its notes start.
  */
-export function walkingBass(o: { touches: { weight: number; value: BassTouch }[] }): Part {
+export function walkingBass(o: { touches: { weight: number; value: BassTouch }[]; method?: Method }): Part {
   return (run) => {
     const { kit, state, straight, feel } = run;
     const { events, human, clock, random } = kit;
@@ -163,11 +166,22 @@ export function walkingBass(o: { touches: { weight: number; value: BassTouch }[]
     let touch: BassTouch | undefined;
     let lastLine = "";
     let help: ReturnType<typeof harmony> | null = null;
+    const study = (o.method ?? "A") !== "A";
+    const together = o.method === "C";
+    let phraseDb = 0;
     return (m) => {
       help ??= harmony(run);
       const { span, twoAt, after } = help;
       const spanNote = help.spanNote(random);
       const { bar, t, next, i, lift, plan, inPhrase, sw } = m;
+      const place = m.place as SoloPlace;
+      const head = plan.role === "head" || plan.role === "outhead" || plan.role === "intro";
+      // B, C: Chambers walks a third lower than the band did (around D2 in the solos, F2 in the heads); his notes
+      // vary twice as much in loudness and his level moves bar to bar (3.8 dB); C follows the band's level.
+      const deeper = study ? (head ? -1.2 : -3.6) : 0;
+      if (study && inPhrase === 0) phraseDb = gauss(random) * 1.5;
+      const barDb = study ? phraseDb + gauss(random) * 1.2 + (together ? 0.5 * soloDb(place) + breath(run.seed, i, inPhrase) : 0) : 0;
+      const barGain = 10 ** (barDb / 20);
       const inTwo = m.inTwo as boolean;
       const pc12 = (n: number) => ((n % 12) + 12) % 12;
       // Bass: walk each chord, aiming at the next one; or half notes in two.
@@ -179,7 +193,8 @@ export function walkingBass(o: { touches: { weight: number; value: BassTouch }[]
       const walked: { at: number; note: number; ev: NoteEvent }[] = [];
       // Where each chord's line lineStarts and what it aims at, worked out once: the approach note
       // and the next chord's first note are always a half step (or a fifth) apart.
-      const lean = inTwo ? 0 : plan.register * 1.2;
+      // B, C: Chambers stays low however the band builds; A climbs with the chorus.
+      const lean = inTwo ? 0 : study ? deeper : plan.register * 1.2;
       // Room under the state.piano: a chord still ringing into this bar caps the line a minor third under
       // its lowest note; above D3 the line climbs only as far as a minor third under the state.piano's last hit.
       const bassFrom = events.length;
@@ -223,7 +238,7 @@ export function walkingBass(o: { touches: { weight: number; value: BassTouch }[]
       const nextFirst = !next?.chords[0]
         ? null
         : span[i + 1].pos > 0 && !twoAt(i + 1) && !next.final
-          ? spanNote(i, next.chords[0].chord, lastStart, plan.register * 1.2, climbRoof)
+          ? spanNote(i, next.chords[0].chord, lastStart, study ? 2 * deeper : plan.register * 1.2, climbRoof)
           : next.final
             ? landing(next.chords[0].chord.bass, lastStart)
             : land(next.chords[0].chord.bass, lastStart, lean, inTwo ? 2 : bar.chords.at(-1)?.length);
@@ -286,6 +301,24 @@ export function walkingBass(o: { touches: { weight: number; value: BassTouch }[]
           const options = [target - 1, target + 1, target - 5, target + 7].filter((n) => n >= BASS_LOW && n <= BASS_TOP && n !== from && !crowds(at, n));
           if (options.length) line[line.length - 1] = options.reduce((a, b) => (Math.abs(b - from) < Math.abs(a - from) ? b : a));
         });
+        // B, C: a leap now and then (Chambers moves a fourth or more in a quarter of his notes, the band in a tenth):
+        // a middle note jumps to a chord tone a fourth to a sixth away that the next note can still be reached from.
+        if (study && !straight)
+          lines.forEach((line, k) => {
+            const chord = bar.chords[k].chord;
+            const tonesPc = chord.intervals.map((iv) => pc12(chord.root + iv));
+            for (let b = 1; b < line.length - 1; b++) {
+              if (random() >= 0.24) continue;
+              const options: number[] = [];
+              for (let n = BASS_LOW; n <= ceiling(k); n++) {
+                const d = Math.abs(n - line[b - 1]);
+                if (tonesPc.includes(pc12(n)) && d >= 5 && d <= 9 && Math.abs(line[b + 1] - n) <= 7 && n !== line[b + 1]) options.push(n);
+              }
+              // Toward the line's lower home (about D2), so the leaps don't carry it up.
+              const home = WALK_HOME + deeper / 0.6;
+              if (options.length) line[b] = weighted(options.map((n) => ({ weight: Math.exp(-(((n - home) / 5) ** 2)) + 1e-6, value: n })), random);
+            }
+          });
         lastLine = lines.flat().join(",");
         lines.forEach((line, k) => {
           const c = bar.chords[k];
@@ -294,7 +327,7 @@ export function walkingBass(o: { touches: { weight: number; value: BassTouch }[]
             const at = c.beat + b;
             const beat = Math.round(at) % 4;
             const length = Math.min(0.97, barTouch.length(beat) * (0.92 + random() * 0.14));
-            const velocity = human((0.78 + (at === 0 ? 0.04 : 0) + barTouch.lean[beat] + gauss(random) * (straight ? 0.03 : 0.085)) * lift, 0.06);
+            const velocity = human((0.78 + (at === 0 ? 0.04 : 0) + barTouch.lean[beat] + gauss(random) * (straight ? 0.03 : study ? 0.16 : 0.085)) * lift * barGain, 0.06);
             const ev: NoteEvent = { track: "bass", time: t + at + clock.at("bass"), duration: length, velocity, notes: [n] };
             events.push(ev);
             walked.push({ at, note: n, ev });
@@ -361,6 +394,18 @@ export function walkingBass(o: { touches: { weight: number; value: BassTouch }[]
         }
       }
 
+      // C: a skip into beat 3 or 4 in about three bars in ten (the record's extra notes gather on the ands of 2 and 3).
+      if (together && !straight && walked.length >= 3 && random() < 0.3) {
+        const k = random() < 0.5 ? 1 : 2;
+        const { at, note, ev } = walked[k];
+        const into = walked[k + 1]?.note ?? null;
+        if (ev.duration > sw - 0.06 && !crowds(t + at + sw, note)) {
+          ev.duration = Math.min(ev.duration, sw - 0.06);
+          const pitch = into !== null && Math.abs(into - note) <= 5 && random() < 0.5 ? halfStep(into, note) : note;
+          events.push({ track: "bass", time: t + at + sw + clock.at("bass"), duration: 1 - sw - 0.06, velocity: human(0.42 * lift * barGain, 0.06), notes: [inBassRange(pitch)] });
+        }
+      }
+
       m.onsets = onsets;
       m.bassFrom = bassFrom;
     };
@@ -396,6 +441,8 @@ export interface SwingPianoOptions {
   grooves: { main: Groove[]; fast: Groove[]; busy: Groove[]; two: Groove[] };
   /** Where a varied bar may add a hit. */
   adds: { slot: number; weight: number }[];
+  /** A (default): the two-bar grooves; B and C the record-based placement (study.ts). */
+  method?: Method;
 }
 
 /** A groove's weight for the chorus: busier grooves when the band builds, sparser in the head. */
@@ -423,9 +470,42 @@ export function swingPiano(o: SwingPianoOptions): Part {
     let planeStep = 0;
     const recent: string[] = [];
     let help: ReturnType<typeof harmony> | null = null;
+    const study = (o.method ?? "A") !== "A";
+    const together = o.method === "C";
+    const rhythms: string[] = [];
+    /**
+     * A bar of the record-based comping (B, C): a count of hits drawn from Kelly's (1 to 4, mostly 2) and their
+     * places from his (beat 1, the and of 2 and the and of 4 most), never the rhythm of two bars before; short stabs
+     * and held chords mixed. C lays back through a soloist's first chorus and pushes into the next chorus more.
+     */
+    const studyCell = (plan: ChorusPlan, place: SoloPlace): CompHit[] => {
+      const head = plan.role === "head" || plan.role === "outhead" || plan.role === "intro";
+      let counts = head ? KELLY_HEAD_COUNT : KELLY_COUNT;
+      const slots = [...(head ? KELLY_HEAD_SLOTS : KELLY_SLOTS)];
+      if (together && place.solo && place.chorus === 0 && place.frac < 0.6) counts = [0.1, 0.4, 0.35, 0.12, 0.03];
+      if (together && place.frac > 0.8) slots[7] *= 1.6;
+      let cell: CompHit[] = [];
+      for (let tries = 0; tries < 4; tries++) {
+        const n = weighted(counts.map((w, k) => ({ weight: w, value: k })), random);
+        const open = slots.map((w, slot) => ({ weight: w, value: slot }));
+        const picked: number[] = [];
+        for (let k = 0; k < n && open.length; k++) {
+          const slot = weighted(open, random);
+          picked.push(slot);
+          open.splice(open.findIndex((x) => x.value === slot), 1);
+        }
+        picked.sort((a, b) => a - b);
+        cell = picked.map((slot): CompHit => [slot, random() < 0.55 ? 0.3 : 0.6 + random() * 0.5, 0.46 + random() * 0.04]);
+        if (picked.join(",") !== rhythms.at(-2)) break;
+      }
+      rhythms.push(cell.map(([slot]) => slot).join(","));
+      if (rhythms.length > 2) rhythms.shift();
+      return cell;
+    };
     return (m) => {
       help ??= harmony(run);
       const { modalTune, after, vampAt } = help;
+      const place = m.place as SoloPlace;
       const { bar, t, next, i, lift, plan, inPhrase, sw } = m;
       const inTwo = m.inTwo as boolean;
       const bassFrom = (m.bassFrom as number | undefined) ?? events.length;
@@ -461,7 +541,9 @@ export function swingPiano(o: SwingPianoOptions): Part {
         ? straightCell(bar)
         : (state.strolling as boolean)
           ? []
-          : grooveBar(groove, inPhrase, random, chances, { adds: ADDS, busier: density * 1.3, length: 0.4, velocity: 0.47 });
+          : study
+            ? studyCell(plan, place)
+            : grooveBar(groove, inPhrase, random, chances, { adds: ADDS, busier: density * 1.3, length: 0.4, velocity: 0.47 });
       // The register moves with the chorus and drifts by section, by voice leading in between
       // (no jumps from bar to bar: a hand that moves without a reason sounds unsure).
       if (!straight && inPhrase === 0 && ((bar.ref?.bar ?? 0) % 8 === 0 || bar.ref?.bar === undefined))
@@ -470,10 +552,13 @@ export function swingPiano(o: SwingPianoOptions): Part {
       // Comping dynamics: each four-bar phrase holds, swells or falls back, and every bar
       // has its own touch, in dB (references vary the mid band 2 to 3 dB bar to bar).
       if (!straight && inPhrase === 0) {
-        phraseDb = gauss(random) * 0.9;
+        phraseDb = gauss(random) * (study ? 1.5 : 0.9);
         phraseSlope = weighted([{ weight: 0.4, value: 0 }, { weight: 0.35, value: 0.9 }, { weight: 0.25, value: -0.9 }], random);
       }
-      const touchDb = straight ? 0 : phraseDb + phraseSlope * (inPhrase - 1.5) + gauss(random) * 1.0;
+      // B, C: wider, as Kelly's level moves 6.7 dB bar to bar; C lays back 5 dB as a soloist starts (the record 4 to
+      // 10 dB for a chorus), back by the chorus's end, and breathes with the band.
+      const layBack = together && place.solo && place.chorus === 0 ? -5 * (1 - place.frac) : 0;
+      const touchDb = straight ? 0 : phraseDb + phraseSlope * (inPhrase - 1.5) + gauss(random) * (study ? 2.2 : 1.0) + layBack + (together ? breath(run.seed, i, inPhrase) : 0);
       const pianoGain = 10 ** (touchDb / 20);
       const range: VoicingRange = shifted(SWING_RANGE, shift);
       // How much of the room to the next hit a chord holds: more in the head, less as the band drives.
@@ -586,7 +671,22 @@ export interface SwingDrumsOptions {
   snare: ((sw: number) => [number, DrumSound, number][])[];
   /** The fill vocabulary given the swing ratio and the up tempo: small, medium, big. */
   fills: (sw: number, fast: boolean) => { small: Fill[]; medium: Fill[]; big: Fill[] };
+  /** A (default): the band as it was; B and C the record-based drummer (study.ts). */
+  method?: Method;
 }
+
+/**
+ * The record-based ride (B and C): mostly quarters with a skip now and then, as Cobb plays on Freddie Freeloader
+ * (a skip into 3 in 42% of bars, into 1 in 28%, both in 10%), keeping the bar before's cell about half the time.
+ */
+const STUDY_RIDE: { id: string; weight: number }[] = [
+  { id: "quarters", weight: 0.22 },
+  { id: "skip2", weight: 0.3 },
+  { id: "skip4", weight: 0.16 },
+  { id: "spang", weight: 0.1 },
+  { id: "skip1", weight: 0.1 },
+  { id: "skip3", weight: 0.12 },
+];
 
 /**
  * The swing drummer: the ride in two-bar figures around a home pattern per chorus with its own accent (the head
@@ -630,8 +730,19 @@ export function swingDrums(o: SwingDrumsOptions): Part {
     let feathering = true;
     let rideDb: number | null = null;
     let rideVelocity: number | null = null;
+    const study = (o.method ?? "A") !== "A";
+    const together = o.method === "C";
+    let heat = 1;
     return (m) => {
       const { bar, t, next, prev, i, lift, plan, inPhrase, phraseEnd, shout, sw } = m;
+      const place = m.place as SoloPlace;
+      const head = plan.role === "head" || plan.role === "outhead" || plan.role === "intro";
+      // The record-based level (B, C): low as a soloist starts, building through the solo, the chorus's last two
+      // bars up; the heads 3 dB under the solos' start; C breathes with the band by phrase.
+      if (study && !straight && bar.ref?.part !== "ending" && !bar.tonic) {
+        const db = (place.solo ? soloDb(place, together) + chorusDb(place) : -3 + 0.5 * chorusDb(place)) + (together ? breath(run.seed, i, inPhrase) : 0);
+        kit.drumLevel = 10 ** (db / 20);
+      }
       const inTwo = m.inTwo as boolean;
       const pushes = !!m.pushes;
       const pianoBeats = (m.pianoBeats as number[] | undefined) ?? [];
@@ -644,7 +755,7 @@ export function swingDrums(o: SwingDrumsOptions): Part {
       const bigFill = isFormEnd(bar, next) && !!next;
       // Real drummers mark most phrase ends by comping into them (below), not with a fill:
       // busy fills at under 5% of the records' phrase ends.
-      const smallChance = shout ? 0.85 : plan.role === "peak" ? 0.3 : plan.role === "solo" ? 0.2 : 0.12;
+      const smallChance = study ? (head ? 0 : 0.08) : shout ? 0.85 : plan.role === "peak" ? 0.3 : plan.role === "solo" ? 0.2 : 0.12;
       const smallFill = phraseEnd && !inTwo && random() < smallChance;
       const pickFill = (list: Fill[]) => {
         const f = weighted(list.map((x) => ({ weight: 1, value: x })), random, lastFill);
@@ -653,8 +764,12 @@ export function swingDrums(o: SwingDrumsOptions): Part {
       };
       // Section ends: a full fill about half the time, else a short set-up (the records' drummers
       // mark most of them with one or two notes and a crash); the end of the form always fills.
-      const sectionFill = fill && !bigFill && (switching || random() < (shout ? 0.9 : plan.role === "peak" ? 0.7 : plan.role === "solo" ? 0.55 : 0.4));
-      const theFill = straight ? (bigFill ? vocab.medium[0] : null) : bigFill ? pickFill(plan.role === "solo" && random() < 0.35 ? vocab.medium : vocab.big) : sectionFill ? pickFill(vocab.medium) : fill || smallFill ? pickFill(shout ? vocab.medium : vocab.small) : null;
+      const sectionFill = fill && !bigFill && (switching || random() < (study ? 0.2 : shout ? 0.9 : plan.role === "peak" ? 0.7 : plan.role === "solo" ? 0.55 : 0.4));
+      // B, C: the records mark a chorus's end by comping into it, a full fill only where a soloist or the head changes.
+      const nextPlace = next ? ((run.state.places as SoloPlace[])[i + 1] ?? place) : place;
+      const handOver = !!next && (nextPlace.soloist !== place.soloist || nextPlace.solo !== place.solo);
+      const studyBig = (list: { small: Fill[]; medium: Fill[]; big: Fill[] }) => (handOver ? (random() < 0.5 ? list.big : list.medium) : random() < 0.6 ? list.small : list.medium);
+      const theFill = straight ? (bigFill ? vocab.medium[0] : null) : bigFill ? pickFill(study ? studyBig(vocab) : plan.role === "solo" && random() < 0.35 ? vocab.medium : vocab.big) : sectionFill ? pickFill(vocab.medium) : fill || smallFill ? pickFill(shout ? vocab.medium : vocab.small) : null;
       const rideEnd = theFill && theFill.start <= 2 && (bigFill || sectionFill || shout) ? theFill.start : 4;
 
       // Crash where a section starts: always at the top of a chorus, often elsewhere; at the
@@ -664,8 +779,12 @@ export function swingDrums(o: SwingDrumsOptions): Part {
       else if (straight) crash = i > 0 && prev && isFormEnd(prev, bar) ? 0.6 : 0;
       // Out of a section in another style (Latin A's into a swing bridge) the change of feel always gets a crash and kick.
       else if (i > 0 && prev && !!prev.style && !!bar.style && prev.style !== bar.style) crash = 0.6;
-      else if (i > 0 && prev && marksSection(prev, bar)) crash = isFormEnd(prev, bar) ? 0.66 : random() < 0.45 ? 0.5 : 0;
-      else if ((plan.role === "peak" || shout) && inPhrase === 0 && random() < 0.2) crash = 0.4;
+      else if (study && i > 0 && prev && marksSection(prev, bar)) {
+        const before = (run.state.places as SoloPlace[])[i - 1];
+        const newSolo = !!before && (before.soloist !== place.soloist || before.solo !== place.solo);
+        crash = newSolo ? 0.62 : isFormEnd(prev, bar) && random() < 0.4 ? 0.5 : 0;
+      } else if (i > 0 && prev && marksSection(prev, bar)) crash = isFormEnd(prev, bar) ? 0.66 : random() < 0.45 ? 0.5 : 0;
+      else if (!study && (plan.role === "peak" || shout) && inPhrase === 0 && random() < 0.2) crash = 0.4;
       if (crash) {
         drum(t, "crash", crash, 0.05);
         if (crash > 0.4 || random() < 0.5) drum(t, "kick", crash * 0.7);
@@ -677,7 +796,11 @@ export function swingDrums(o: SwingDrumsOptions): Part {
       if (fast || straight) ride = SPANG;
       // In two: quarters with a skip only into 1, as on the So What head.
       else if (inTwo) ride = RIDE[2];
-      else if (phraseEnd && !theFill && random() < 0.25) ride = LONG;
+      else if (study) {
+        const cells = STUDY_RIDE.map((c) => ({ weight: c.weight, value: [SPANG, ...RIDE].find((r) => r.id === c.id)! }));
+        ride = ridePrev && cells.some((c) => c.value === ridePrev) && random() < 0.45 ? ridePrev : weighted(cells, random);
+        if (phraseEnd && !theFill && random() < 0.15) ride = LONG;
+      } else if (phraseEnd && !theFill && random() < 0.25) ride = LONG;
       else if (plan.role === "peak" && random() < 0.1) ride = DOUBLE;
       else if (random() < (ridePrev && ridePrev !== home ? 0.42 : 0.25)) ride = home;
       else ride = weighted(RIDE.filter((r) => r !== home && r !== ridePrev).map((r) => ({ weight: r.id === "quarters" ? 0.12 : 0.2, value: r })), random);
@@ -686,7 +809,7 @@ export function swingDrums(o: SwingDrumsOptions): Part {
       // At the peak a phrase now and then builds into the next on the crash, the wash drummers lift
       // with: its last two bars, once a chorus at most (the records crash in 5 to 8% of bars in all).
       // A whole phrase or chorus on an unchoked crash was a wash over the band (Tenor Madness's peak).
-      if (inPhrase === 2 && crashChorus !== bar.chorus && !straight && !fast && !onHat && (plan.role === "peak" || shout) && random() < 0.25) {
+      if (!study && inPhrase === 2 && crashChorus !== bar.chorus && !straight && !fast && !onHat && (plan.role === "peak" || shout) && random() < 0.25) {
         crashLeft = 2;
         crashChorus = bar.chorus;
       }
@@ -698,7 +821,8 @@ export function swingDrums(o: SwingDrumsOptions): Part {
       // rises about 5 to 6 dB from head to peak (the bass and piano about 2), not 9.
       const rideDbTarget = 0.75 * 20 * Math.log10(kit.drumLevel);
       const rideVelocityTarget = Math.max(0.9, Math.min(1.1, 1 + (plan.energy - 0.99))) * (inTwo ? 0.95 : 1) * (fast ? 0.95 : 1);
-      rideDb = rideDb === null ? rideDbTarget : rideDb + Math.max(-2.5, Math.min(1.5, rideDbTarget - rideDb));
+      // B, C: the cymbals follow the level more closely (on the record they rise about 4 dB into a chorus's last bar).
+      rideDb = rideDb === null ? rideDbTarget : rideDb + Math.max(study ? -4 : -2.5, Math.min(study ? 3 : 1.5, rideDbTarget - rideDb));
       rideVelocity = rideVelocity === null ? rideVelocityTarget : rideVelocity + Math.max(-0.05, Math.min(0.03, rideVelocityTarget - rideVelocity));
       kit.cymbalLevel = 10 ** (rideDb / 20);
       const level = rideVelocity * (lift / plan.energy) * (onHat ? 0.85 : 1);
@@ -730,17 +854,29 @@ export function swingDrums(o: SwingDrumsOptions): Part {
       // The records' snare comping stays near one hit a bar through the solos instead of
       // climbing with the band (context/original-records.md).
       const talkBase = (slow ? 1.15 : fast ? 0.7 : 1) * (plan.role === "head" || plan.role === "outhead" ? 0.8 : 1) * Math.sqrt(plan.density * lift);
-      const figures = straight ? 0 : talk(bar.ref?.bar ?? i, talkBase) + (plan.role === "peak" && random() < 0.1 ? 1 : 0);
+      let figures = straight ? 0 : talk(bar.ref?.bar ?? i, talkBase) + (plan.role === "peak" && random() < 0.1 ? 1 : 0);
+      if (study && !straight) {
+        // B, C: none in the heads; in a solo from about one figure in six bars as it starts to more than one a bar by
+        // its end (Cobb: 0.25 hits a bar to 2.6), leaning on the chorus's last bars, in spells.
+        heat = 0.7 * heat + 0.3 + gauss(random) * 0.12;
+        const target = head || !place.solo ? 0 : (0.12 + 1.35 * place.progress) * chorusSnare(place) * (together ? 1 + 0.15 * breath(run.seed, i, inPhrase) : 1);
+        figures = Math.min(3, Math.floor(target * Math.max(0, heat) + random()));
+        if (target === 0) figures = 0;
+      }
       if (inTwo) {
         if (!fill && colour !== "sparse") drum(t + 3, "rim", 0.34, 0.05); // cross-stick on 4 (none under a sparse head)
       } else if (!theFill && !straight) {
         // Snare comping in spells that build into each phrase end (`drumTalk`), mostly in the
         // piano's gaps; into a phrase end the figures lean to the back of the bar.
+        const struck: number[] = [];
         for (let n = 0; n < figures; n++) {
-          const late = inPhrase === 3 && n === 0 && random() < 0.6;
+          const late = (study ? place.frac > 0.85 : inPhrase === 3) && n === 0 && random() < 0.6;
           const figure = SNARE_COMP[late ? weighted([{ weight: 1, value: 1 }, { weight: 1, value: 6 }, { weight: 1, value: 7 }], random) : Math.floor(random() * SNARE_COMP.length)](sw);
           for (const [at, sound, v] of figure) {
             if (pianoBeats.some((p) => Math.abs(p - at) < 0.12) && random() < 0.6) continue;
+            // B, C: two figures on the same spot play it once.
+            if (study && struck.some((x) => Math.abs(x - at) < 0.05)) continue;
+            struck.push(at);
             drum(t + at, sound, v * (0.9 + 0.3 * (lift - 0.9)), 0.06);
           }
         }
