@@ -584,10 +584,17 @@ export function swingPiano(o: SwingPianoOptions): Part {
         // Held until about the next hit (or a little past the barline, the chord change stops it first); stabs stay short.
         // An anticipation rings into the bar it belongs to.
         const gap = (ahead ? 5.5 : h + 1 < cell.length ? eighth(cell[h + 1][0]) : 4.25) - beat;
-        // B, C: the pianist's own length for the eighth (a quarter longer: our ring is cleaner than a room's), not
-        // stretched to the next hit, which held chords up to the next one and then cut them off as it landed.
-        const held = study && !inTwo && !fast ? Math.min(gap, length * 1.25) : holdLength(length, gap, legato) * (straight ? 1 : 0.94 + random() * 0.06);
-        const duration = Math.max(0.25, Math.min(held, 2.5, change - beat - 0.05));
+        // B, C: a chord rings until the next one lands and a tenth of a beat into it, so its release hides under the new
+        // attack (a pianist changing the pedal just after the new chord); with the next hit far off it holds a little
+        // over a beat and fades. Kelly's and Garland's keys come up sooner, but their room and pedal carry the sound on:
+        // held to their lengths ours sounded cut off (the maintainer, 2026-12-15).
+        const studyHold = study && !inTwo && !fast;
+        const held = studyHold
+          ? gap <= 1.75
+            ? gap + 0.1
+            : Math.max(1.1, length * 1.5) * (0.95 + random() * 0.1)
+          : holdLength(length, gap, legato) * (straight ? 1 : 0.94 + random() * 0.06);
+        const duration = Math.max(0.25, Math.min(held, 2.5, change - beat + (studyHold ? 0.1 : -0.05)));
         // The highest bass note sounding while the chord rings (the next bar's first note when it rings over the barline).
         const struck = bassUnder(barBass, t + beat - 0.06, t + beat + duration + 0.06);
         const over = beat + duration > 3.9 && state.planned !== null ? state.planned : null;

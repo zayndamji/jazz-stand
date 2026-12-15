@@ -161,14 +161,14 @@ export interface SpriteSamplerOptions {
 
 /**
  * dB a piano's damper takes off a note when the key comes up: the bass strings' heavy dampers stop them slowest
- * (10 dB at E2), the middle most (22 dB around C4 to E5), the top less again (the highest strings have no dampers).
- * At 16 dB the piano model still heard our chords held a beat past the key (Kelly's end where his key comes up).
+ * (7 dB at E2), the middle most (13 dB around C4 to E5), the top less again (the highest strings have no dampers),
+ * and the ring after it stands for the pedal and the room. Deeper (22 dB) sounded like the chords being cut off.
  */
 export function damperDb(midi: number): number {
-  if (midi <= 40) return 10;
-  if (midi <= 60) return 10 + ((midi - 40) / 20) * 12;
-  if (midi <= 76) return 22;
-  return Math.max(8, 22 - ((midi - 76) / 12) * 10);
+  if (midi <= 40) return 7;
+  if (midi <= 60) return 7 + ((midi - 40) / 20) * 6;
+  if (midi <= 76) return 13;
+  return Math.max(5, 13 - ((midi - 76) / 12) * 6);
 }
 
 /** The sampled note nearest `midi` but the given one, for `vary.neighbour` (the next one up or down). */
