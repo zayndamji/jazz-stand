@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CLAMP_FADE, fadeVoice, noteSpan, noteToMidi, pickSample, setTimeOrigin, snapTime, TIME_GRID, voiceSpan } from "./sprite";
+import { attackSkip, CLAMP_FADE, fadeVoice, noteSpan, noteToMidi, pickSample, setTimeOrigin, snapTime, TIME_GRID, voiceSpan } from "./sprite";
 import sprites from "./sprites.json";
 
 describe("pickSample", () => {
@@ -35,6 +35,24 @@ describe("voiceSpan", () => {
       expect(offset).toBe(10);
       expect(maxLen * rate).toBeCloseTo(4);
     }
+  });
+});
+
+describe("attackSkip", () => {
+  it("starts a slow sample into its attack so it speaks when the player would, and a quick one from its start", () => {
+    expect(attackSkip([1, 5, 0.1], 1, 0.02)).toBeCloseTo(0.08);
+    expect(attackSkip([1, 5, 0.1], 2, 0.02)).toBeCloseTo(0.03);        // played an octave up, the attack is half as long
+    expect(attackSkip([1, 5, 0.01], 1, 0.02)).toBe(0);
+    expect(attackSkip([1, 5], 1, 0.02)).toBe(0);
+  });
+
+  it("has every sampled region's attack time in the table", () => {
+    for (const [inst, def] of Object.entries(sprites))
+      for (const [name, r] of Object.entries(def.regions as Record<string, number[]>)) {
+        expect(r, `${inst} ${name}`).toHaveLength(3);
+        expect(r[2]).toBeGreaterThanOrEqual(0);
+        expect(r[2]).toBeLessThan(r[1] - r[0]);
+      }
   });
 });
 

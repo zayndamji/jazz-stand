@@ -1,6 +1,9 @@
 import * as Tone from "tone";
 
-/** One audio file per instrument, holding every sample. Regions are [start, end] in seconds. */
+/**
+ * One audio file per instrument, holding every sample. Regions are [start, end, speaks] in seconds: `speaks` is how long
+ * the sample takes to reach 6 dB under its peak (scripts/make_sprites.py).
+ */
 export type Regions = Record<string, number[]>;
 
 export function loadSprite(url: string): Promise<Tone.ToneAudioBuffer> {
@@ -66,6 +69,18 @@ export function voiceSpan(region: number[], rate: number): { offset: number; max
 }
 
 /**
+ * Seconds of a sample's attack to skip so it reaches 6 dB under its peak `speak` seconds after the note's time, at
+ * playback rate `rate` (output seconds): a slow-speaking sample (a horn's, up to 0.14 s) lands as late as the player's
+ * own note does. Never negative: a sample quicker than `speak` plays from its start.
+ */
+export function attackSkip(region: number[], rate: number, speak: number): number {
+  return region.length > 2 ? Math.max(0, region[2] / rate - speak) : 0;
+}
+
+/** Seconds a skipped attack (`attackSkip`) fades in over, so the sample doesn't start with a click. */
+export const SKIP_FADE_IN = 0.008;
+
+/**
  * Seconds a note that would run past its region fades over (the sample still rings where the
  * region ends: the bass is about 17 dB under its attack there). The fade is Tone's exponential
  * approach, which falls 20 dB in about 0.15 s and 40 dB in about 0.3 s of it, then reaches silence.
@@ -100,6 +115,11 @@ export interface SpriteSamplerOptions {
    * seconds into the note and growing to full depth over `rise` seconds.
    */
   vibrato?: { rate: number; cents: number; delay: number; rise: number };
+  /**
+   * Seconds after its time each note reaches 6 dB under its peak, as the player it stands for: each sample starts that
+   * far into its attack (`attackSkip`), so slow and quick samples speak alike, on time against the band.
+   */
+  speak?: number;
   /** dB a second a held note's level falls from 150 ms in (a horn player easing off the note). */
   decay?: number;
   /** A breath under each note: pink noise band-passed around `hz`, `db` under the note's level. */
@@ -218,6 +238,8 @@ export class SpriteSampler {
       tone = vary.tone ** (r() * 2 - 1);
     }
     const region = this.byMidi.get(sampled)!;
+    const attack = this.options.speak !== undefined ? attackSkip(region, rate, this.options.speak) : 0;
+    skip += attack;
     const span = voiceSpan(region, rate);
     const offset = span.offset + skip * rate;
     const maxLen = span.maxLen - skip;
@@ -225,6 +247,7 @@ export class SpriteSampler {
       url: this.options.buffer,
       curve: "exponential",
       fadeOut: release,
+      ...(attack > 0 && { fadeIn: SKIP_FADE_IN }),
       playbackRate: rate,
     });
     const amp = Tone.getContext().createGain();

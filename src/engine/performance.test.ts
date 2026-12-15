@@ -260,6 +260,20 @@ describe("the record's bass and drums", () => {
     expect(none.events).toEqual(plain.events);
   });
 
+  it("sit the band's part out where the record's is silent, with Band on the record's only", () => {
+    const rested = { ...withBand, drums: undefined, rests: { drums: [4] } };
+    expect(validatePerformance(rested)).toEqual([]);
+    expect(validatePerformance({ ...rested, rests: { horns: [4] } })[0]).toMatch(/rests must map/);
+    expect(validatePerformance({ ...rested, rests: { drums: [0.5] } })[0]).toMatch(/rests must map/);
+    const s = buildSchedule(chart, waltz, { ...base, performance: { ...played, data: rested, band: true } });
+    const from = barOf(s, 1, 0, 2).startBeat;
+    const inBar = (e: { time: number }, k: number) => e.time >= from + 3 * k - 0.12 && e.time < from + 3 * (k + 1) - 0.12;
+    expect(track(s, "drums").filter((e) => inBar(e, 0))).toHaveLength(0);
+    expect(track(s, "drums").filter((e) => inBar(e, 1)).length).toBeGreaterThan(0);
+    const generated = buildSchedule(chart, waltz, { ...base, performance: { ...played, data: rested, band: false } });
+    expect(track(generated, "drums").filter((e) => inBar(e, 0)).length).toBeGreaterThan(0);
+  });
+
   it("play only the part the performance holds", () => {
     const bassOnly = { ...withBand, drums: undefined };
     const s = buildSchedule(chart, waltz, { ...base, performance: { ...played, data: bassOnly, band: true } });

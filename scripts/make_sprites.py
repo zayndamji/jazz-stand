@@ -7,12 +7,13 @@ each one and after the last, and encodes public/samples/<instrument>/<instrument
 with libmp3lame (-q:a 5, drums -q:a 4: the cymbals need it). Also writes
 src/audio/sprites.json, which the site bundles:
 
-  { "<instrument>": { "file": "...", "regions": { "<name>": [start, end] } },
+  { "<instrument>": { "file": "...", "regions": { "<name>": [start, end, speaks] } },
     "drums": { ..., "kit": <assets/samples/drums/kit.json with region names> } }
 
 Region names are note names for the tonal instruments (Ds3 and Eb3 are "D#3") and file
-stems ("kick-v1-r1") for the drums. Times are seconds. The output is the same on
-every run.
+stems ("kick-v1-r1") for the drums. Times are seconds; `speaks` is how long the sample takes to reach 6 dB under its
+peak (in its first second), which a sound with a `speak` time starts into (src/audio/sprite.ts). The output is the
+same on every run.
 
   python3 scripts/make_sprites.py
 
@@ -60,6 +61,14 @@ def region_name(instrument: str, stem: str) -> str:
     return FLAT_TO_SHARP.get(m.group(1), m.group(1)) + m.group(2)
 
 
+def speaks(pcm: np.ndarray) -> float:
+    """Seconds from the sample's start to where it first comes within 6 dB of its peak (5 ms frames, first second)."""
+    head = np.abs(pcm[: RATE]).max(1)
+    n = len(head) // 220
+    env = head[: n * 220].reshape(n, 220).max(1)
+    return round(float(np.argmax(env >= env.max() / 2)) * 220 / RATE, 4)
+
+
 def encode(pcm: np.ndarray, quality: str, dst: Path):
     dst.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(
@@ -83,7 +92,7 @@ def main():
             pcm = decode(f)
             parts += [gap, pcm]
             pos += len(gap)
-            regions[region_name(instrument, f.stem)] = [round(pos / RATE, 6), round((pos + len(pcm)) / RATE, 6)]
+            regions[region_name(instrument, f.stem)] = [round(pos / RATE, 6), round((pos + len(pcm)) / RATE, 6), speaks(pcm)]
             pos += len(pcm)
         parts.append(gap)
         out = OUT / instrument / f"{instrument}.mp3"

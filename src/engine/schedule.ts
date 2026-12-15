@@ -4,7 +4,7 @@ import { STYLES } from "../styles";
 import type { Feel, NoteEvent, Style, Track, Variation } from "../styles/types";
 import { chartGuide, guideEvents } from "./guide";
 import { fitUnderMelody, melodyEvents, melodySwing, type MelodyMode, type MelodyNote } from "./melody";
-import { inSpan, partEvents, performanceEvents, recordParts, type Performance } from "./performance";
+import { inSpan, partEvents, performanceEvents, recordParts, restsIn, type Performance } from "./performance";
 import { applyTrading, markTrading, type TradeMode } from "./trading";
 import { barAtBeat, barBeats, buildTimeline, keyCycle, loopedChoruses, playOrder, rangeOrder, sameRef, sectionOrder, tonicItem, type BarRange, type BarRef, type PlayItem, type TimelineBar } from "./timeline";
 
@@ -262,6 +262,11 @@ export function buildSchedule(chart: Chart, style: Style, opts: PlaybackOptions)
   if (record.length) {
     events = events.filter((e) => !(record as string[]).includes(e.track) || !solo(barAtBeat(bars, e.time + 0.12)));
     events = [...events, ...record.flatMap((p) => partEvents(chart, bars, perf!.data, solo, p))].sort((a, b) => a.time - b.time);
+  }
+  // Where the record's part is silent (a drummer who comes in later), the band's sits out too.
+  if (perf?.band && perf.data.rests) {
+    const rests = restsIn(chart, perf.data);
+    events = events.filter((e) => !rests(e.track, barAtBeat(bars, e.time + 0.12)));
   }
   const tune: NoteEvent[] = [];
   if (melody) {

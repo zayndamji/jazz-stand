@@ -35,6 +35,11 @@ export interface Performance {
   bass?: PartNote[];
   /** The record's drums, hit by hit, as sounds of the site's kit: like `bass`, in place of the band's drums. */
   drums?: DrumHit[];
+  /**
+   * Printed measures where the record's part is silent, measured from its stem, for a part the file has no notes of
+   * (a drummer who comes in after a rubato intro): with Band "The record's" the band's own part sits out there too.
+   */
+  rests?: Partial<Record<RecordPart, number[]>>;
 }
 
 /** A note of one of the record's pitched parts (`PITCHED_PARTS`), timed like a `PerformedNote`. */
@@ -146,6 +151,14 @@ export function validatePerformance(p: unknown): string[] {
           errors.push(`drum hit ${i + 1} needs bar, beat, vel (1 to 127), drum (one of ${DRUMS.join(", ")}) and any db within 40`);
       });
   }
+  if (perf.rests !== undefined) {
+    const ok =
+      typeof perf.rests === "object" &&
+      perf.rests !== null &&
+      !Array.isArray(perf.rests) &&
+      Object.entries(perf.rests).every(([k, v]) => (RECORD_PARTS as readonly string[]).includes(k) && Array.isArray(v) && v.every((n) => Number.isInteger(n) && n >= 1));
+    if (!ok) errors.push(`rests must map parts (${RECORD_PARTS.join(", ")}) to lists of printed measures`);
+  }
   return errors;
 }
 
@@ -182,13 +195,29 @@ export function evenLevel(perf: Pick<Performance, "level" | "dbPerVelocity" | "h
 
 const key = (r: BarRef) => `${r.part}.${r.section}.${r.bar}`;
 
+/** A playing bar's printed measure, for the chart's bars (none for a count-in or a held tonic). */
+export function printedMeasure(chart: Chart): (bar: TimelineBar) => number | undefined {
+  const sheet = new Map(chartBars(chart).map((b) => [key(b.ref), b.sheetNumber]));
+  return (bar) => (!bar.ref || bar.countIn || bar.tonic ? undefined : sheet.get(key(bar.ref)));
+}
+
 /** Whether a playing bar's printed measure is in the performance (the solo), for the chart's bars. */
 export function inSpan(chart: Chart, perf: Pick<Performance, "span">): (bar: TimelineBar) => boolean {
-  const sheet = new Map(chartBars(chart).map((b) => [key(b.ref), b.sheetNumber]));
+  const measure = printedMeasure(chart);
   return (bar) => {
-    if (!bar.ref || bar.countIn || bar.tonic) return false;
-    const n = sheet.get(key(bar.ref));
+    const n = measure(bar);
     return n !== undefined && n >= perf.span[0] && n <= perf.span[1];
+  };
+}
+
+/** Whether the band's `part` sits out in a playing bar: the record's part is silent in its printed measure (`rests`). */
+export function restsIn(chart: Chart, perf: Pick<Performance, "rests">): (part: string, bar: TimelineBar) => boolean {
+  const measure = printedMeasure(chart);
+  const rests = new Map(Object.entries(perf.rests ?? {}).map(([p, ms]) => [p, new Set(ms)]));
+  return (part, bar) => {
+    const set = rests.get(part);
+    const n = set && measure(bar);
+    return n !== undefined && !!set?.has(n);
   };
 }
 
