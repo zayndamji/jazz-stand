@@ -9,7 +9,7 @@ import { TEMPO, type Chart } from "../chart/types";
  */
 const files = Object.fromEntries(
   Object.entries(import.meta.glob<ChartFile | null>(["../../tunes/*/chart.json", "../../examples/*/chart.json"], { eager: true, import: "default" }))
-    // a production build loads a solo transcription's chart as null (vite.config.ts, `hideSolos`): not ready to ship
+    // an archived tune's chart loads as null (src/archive.ts, vite.config.ts `archive`): hidden for now
     .flatMap(([path, file]) => (file ? [[path, normalizeChart(file)] as const] : [])),
 );
 

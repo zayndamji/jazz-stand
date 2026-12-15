@@ -1,5 +1,6 @@
 import type { Chart } from "../chart/types";
 import { validateChart } from "../charts";
+import { offeredStyle } from "../styles";
 import { importIReal } from "./ireal";
 import { importMusicXml, MXL_MESSAGE } from "./musicxml";
 
@@ -16,7 +17,10 @@ const IREAL_LINK = /^irealb(ook)?:\/\//i;
 function checked(chart: Chart): Chart {
   const [problem] = validateChart(chart);
   if (problem) throw new Error(`${chart.title}: ${problem}.`);
-  return chart;
+  // archived styles (src/archive.ts): a meter no offered style plays is refused, any other tune takes an offered style
+  const style = offeredStyle(chart);
+  if (!style) throw new Error(`${chart.title}: tunes in ${chart.beatsPerBar}/4 can't be played for now.`);
+  return { ...chart, style };
 }
 
 /**

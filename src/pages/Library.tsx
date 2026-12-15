@@ -72,6 +72,8 @@ export function Library({ missing, section = "tracks" }: { /** A tune id in the 
   /** Bumped when imported tunes change, so the list reads them again. */
   const [version, setVersion] = useState(0);
   const everything = useMemo(allCharts, [version]);
+  // "Chords only" marks the tunes without a lead sheet, so it shows only while some tune has one.
+  const anyHead = useMemo(() => everything.some((c) => !c.transcription && hasHead(c.id)), [everything]);
   const filters = useMemo(() => ({ ...view, sort: "az" as const }), [view]);
   const groups = useMemo(
     () =>
@@ -151,8 +153,7 @@ export function Library({ missing, section = "tracks" }: { /** A tune id in the 
   };
 
   const row = (c: Chart, first: boolean, removable: boolean, shown: Chart[]) => {
-    // Almost every tune has a lead sheet, so the column marks the ones that don't.
-    const notes = !c.transcription && !hasHead(c.id) ? "Chords only" : "";
+    const notes = anyHead && !c.transcription && !hasHead(c.id) ? "Chords only" : "";
     return (
       <li key={c.id} className={first && searching && filtered ? "first-match" : undefined}>
         <a href={tuneHref(c)} data-id={c.id}>

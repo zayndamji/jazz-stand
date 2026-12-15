@@ -1,6 +1,6 @@
 import type { Chart } from "../chart/types";
 import { readStored, store } from "../pages/storage";
-import { STYLES } from "../styles";
+import { offeredStyle } from "../styles";
 import { CHARTS, getChart, validateChart } from ".";
 
 /** Charts the user imported, kept in this browser. Ids start with this so they never meet a real tune's. */
@@ -16,7 +16,11 @@ export function readImported(): Chart[] {
     if (!Array.isArray(raw)) return [];
     return raw
       .filter((c): c is Chart => !!c && typeof c === "object" && typeof c.id === "string" && c.id.startsWith(IMPORTED_PREFIX) && validateChart(c).length === 0)
-      .map((c) => (STYLES[c.style] ? c : { ...c, style: "swing" }));
+      // a style the site doesn't offer (unknown, or archived: src/archive.ts) plays in one it does; none for the meter hides it
+      .flatMap((c) => {
+        const style = offeredStyle(c);
+        return style ? [{ ...c, style }] : [];
+      });
   } catch {
     return [];
   }

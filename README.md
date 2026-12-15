@@ -155,8 +155,10 @@ To loop any run of bars, click the first bar and Shift-click the last (on a touc
 | --- | --- |
 | `npm run dev` | Dev server at http://localhost:5173 |
 | `npm test` | Unit tests, including a check of every chart |
-| `npm run build` | Type-check and build the static site into `dist/`, with the offline service worker and Vercel's rewrites (`vercel.json`); solo transcriptions are left out until they're ready (`JAZZ_STAND_SOLOS=1 npm run build` builds them in; the dev server always shows them) |
+| `npm run build` | Type-check and build the static site into `dist/`, with the offline service worker and Vercel's rewrites (`vercel.json`) |
 | `npm run style-report` | Prints a style's parts as text grids (`STYLE=<id>`, optional `CHART=<id>`) |
+
+For now the site offers only the swing, ballad and bossa styles, and no solo transcriptions: the other styles and the tunes that use them are archived in `src/archive.ts` (add a style back there), and `JAZZ_STAND_ARCHIVE=1 npm run dev` or `npm run build` shows everything for that run.
 
 The scripts in `scripts/` rebuild the samples and measure the site. The Python ones need ffmpeg and numpy.
 
