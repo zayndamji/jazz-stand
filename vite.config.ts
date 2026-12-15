@@ -39,8 +39,42 @@ function pwa(): Plugin {
   };
 }
 
+/**
+ * Keeps the solo transcriptions out of a production build until they are ready (the maintainer, 2026-12-15): every file
+ * the site imports from a tune whose chart has a `transcription` (its chart, lead sheet and performance) loads as
+ * nothing, so none of it ships and the library lists no solos. The dev server shows them; `JAZZ_STAND_SOLOS=1 npm run
+ * build` builds them in.
+ */
+function hideSolos(include = process.env.JAZZ_STAND_SOLOS === "1"): Plugin {
+  const solo = new Map<string, boolean>();
+  const isSolo = (dir: string) => {
+    if (!solo.has(dir)) {
+      let found = false;
+      try {
+        found = !!JSON.parse(readFileSync(join(dir, "chart.json"), "utf8")).transcription;
+      } catch {
+        found = false;
+      }
+      solo.set(dir, found);
+    }
+    return solo.get(dir)!;
+  };
+  return {
+    name: "jazz-stand-hide-solos",
+    apply: "build",
+    enforce: "pre",
+    load(id) {
+      if (include) return null;
+      const m = /^(.*[/\\]tunes[/\\][^/\\]+)[/\\](chart\.json|head\.musicxml|performance\.json)(\?.*)?$/.exec(id);
+      if (!m || !isSolo(m[1])) return null;
+      // JSON goes on through Vite's JSON plugin (a chart or performance of null); a lead sheet, read raw, is empty.
+      return m[2].endsWith(".json") ? "null" : 'export default ""';
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), saveRecordings(), pwa()],
+  plugins: [react(), saveRecordings(), hideSolos(), pwa()],
   // Agent worktrees live in .claude/worktrees: their tests are theirs to run, and a file
   // written there (an index.html) must not reload the page. Nor must a saved recording.
   server: { watch: { ignored: ["**/.claude/worktrees/**", "**/tunes/*/analysis/**"] } },
