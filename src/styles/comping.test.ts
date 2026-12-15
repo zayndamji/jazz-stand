@@ -153,7 +153,11 @@ describe("held comping", () => {
           }
           return on / (beats * 20);
         });
-      expect(shares.reduce((a, b) => a + b, 0) / shares.length).toBeGreaterThan(0.5);
+      // Swing comps like Kelly and Garland: short chords (2.4 a bar held about 0.35 beats, their keys down about a
+      // quarter of the bar) that ring on through the piano's damper and tail (context/piano-sound.md).
+      const mean = shares.reduce((a, b) => a + b, 0) / shares.length;
+      if (name === "swing") expect(mean).toBeGreaterThan(0.22);
+      else expect(mean).toBeGreaterThan(0.5);
     });
   }
 });

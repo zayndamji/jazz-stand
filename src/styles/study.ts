@@ -107,16 +107,44 @@ export function breath(seed: number, barIndex: number, inPhrase: number): number
 }
 
 /**
- * Kelly's placement behind a soloist (B and C): the share of bars with a hit on each eighth (1, 1+, 2, 2+, 3, 3+,
- * 4, 4+), measured on the record: beat 1 and the and of 4 in about four bars in ten (beat 1 weighted up, since a push
- * on the and of 4 takes the next bar's 1), the and of 2 next, beat 3 in
- * three. In the heads the piano plays the tune's figures on the ands.
+ * Kelly's one-bar comping figures behind the horns on Freddie Freeloader (1959), as eighth slots (0 = beat 1, 1 its
+ * and, ... 7 the and of 4) with how many of 132 bars played each (the ByteDance piano model on his stem,
+ * local/measure/piano-sound/): a vocabulary of idiomatic figures, the ten commonest covering half the bars, rarely the
+ * same figure two bars running. A comping bar picks one, not each hit on its own (which made shapes no pianist plays).
  */
-export const KELLY_SLOTS = [0.5, 0.16, 0.28, 0.36, 0.3, 0.1, 0.09, 0.44];
-export const KELLY_HEAD_SLOTS = [0.3, 0.45, 0.4, 0.33, 0.25, 0.15, 0.2, 0.42];
+export const KELLY_FIGURES: [number[], number][] = [
+  [[3], 10], [[0, 4], 9], [[0, 4, 7], 9], [[0, 1, 4, 7], 6], [[3, 4, 7], 6], [[3, 7], 6], [[2, 3], 6], [[2], 5], [[2, 7], 5],
+  [[4], 4], [[6], 4], [[3, 4, 5], 3], [[0, 2, 3], 3], [[5], 3], [[1, 2, 3], 3], [[4, 7], 2], [[2, 4], 2], [[0, 1, 6], 2],
+  [[3, 4], 2], [[0, 3, 7], 2], [[0, 2], 2], [[0, 1, 3, 7], 2], [[0, 3, 4, 5], 2], [[3, 6], 2], [[2, 3, 7], 2], [[7], 2],
+  [[0, 1, 7], 2], [[0, 2, 4], 2], [[0, 6, 7], 1],
+];
+/** How long Kelly holds a chord on each eighth slot, in beats: 2 and 4 longest, the ands and pushes short. */
+export const KELLY_HOLD = [0.32, 0.2, 0.68, 0.33, 0.51, 0.2, 0.6, 0.24];
+
 /**
- * Hits a bar (index 0 to 5) behind a soloist: 1 in 20% of bars, 2 in 46%, 3 in 22%, 4 in 9% (and 0 in 3%); more in
- * the heads. A chart's comping colour shifts them: sparse fewer, busy 3.5 to 4.5 a bar in the solos.
+ * Red Garland's figures behind Rollins and Coltrane on Tenor Madness (1956, 175 BPM; 168 bars, the same model): as
+ * many chords as Kelly (2.4 a bar) but short stabs on the offbeats, the and of 4 in 71% of bars, and a tighter
+ * vocabulary (the five commonest cover half the bars, [and of 2, and of 4] alone 18%). Fast swing comps like this.
  */
-export const KELLY_COUNT = { plain: [0.03, 0.2, 0.46, 0.22, 0.09, 0], sparse: [0.08, 0.36, 0.4, 0.13, 0.03, 0], busy: [0, 0, 0.03, 0.25, 0.42, 0.3] };
-export const KELLY_HEAD_COUNT = { plain: [0, 0.05, 0.35, 0.4, 0.2, 0], sparse: [0.02, 0.2, 0.45, 0.28, 0.05, 0], busy: [0, 0.03, 0.22, 0.42, 0.28, 0.05] };
+export const GARLAND_FIGURES: [number[], number][] = [
+  [[3, 7], 30], [[5, 7], 21], [[3, 6, 7], 13], [[0, 5], 9], [[6, 7], 9], [[3, 5, 7], 8], [[5, 6, 7], 6], [[0], 5], [[7], 4],
+  [[3], 4], [[0, 3, 5], 4], [[1, 5, 7], 4], [[3, 5, 6, 7], 3], [[4, 6, 7], 3], [[2, 4, 7], 2], [[0, 1, 4, 6], 2], [[4], 2],
+  [[0, 1, 4], 2], [[0, 2], 2], [[5], 2], [[2, 7], 2], [[1, 3, 5, 7], 2], [[0, 3, 5, 7], 2], [[0, 1, 3, 5], 2], [[0, 4], 1],
+];
+export const GARLAND_HOLD = [0.46, 0.29, 0.68, 0.35, 0.54, 0.32, 0.6, 0.36];
+
+/**
+ * The comping vocabulary at a tempo: Kelly's up to 135 BPM, Garland's from 170, the two blended between (each list's
+ * weights as shares), with each figure's hold per slot blended the same way.
+ */
+export function figuresAt(tempo: number): { figures: [number[], number][]; hold: number[] } {
+  const t = Math.max(0, Math.min(1, (tempo - 135) / 35));
+  const share = (list: [number[], number][], w: number) => {
+    const sum = list.reduce((a, [, n]) => a + n, 0);
+    return list.map(([f, n]): [string, number] => [f.join(","), (n / sum) * w]);
+  };
+  const merged = new Map<string, number>();
+  for (const [k, w] of [...share(KELLY_FIGURES, 1 - t), ...share(GARLAND_FIGURES, t)]) if (w > 0) merged.set(k, (merged.get(k) ?? 0) + w);
+  const figures = [...merged].map(([k, w]): [number[], number] => [k === "" ? [] : k.split(",").map(Number), w]);
+  return { figures, hold: KELLY_HOLD.map((h, k) => h + (GARLAND_HOLD[k] - h) * t) };
+}

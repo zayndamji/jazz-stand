@@ -304,9 +304,10 @@ describe("swing busy comping", () => {
   const busy = perBar("busy");
   const plain = perBar();
 
-  it("comps clearly busier than the default: 3.5 to 4.5 hits a bar in the solos, a little less in the head", () => {
-    expect(busy.solo).toBeGreaterThan(plain.solo * 1.4);
-    expect(busy.solo).toBeGreaterThan(3.5);
+  it("comps clearly busier than the default: about 2.5 to 3 hits a bar in the solos, a little less in the head", () => {
+    // From Kelly's figures (at most four hits), weighted to the busy ones.
+    expect(busy.solo).toBeGreaterThan(plain.solo * 1.2);
+    expect(busy.solo).toBeGreaterThan(2.4);
     expect(busy.solo).toBeLessThan(4.5);
     expect(busy.head).toBeLessThan(busy.solo);
     expect(busy.head).toBeGreaterThan(plain.head);

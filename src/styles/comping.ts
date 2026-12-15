@@ -23,10 +23,11 @@ import { weighted } from "./shape";
  */
 
 /**
- * Seconds a short comping chord fades after it ends: a pianist's damper, not the sampler's long
- * release, which blurred one stab into the next.
+ * Seconds a short comping chord rings on after it ends: a pianist's damper takes it about 22 dB down
+ * at once (the piano sampler's `damper`), and this is the quiet ring after that, shorter than the
+ * sampler's own release so one stab doesn't blur into the next.
  */
-export const DAMPER = 0.3;
+export const DAMPER = 0.4;
 
 /** A hit written this short or shorter is a stab: played short on purpose, not held. */
 export const STAB = 0.36;

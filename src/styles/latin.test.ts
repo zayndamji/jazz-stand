@@ -101,7 +101,7 @@ describe("sections in their own style", () => {
     expect(s.bars.filter(aSection).every((b) => b.style === "latin")).toBe(true);
     // The swing bridge walks: a bass note on most beats, none of the tumbao's ands (a ghosted skip is the walk's own).
     for (const bar of s.bars.filter(bridge)) {
-      const slots = inBar(s, bar, "bass").filter((e) => e.velocity >= 0.5 || Math.abs(e.time - bar.startBeat - Math.round(e.time - bar.startBeat)) < 0.1).map((e) => slotOf(bar, e));
+      const slots = inBar(s, bar, "bass").filter((e) => e.duration >= 0.45 || Math.abs(e.time - bar.startBeat - Math.round(e.time - bar.startBeat)) < 0.1).map((e) => slotOf(bar, e));
       expect(slots.length, `bar ${bar.index}`).toBeGreaterThanOrEqual(3);
       expect(slots.includes(3), `bar ${bar.index}: ${slots}`).toBe(false);
       expect(inBar(s, bar, "drums").some((e) => e.drum === "bell" || (e.drum === "rim" && slotOf(bar, e) === 3))).toBe(false);
@@ -126,7 +126,8 @@ describe("sections in their own style", () => {
       for (const e of s.events.filter((e) => e.track !== "drums" && e.time < bar.startBeat - 0.12 && e.time + e.duration > bar.startBeat + 0.01)) {
         const next = s.events.find((n) => n.track === e.track && n.time >= bar.startBeat - 0.12 && n !== e);
         expect(e.time + e.duration, `${e.track} at ${e.time}`).toBeLessThanOrEqual(Math.min(next?.time ?? Infinity, bar.startBeat + 1) + 0.05 + 1e-9);
-        expect(e.release, `${e.track} at ${e.time}`).toBeGreaterThan(0.1);
+        // (A note that ends by itself before the new style's first note needs no fade of its own.)
+        expect(e.release ?? 1, `${e.track} at ${e.time}`).toBeGreaterThan(0.1);
         handed++;
       }
     }
@@ -139,7 +140,7 @@ describe("sections in their own style", () => {
     const bar = s.bars.find(bridge)!;
     const swingBass = inBar(s, bar, "bass");
     const expected = 10 ** (((styleMix(STYLES.swing).bass ?? 0) - (styleMix(latin).bass ?? 0)) / 20);
-    for (const e of swingBass) expect(e.gain).toBeCloseTo(expected, 6);
+    for (const e of swingBass) expect(e.gain ?? 1).toBeCloseTo(expected, 6);
   });
 
   it("plays the whole tune in another style when one is chosen", () => {

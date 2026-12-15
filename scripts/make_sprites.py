@@ -10,7 +10,7 @@ src/audio/sprites.json, which the site bundles:
   { "<instrument>": { "file": "...", "regions": { "<name>": [start, end, speaks] } },
     "drums": { ..., "kit": <assets/samples/drums/kit.json with region names> } }
 
-Region names are note names for the tonal instruments (Ds3 and Eb3 are "D#3") and file
+Region names are note names for the tonal instruments (Ds3 and Eb3 are "D#3"; a velocity layer stays on: "D#3v8") and file
 stems ("kick-v1-r1") for the drums. Times are seconds; `speaks` is how long the sample takes to reach 6 dB under its
 peak (in its first second), which a sound with a `speak` time starts into (src/audio/sprite.ts). The output is the
 same on every run.
@@ -55,10 +55,11 @@ def decode(path: Path) -> np.ndarray:
 def region_name(instrument: str, stem: str) -> str:
     if instrument == "drums":
         return stem
-    m = re.fullmatch(r"([A-G][sb]?)(\d)", stem)
+    # A note may carry a velocity layer ("A2v8": Salamander's layer 8 of 16), kept in the region's name.
+    m = re.fullmatch(r"([A-G][sb]?)(\d)(v\d+)?", stem)
     if not m:
         sys.exit(f"unexpected sample name: {stem}")
-    return FLAT_TO_SHARP.get(m.group(1), m.group(1)) + m.group(2)
+    return FLAT_TO_SHARP.get(m.group(1), m.group(1)) + m.group(2) + (m.group(3) or "")
 
 
 def speaks(pcm: np.ndarray) -> float:

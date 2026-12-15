@@ -167,6 +167,7 @@ The scripts in `scripts/` rebuild the samples and measure the site. The Python o
 | `fetch_drum_samples.py` | Downloads the drum kit into `assets/samples/drums/` (already committed) |
 | `fetch_percussion.py` | Adds the hand percussion (congas, shaker, cowbell, guiro, claves) to the drum kit (already committed) |
 | `fetch_electric_bass.py` | Downloads the electric bass into `assets/samples/ebass/` (already committed) |
+| `fetch_piano_layers.py` | Downloads the piano at six dynamics into `assets/samples/piano/` (already committed) |
 | `make_sprites.py` | Rebuilds `public/samples/` and `src/audio/sprites.json` from `assets/samples/` |
 | `musictoolkit` | Runs the music toolkit from `music-toolkit/` without installing it (below) |
 | `record-site.js` | Records what the site plays, for `analyze-profile` and `analyze-timeline` (run in the page on the dev server) |
@@ -182,7 +183,7 @@ Measuring recordings, typing heads and transcribing solos use the [music toolkit
 
 - The timeline lays a chart out in playing order: count-in, intro, choruses, ending.
 - A style turns the timeline into notes for the tempo and feel. Each is a recipe: a moment that times the bar, then parts (bass, comping, drums) that play it in turn and share what they played. The original seven are modelled on measured reference recordings.
-- The piano plays rootless voicings and the guitar real guitar grips over its thumb, each voice-led from the last and sharing the tensions the next chord asks for.
+- The piano plays rootless voicings and the guitar real guitar grips over its thumb, each voice-led from the last and sharing the tensions the next chord asks for. The swing piano comps in figures taken from Wynton Kelly's and Red Garland's records; its samples have six velocity layers, and a released key damps and rings briefly as on a real piano.
 - The player schedules everything on the Tone.js clock in beats, so tempo, key and style changes apply while playing.
 - The lead sheet is MusicXML rendered by OpenSheetMusicDisplay and transposed with the chart.
 - A transcription's solo plays from its performance file, note by note at the beats and velocities it was played with, through the piano samples (a horn through its own samples where the site has them, loaded only on that page: a tenor sax so far); the record itself is never played or shipped.
@@ -215,7 +216,7 @@ Measuring recordings, typing heads and transcribing solos use the [music toolkit
 - [tonal](https://github.com/tonaljs/tonal) (MIT): chord and scale theory
 - [OpenSheetMusicDisplay](https://github.com/opensheetmusicdisplay/opensheetmusicdisplay) (BSD-3-Clause): lead sheet rendering, using VexFlow (MIT)
 - [React](https://github.com/facebook/react) (MIT), [Vite](https://github.com/vitejs/vite) and [Vitest](https://github.com/vitest-dev/vitest) (MIT), [TypeScript](https://github.com/microsoft/TypeScript) (Apache-2.0)
-- [Salamander Grand Piano](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm (CC BY 3.0): piano samples
+- [Salamander Grand Piano](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm (CC BY 3.0): piano samples, six velocity layers from Jan Forst's MP3 renderings ([samples-piano-mp3](https://github.com/darosh/samples-piano-mp3))
 - Fluid R3 GM SoundFont by Frank Wen (MIT): bass samples, rendered to MP3 by Benjamin Gleitzman in [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts) (renderings CC BY 3.0)
 - [FreePats Spanish Classical Guitar](https://github.com/freepats/spanish-classical-guitar) by roberto@zenvoid.org (CC0): nylon guitar samples
 - [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums) by Versilian Studios and Karoryfer Samples (CC0): drum samples

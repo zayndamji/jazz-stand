@@ -49,6 +49,26 @@ export function noteToMidi(name: string): number {
   return SEMITONE[m[1] as keyof typeof SEMITONE] + accidental + 12 * (Number(m[3]) + 1);
 }
 
+/** A region's note and velocity layer: "D#3" (one loudness) or "D#3v8" (Salamander's layer 8 of 16). */
+export function parseRegion(name: string): { midi: number; layer: number | null } {
+  const m = /^(.+?)(?:v(\d+))?$/.exec(name)!;
+  return { midi: noteToMidi(m[1]), layer: m[2] ? Number(m[2]) : null };
+}
+
+/**
+ * The velocity layer a note plays from (`layers` sorted, soft to hard): velocity 0.15 and under on the softest
+ * sampled one up to 0.85 and over on Salamander's v14, as a pianist's touch, and between two layers either one, the
+ * nearer more often, so a chord repeated at one level doesn't play the same recording every time.
+ */
+export function chooseLayer(velocity: number, layers: number[], random: () => number): number {
+  const target = 4 + ((Math.min(0.85, Math.max(0.15, velocity)) - 0.15) / 0.7) * 10;
+  let below = layers[0];
+  for (const l of layers) if (l <= target) below = l;
+  const above = layers.find((l) => l > target) ?? below;
+  if (above === below) return below;
+  return random() < (target - below) / (above - below) ? above : below;
+}
+
 /**
  * The sampled note closest to `midi` and the playback rate that tunes it.
  * On a tie it takes the higher sample, as Tone.Sampler does (it checks above first).
@@ -130,6 +150,25 @@ export interface SpriteSamplerOptions {
    * `tone` (a factor either way), and in `neighbour` of the notes play it from the next sampled pitch instead.
    */
   vary?: { offset: number; cents: number; tone: number; neighbour: number };
+  /**
+   * A piano's key release in two stages instead of one fade to silence: when the note ends the damper takes it down
+   * `damperDb(midi)` dB over about `time` seconds, then what rings on (the pedal, the strings, the room) fades over the
+   * note's release. Measured on Kelly's piano on the 1959 Freddie Freeloader (context/piano-sound.md): his chords
+   * fall 11 to 19 dB in the first half beat and the piano never drops to silence between them.
+   */
+  damper?: { time: number };
+}
+
+/**
+ * dB a piano's damper takes off a note when the key comes up: the bass strings' heavy dampers stop them slowest
+ * (10 dB at E2), the middle most (22 dB around C4 to E5), the top less again (the highest strings have no dampers).
+ * At 16 dB the piano model still heard our chords held a beat past the key (Kelly's end where his key comes up).
+ */
+export function damperDb(midi: number): number {
+  if (midi <= 40) return 10;
+  if (midi <= 60) return 10 + ((midi - 40) / 20) * 12;
+  if (midi <= 76) return 22;
+  return Math.max(8, 22 - ((midi - 76) / 12) * 10);
 }
 
 /** The sampled note nearest `midi` but the given one, for `vary.neighbour` (the next one up or down). */
@@ -157,6 +196,7 @@ interface Voice {
   /** The voice's own level, which `releaseAll` fades (see `fadeVoice`). */
   amp: GainNode;
   start: number;
+  midi: number;
 }
 
 /**
@@ -210,9 +250,32 @@ export class SpriteSampler {
     this.random = random;
   }
 
+  /** For a sampler with velocity layers, each sampled note's layers (sorted soft to hard) and their regions. */
+  private readonly layered = new Map<number, { layers: number[]; regions: Map<number, number[]> }>();
+
   constructor(private readonly options: SpriteSamplerOptions) {
-    for (const [name, region] of Object.entries(options.regions)) this.byMidi.set(noteToMidi(name), region);
+    for (const [name, region] of Object.entries(options.regions)) {
+      const { midi, layer } = parseRegion(name);
+      if (layer === null) {
+        this.byMidi.set(midi, region);
+        continue;
+      }
+      const at = this.layered.get(midi) ?? { layers: [] as number[], regions: new Map<number, number[]>() };
+      at.layers.push(layer);
+      at.layers.sort((a, b) => a - b);
+      at.regions.set(layer, region);
+      this.layered.set(midi, at);
+      // The middle layer stands in for the note wherever a single region is asked for.
+      if (!this.byMidi.has(midi) || layer === 8) this.byMidi.set(midi, region);
+    }
     this.names = [...this.byMidi.keys()];
+  }
+
+  /** The region a note plays: its velocity's layer when the note has layers. */
+  private regionFor(sampled: number, velocity: number): number[] {
+    const at = this.layered.get(sampled);
+    if (!at) return this.byMidi.get(sampled)!;
+    return at.regions.get(chooseLayer(velocity, at.layers, this.random))!;
   }
 
   connect(node: Tone.InputNode): this {
@@ -237,7 +300,7 @@ export class SpriteSampler {
       skip = r() * vary.offset;
       tone = vary.tone ** (r() * 2 - 1);
     }
-    const region = this.byMidi.get(sampled)!;
+    const region = this.regionFor(sampled, velocity);
     const attack = this.options.speak !== undefined ? attackSkip(region, rate, this.options.speak) : 0;
     skip += attack;
     const span = voiceSpan(region, rate);
@@ -268,9 +331,16 @@ export class SpriteSampler {
     // what keeps a voice out of the next sample. (Tone stops the native source itself after the
     // fade; stopping it ourselves would be overridden by that later stop.) A note longer than the
     // region fades out over `CLAMP_FADE` before the region ends (about 2.7 s into a bass note).
-    const { hold, fade } = noteSpan(duration, maxLen, release);
+    const damper = this.options.damper;
+    const { hold, fade } = noteSpan(duration, maxLen - (damper ? damper.time : 0), release);
     source.fadeOut = fade;
-    source.stop(snapTime(time + hold));
+    if (damper) {
+      // The key comes up: the damper's quick drop, then the ring fading over the release from where the drop left it.
+      const up = snapTime(time + hold);
+      amp.gain.setValueAtTime(gain, up);
+      amp.gain.setTargetAtTime(gain * 10 ** (-damperDb(midi) / 20), up, damper.time / 3);
+      source.stop(snapTime(up + damper.time));
+    } else source.stop(snapTime(time + hold));
     const vib = this.options.vibrato;
     if (vib && hold > vib.delay + 0.1) source.playbackRate.setValueCurveAtTime(vibratoCurve(rate, vib, hold - vib.delay), time + vib.delay, hold - vib.delay);
     const decay = this.options.decay;
@@ -298,7 +368,10 @@ export class SpriteSampler {
       noise.onstop = () => whenRendered(source.context, () => { level.disconnect(); shape.dispose(); noise.dispose(); });
     }
 
-    const voice: Voice = { source, amp, start: time };
+    // A piano has one string per key: a note struck again while the last one still rings takes its place (the old
+    // sound fades in 40 ms) instead of two copies of the sample sounding together, which phase against each other.
+    if (damper) for (const v of this.voices) if (v.midi === midi && v.start < time) fadeVoice(v.amp, v.start, time, 0.04);
+    const voice: Voice = { source, amp, start: time, midi };
     this.voices.add(voice);
     source.onended = () => {
       this.voices.delete(voice);

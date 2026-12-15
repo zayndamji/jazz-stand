@@ -176,7 +176,7 @@ export function buildDesk(level: number, impulse: Tone.ToneAudioBuffer): { maste
 /** The instruments, on the sample files, in the current Tone context, each into its channel. */
 export function buildVoices(files: SpriteFiles, channels: Record<Mixable, Tone.Channel>): Voices {
   const { piano, bass, guitar, drums } = files;
-  const keys = (release: number, low: number, high: number) => new SpriteSampler({ buffer: piano, regions: sprites.piano.regions, release, brightness: { low, high } });
+  const keys = (release: number, low: number, high: number, damper?: { time: number }) => new SpriteSampler({ buffer: piano, regions: sprites.piano.regions, release, brightness: { low, high }, damper });
   // A small treble lift for presence; each pluck is darker the softer it is (1.8 to 8 kHz by velocity),
   // as a nylon string played softly is, since the samples have one loudness.
   // The nylon guitar's tone against the Gilberto records (2026-12-12): its pluck rings 3 to 5 dB hot near 3 kHz and
@@ -187,13 +187,16 @@ export function buildVoices(files: SpriteFiles, channels: Record<Mixable, Tone.C
   kit.load(drums, sprites.drums.regions, sprites.drums.kit);
   return {
     samplers: {
-      piano: keys(0.9, 3500, 16000).connect(channels.piano),
+      // The piano samples hold six velocity layers (scripts/fetch_piano_layers.py): the layer gives a soft note its darker
+      // tone, so the low-pass by velocity only trims the top a little. The band's piano lets go of a key as a pianist does:
+      // the damper's drop, then a ring (`damper`, context/piano-sound.md).
+      piano: keys(0.9, 6000, 16000, { time: 0.1 }).connect(channels.piano),
       // The melody is a second voice on the piano samples (the same buffer): brighter, with a shorter release so a line reads as legato.
-      melody: keys(0.3, 5000, 16000).connect(channels.melody),
+      melody: keys(0.3, 8000, 16000).connect(channels.melody),
       // A transcribed left hand: a voice like the melody's, its lengths already the record's.
-      left: keys(0.3, 5000, 16000).connect(channels.left),
+      left: keys(0.3, 8000, 16000).connect(channels.left),
       // The guide-tone line: the band's piano, a voice of its own so it has its own strip; a little darker than the melody.
-      guide: keys(0.4, 4000, 14000).connect(channels.guide),
+      guide: keys(0.4, 7000, 14000).connect(channels.guide),
       bass: new SpriteSampler({ buffer: bass, regions: sprites.bass.regions, release: 0.25 }).connect(channels.bass),
       // One take per pitch: each pluck varies (start, tuning, tone, a neighbouring take) so repeats differ.
       guitar: new SpriteSampler({ buffer: guitar, regions: sprites.guitar.regions, release: 0.12, brightness: { low: 1500, high: 5000 }, vary: { offset: 0.012, cents: 4, tone: 1.25, neighbour: 0.35 } }).connect(guitarTone),
@@ -788,6 +791,7 @@ export class Player {
     if (this.seed !== null) {
       this.voices?.drums.reseed(seededRandom(this.seed));
       this.voices?.samplers.guitar.reseed(seededRandom(this.seed + 1));
+      this.voices?.samplers.piano.reseed(seededRandom(this.seed + 2));
       if (this.room && this.roomSeed !== this.seed) this.room.buffer = this.roomBuffer();
     }
     const transport = Tone.getTransport();
