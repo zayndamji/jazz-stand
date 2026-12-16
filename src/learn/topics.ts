@@ -37,7 +37,8 @@ import { DIATONIC_TRIADS, type TuneChord } from "./tuneChords";
 import { TOPIC_LIST, type TopicId } from "./topicList";
 
 export type { TopicId };
-export type Mode = "hear" | "read";
+/** Look shows what each term is; Hear and Read ask questions. Every topic has Look; `TopicDef.modes` lists its others. */
+export type Mode = "look" | "hear" | "read";
 export type ClefChoice = Clef | "both";
 export type KeyChoice = "major" | "minor" | "both";
 /** A setting's option: its id and its label. */
@@ -74,12 +75,14 @@ export interface TopicDef {
   bare?: string[];
   /** The fewest items that can be on: 2 where the items are the answers, 1 where they only pick the questions. */
   minItems?: number;
+  /** The settings Look draws with (its chords, major or minor). */
+  lookUses?: ("variant" | "keys")[];
 }
 
 export const minItemsOf = (t: TopicDef) => t.minItems ?? 2;
 
 /** To the ear the tritone is one interval; written, it is an augmented 4th or a diminished 5th. */
-const HEARD_INTERVALS: TopicItem[] = INTERVALS.filter((i) => i.id !== "d5").map((i) => (i.id === "A4" ? { id: "TT", name: "Tritone" } : { id: i.id, name: i.name }));
+export const HEARD_INTERVALS: TopicItem[] = INTERVALS.filter((i) => i.id !== "d5").map((i) => (i.id === "A4" ? { id: "TT", name: "Tritone" } : { id: i.id, name: i.name }));
 const qualityItems = (qs: Quality[]): TopicItem[] => qs.map((q) => ({ id: q.id, name: q.name, symbol: q.symbol }));
 const ids = (items: TopicItem[]) => items.map((i) => i.id);
 const NAME_SPELL: Option[] = [
@@ -87,16 +90,16 @@ const NAME_SPELL: Option[] = [
   ["spell", "Spell it"],
 ];
 
-const INVERSIONS = ["Root position", "1st inversion", "2nd inversion", "3rd inversion"];
+export const INVERSIONS = ["Root position", "1st inversion", "2nd inversion", "3rd inversion"];
 /** Roman numerals of each degree's triad, and its seventh chord, in major and minor (the minor 7th raised). */
-const MAJOR_NUMERALS = ["I", "ii", "iii", "IV", "V", "vi", "vii°"];
-const MINOR_NUMERALS = ["i", "ii°", "III", "iv", "V", "VI", "vii°"];
-const MAJOR_SEVENTH_NUMERALS = ["Imaj7", "ii7", "iii7", "IVmaj7", "V7", "vi7", "viiø7"];
-const MINOR_SEVENTH_NUMERALS = ["i7", "iiø7", "IIImaj7", "iv7", "V7", "VImaj7", "vii°7"];
-const DIATONIC_SEVENTHS = { major: ["maj7", "m7", "m7", "maj7", "7", "m7", "m7b5"], minor: ["m7", "m7b5", "maj7", "m7", "7", "maj7", "dim7"] };
+export const MAJOR_NUMERALS = ["I", "ii", "iii", "IV", "V", "vi", "vii°"];
+export const MINOR_NUMERALS = ["i", "ii°", "III", "iv", "V", "VI", "vii°"];
+export const MAJOR_SEVENTH_NUMERALS = ["Imaj7", "ii7", "iii7", "IVmaj7", "V7", "vi7", "viiø7"];
+export const MINOR_SEVENTH_NUMERALS = ["i7", "iiø7", "IIImaj7", "iv7", "V7", "VImaj7", "vii°7"];
+export const DIATONIC_SEVENTHS = { major: ["maj7", "m7", "m7", "maj7", "7", "m7", "m7b5"], minor: ["m7", "m7b5", "maj7", "m7", "7", "maj7", "dim7"] };
 
 /** Time signatures: beats per bar, the beat's note, and for compound meters the dotted beat's three eighths. */
-const METERS: Record<string, { beats: number; beatType: number; compound: boolean }> = {
+export const METERS: Record<string, { beats: number; beatType: number; compound: boolean }> = {
   "2/4": { beats: 2, beatType: 4, compound: false },
   "3/4": { beats: 3, beatType: 4, compound: false },
   "4/4": { beats: 4, beatType: 4, compound: false },
@@ -106,7 +109,7 @@ const METERS: Record<string, { beats: number; beatType: number; compound: boolea
 };
 
 /** Cadences and the ii-V-I as Roman numerals of a major key (the minor ii-V-i of a minor one): each chord's degree and quality. */
-const PROGRESSIONS: { id: string; name: string; numerals: string[]; minor: boolean; chords: [degree: number, quality: string][] }[] = [
+export const PROGRESSIONS: { id: string; name: string; numerals: string[]; minor: boolean; chords: [degree: number, quality: string][] }[] = [
   { id: "authentic", name: "Authentic", numerals: ["I", "IV", "V", "I"], minor: false, chords: [[0, "maj"], [3, "maj"], [4, "maj"], [0, "maj"]] },
   { id: "plagal", name: "Plagal", numerals: ["I", "vi", "IV", "I"], minor: false, chords: [[0, "maj"], [5, "min"], [3, "maj"], [0, "maj"]] },
   { id: "half", name: "Half", numerals: ["I", "IV", "I", "V"], minor: false, chords: [[0, "maj"], [3, "maj"], [0, "maj"], [4, "maj"]] },
@@ -226,6 +229,7 @@ const DEFS: Omit<TopicDef, "name">[] = [
     ],
     clef: false,
     keys: true,
+    lookUses: ["keys"],
   },
   {
     id: "inversions",
@@ -243,6 +247,7 @@ const DEFS: Omit<TopicDef, "name">[] = [
     read: NAME_SPELL,
     clef: true,
     keys: false,
+    lookUses: ["variant"],
     variant: {
       label: "Chords",
       options: [
@@ -264,6 +269,7 @@ const DEFS: Omit<TopicDef, "name">[] = [
       ["tune", "In a tune"],
     ],
     bare: ["tune"],
+    lookUses: ["variant", "keys"],
     clef: true,
     keys: true,
     variant: {
@@ -343,6 +349,7 @@ const DEFS: Omit<TopicDef, "name">[] = [
     read: [],
     clef: false,
     keys: true,
+    lookUses: ["keys"],
     variant: {
       label: "Length",
       options: [
@@ -397,7 +404,7 @@ export function parseSettings(t: TopicDef, raw: string | null): TopicSettings {
   const known = Array.isArray(v.items) ? ids(t.items).filter((id) => (v.items as unknown[]).includes(id)) : d.items;
   const playedIds = t.played?.options.map((o) => o[0]) ?? [];
   return {
-    mode: oneOf(v.mode, t.modes, d.mode),
+    mode: oneOf(v.mode, ["look", ...t.modes], d.mode),
     items: known.length >= minItemsOf(t) ? known : d.items,
     // Before 2026-12-16 the intervals kept this as `direction` and the chords as `spread`.
     played: oneOf(v.played ?? v.direction ?? v.spread, playedIds, d.played),
@@ -571,7 +578,7 @@ function intervalQuestion(s: TopicSettings, itemId: string, rand: () => number):
 /** A chord's name as a chart writes it: "F♯m7♭5", "E♭" for a major triad. */
 const chordName = (root: Note, q: Quality) => noteText(root) + q.symbol;
 
-function chordSound(notes: Note[], played: string): Sound {
+export function chordSound(notes: Note[], played: string): Sound {
   const broken = notes.map((n) => [n]);
   return { steps: played === "together" ? [notes] : played === "broken" ? broken : [...broken, notes], pace: 0.75 };
 }
@@ -599,7 +606,7 @@ function chordQuestion(topic: TopicDef, s: TopicSettings, itemId: string, rand: 
 // Scales
 
 /** A scale up, or up and back down (melodic minor coming down as the natural minor, as it's taught). */
-function scaleSound(root: Note, scale: ScaleDef, way: string): Sound {
+export function scaleSound(root: Note, scale: ScaleDef, way: string): Sound {
   const up = scaleWithOctave(root, scale);
   const down = scale.id === "melodic" ? scaleWithOctave(root, scaleById("natural")) : up;
   const steps = way === "updown" ? [...up, ...down.slice(0, -1).reverse()] : up;
@@ -629,7 +636,7 @@ function scaleQuestion(s: TopicSettings, itemId: string, rand: () => number): Qu
 // Key signatures
 
 /** A key's tonic in the octave a staff or the piano wants it: its midi between `low` and `low` + 11. */
-function placed(k: Key, low: number): Key {
+export function placed(k: Key, low: number): Key {
   let tonic = { ...k.tonic, octave: 4 };
   while (midiOf(tonic) < low) tonic = { ...tonic, octave: tonic.octave + 1 };
   while (midiOf(tonic) >= low + 12) tonic = { ...tonic, octave: tonic.octave - 1 };
@@ -729,9 +736,9 @@ function degreeQuestion(s: TopicSettings, itemId: string, rand: () => number): Q
 // Inversions
 
 /** A chord's notes in an inversion: its lowest `k` notes moved up an octave. */
-const invert = (notes: Note[], k: number) => [...notes.slice(k), ...notes.slice(0, k).map((n) => ({ ...n, octave: n.octave + 1 }))];
+export const invert = (notes: Note[], k: number) => [...notes.slice(k), ...notes.slice(0, k).map((n) => ({ ...n, octave: n.octave + 1 }))];
 /** The figures under an inversion: a triad's 6 and 6/4, a seventh chord's 7, 6/5, 4/3 and 4/2. */
-const FIGURES = { triad: ["5/3", "6", "6/4"], seventh: ["7", "6/5", "4/3", "4/2"] };
+export const FIGURES = { triad: ["5/3", "6", "6/4"], seventh: ["7", "6/5", "4/3", "4/2"] };
 const INVERSION_TRIADS = TRIADS.filter((q) => q.id !== "aug");
 const INVERSION_SEVENTHS = SEVENTHS.filter((q) => ["maj7", "7", "m7", "m7b5"].includes(q.id));
 
@@ -906,7 +913,7 @@ const PULSE_HIGH: Note = { letter: 0, acc: 0, octave: 6 };
 const RHYTHM_NOTE: Note = { letter: 4, acc: 0, octave: 4 };
 
 /** A bar of soft clicks on the beats, then the rhythm twice on one note. */
-function rhythmSound(meter: string, r: Rhythm): Sound {
+export function rhythmSound(meter: string, r: Rhythm): Sound {
   const m = METERS[meter];
   const beat = (m.compound ? 6 : 4) * sixteenth(meter);
   const pulses = m.compound ? m.beats / 3 : m.beats;
@@ -937,7 +944,7 @@ function rhythmSound(meter: string, r: Rhythm): Sound {
 }
 
 /** Three bars of a meter with its accents: a low chord on each downbeat, a middle note on the other beats, soft notes between. */
-function meterSound(meter: string): Sound {
+export function meterSound(meter: string): Sound {
   const m = METERS[meter];
   const pulses = m.compound ? m.beats / 3 : m.beats;
   const split = m.compound ? 3 : 2;
@@ -970,7 +977,7 @@ const VALUES = { simple: [["Eighth note", "½"], ["Quarter note", "1"], ["Dotted
 const BEAT_COUNTS = { simple: ["½", "1", "1½", "2", "3", "4"], compound: ["⅓", "⅔", "1", "2", "3", "4"] };
 const beatValue = (x: string) => ({ "½": 0.5, "⅓": 1 / 3, "⅔": 2 / 3, "1½": 1.5 })[x] ?? Number(x);
 const KINDS = ["Simple duple", "Simple triple", "Simple quadruple", "Compound duple", "Compound triple", "Compound quadruple"];
-const kindOf = (meter: string) => {
+export const kindOf = (meter: string) => {
   const m = METERS[meter];
   const pulses = m.compound ? m.beats / 3 : m.beats;
   return `${m.compound ? "Compound" : "Simple"} ${pulses === 2 ? "duple" : pulses === 3 ? "triple" : "quadruple"}`;
@@ -1041,7 +1048,7 @@ function voiceNear(chord: Note[], before: Note[] | null): Note[] {
   return options.reduce((best, v) => (cost(v) < cost(best) ? v : best));
 }
 
-function progressionSound(key: Key, id: string): Sound {
+export function progressionSound(key: Key, id: string): Sound {
   const p = PROGRESSIONS.find((x) => x.id === id)!;
   const k = p.minor === key.minor ? key : placed(keyFor(key.fifths, p.minor), 55);
   const degrees = keyDegrees(k);

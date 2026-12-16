@@ -5,12 +5,15 @@ import { SectionNav, TopRow } from "../components/SectionNav";
 import { MUTE_KEY, playSound, preloadPiano, stopNotes } from "../learn/ear";
 import { readTopicProgress, recordTopicAnswer, topicTotals } from "../learn/progress";
 import { Staff } from "../learn/Staff";
+import { Look } from "../learn/Look";
+import { lookCards } from "../learn/lookCards";
 import { makeQuestion, minItemsOf, parseSettings, topicById, type ClefChoice, type KeyChoice, type Mode, type Option, type Question, type Sound, type TopicSettings } from "../learn/topics";
 import { href } from "../route";
 import { readStored, store } from "./storage";
 import "../learn/learn.css";
 
 const settingsKey = (id: string) => `jazz-stand.topic.${id}`;
+const MODE_NAMES: Record<Mode, string> = { look: "Look", hear: "Hear", read: "Read" };
 
 /** A row of two to four options, the chosen one pressed in. */
 function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void }) {
@@ -45,7 +48,11 @@ const ownKey = (t: EventTarget | null) => t instanceof HTMLElement && !!t.closes
  */
 export function TopicPage({ id }: { id: string }) {
   const topic = topicById(id)!;
-  const [settings, setSettingsState] = useState<TopicSettings>(() => parseSettings(topic, readStored(settingsKey(topic.id))));
+  // A topic never opened before starts on Look, to see what its terms are before being asked.
+  const [settings, setSettingsState] = useState<TopicSettings>(() => {
+    const stored = readStored(settingsKey(topic.id));
+    return { ...parseSettings(topic, stored), ...(stored === null && { mode: "look" as const }) };
+  });
   const [phase, setPhase] = useState<Phase>("idle");
   const [question, setQuestion] = useState<Question | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
@@ -156,6 +163,7 @@ export function TopicPage({ id }: { id: string }) {
   const labelOf = (id: string) => q?.choices.find((c) => c.id === id)?.label ?? id;
   const all = topicTotals(progress, topic.id, settings.mode);
   const bare = settings.mode === "read" && !!topic.bare?.includes(settings.read);
+  const looking = settings.mode === "look";
   const options = (label: string, value: string, opts: readonly Option[], set: (v: string) => void) => (
     <Field label={label}>
       <Segmented label={label} value={value} options={opts} onChange={set} />
@@ -183,11 +191,9 @@ export function TopicPage({ id }: { id: string }) {
 
       <div className="drills topic">
         <div className="topic-settings">
-          {topic.modes.length > 1 && (
-            <Field label="Practice">
-              <Segmented<Mode> label="Practice" value={settings.mode} options={[["hear", "Hear"], ["read", "Read"]]} onChange={(mode) => setSettings({ mode })} />
-            </Field>
-          )}
+          <Field label="Practice">
+            <Segmented<Mode> label="Practice" value={settings.mode} options={(["look", ...topic.modes] as Mode[]).map((m) => [m, MODE_NAMES[m]] as const)} onChange={(mode) => setSettings({ mode })} />
+          </Field>
           {settings.mode === "hear" && topic.played && options(topic.played.label, settings.played, topic.played.options, (played) => setSettings({ played }))}
           {settings.mode === "read" && topic.read.length > 1 && options("Question", settings.read, topic.read, (read) => setSettings({ read }))}
           {settings.mode === "read" && topic.clef && !bare && (
@@ -195,97 +201,103 @@ export function TopicPage({ id }: { id: string }) {
               <Segmented<ClefChoice> label="Clef" value={settings.clef} options={[["treble", "Treble"], ["bass", "Bass"], ["both", "Both"]]} onChange={(clef) => setSettings({ clef })} />
             </Field>
           )}
-          {topic.variant && !bare && options(topic.variant.label, settings.variant, topic.variant.options, (variant) => setSettings({ variant }))}
-          {topic.keys && (
+          {topic.variant && !bare && (!looking || topic.lookUses?.includes("variant")) && options(topic.variant.label, settings.variant, topic.variant.options, (variant) => setSettings({ variant }))}
+          {topic.keys && (!looking || topic.lookUses?.includes("keys")) && (
             <Field label="Keys">
               <Segmented<KeyChoice> label="Keys" value={settings.keys} options={[["major", "Major"], ["minor", "Minor"], ["both", "Both"]]} onChange={(keys) => setSettings({ keys })} />
             </Field>
           )}
-          <Field label={topic.itemsLabel}>
-            <div className="topic-items" role="group" aria-label={`${topic.itemsLabel} asked`}>
-              {topic.items.map((i) => {
-                const on = settings.items.includes(i.id);
-                const last = on && settings.items.length <= minItemsOf(topic);
-                return (
-                  <label key={i.id} className="check" title={last ? (minItemsOf(topic) === 1 ? "At least one stays on" : "At least two stay on") : undefined}>
-                    <input type="checkbox" checked={on} aria-disabled={last || undefined} onChange={(e) => toggleItem(i.id, e.target.checked)} />
-                    {i.name}
-                    {i.symbol && <span className="topic-symbol">{i.symbol}</span>}
-                  </label>
-                );
-              })}
-            </div>
-          </Field>
+          {!looking && (
+            <Field label={topic.itemsLabel}>
+              <div className="topic-items" role="group" aria-label={`${topic.itemsLabel} asked`}>
+                {topic.items.map((i) => {
+                  const on = settings.items.includes(i.id);
+                  const last = on && settings.items.length <= minItemsOf(topic);
+                  return (
+                    <label key={i.id} className="check" title={last ? (minItemsOf(topic) === 1 ? "At least one stays on" : "At least two stay on") : undefined}>
+                      <input type="checkbox" checked={on} aria-disabled={last || undefined} onChange={(e) => toggleItem(i.id, e.target.checked)} />
+                      {i.name}
+                      {i.symbol && <span className="topic-symbol">{i.symbol}</span>}
+                    </label>
+                  );
+                })}
+              </div>
+            </Field>
+          )}
         </div>
 
-        <section className="topic-question" aria-label="Question">
-          {q?.prompt && <p className="drill-prompt topic-prompt">{q.prompt}</p>}
-          {topStaff && <Staff spec={topStaff} />}
-          {q?.entry && (
-            <p className="topic-entry" aria-live="polite" aria-label={`${entered.length} of ${q.entry} notes`}>
-              {Array.from({ length: q.entry }, (_, i) => {
-                const id = (answered ? picked!.split(" ") : entered)[i];
-                const state = answered ? (id === q.answer.split(" ")[i] ? "right" : "wrong") : "";
-                return (
-                  <span key={i} className={`topic-slot${state ? ` ${state}` : ""}`}>
-                    {id ? labelOf(id) : ""}
-                  </span>
-                );
-              })}
+        {looking ? (
+          <Look cards={lookCards(topic, settings)} />
+        ) : (
+          <section className="topic-question" aria-label="Question">
+            {q?.prompt && <p className="drill-prompt topic-prompt">{q.prompt}</p>}
+            {topStaff && <Staff spec={topStaff} />}
+            {q?.entry && (
+              <p className="topic-entry" aria-live="polite" aria-label={`${entered.length} of ${q.entry} notes`}>
+                {Array.from({ length: q.entry }, (_, i) => {
+                  const id = (answered ? picked!.split(" ") : entered)[i];
+                  const state = answered ? (id === q.answer.split(" ")[i] ? "right" : "wrong") : "";
+                  return (
+                    <span key={i} className={`topic-slot${state ? ` ${state}` : ""}`}>
+                      {id ? labelOf(id) : ""}
+                    </span>
+                  );
+                })}
+              </p>
+            )}
+            {q && (
+              <div className={`drill-choices topic-choices${q.choices.some((c) => c.staff) ? " staffs" : ""}`} role="group" aria-label="Answer">
+                {q.choices.map((c, i) => {
+                  const state = answered && !q.entry ? (c.id === q.answer ? "right" : c.id === picked ? "wrong" : "") : "";
+                  return (
+                    <button key={c.id} type="button" className={state || undefined} disabled={!!answered} aria-keyshortcuts={i < 9 ? String(i + 1) : undefined} aria-label={c.staff ? `Rhythm ${i + 1}` : undefined} onClick={() => choose(c.id)}>
+                      {c.staff ? <Staff spec={c.staff} small /> : <span className="topic-answer">{c.label}</span>}
+                      {c.detail && <span className="topic-symbol">{c.detail}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            <p className={`drill-result${answered ? (picked === q.answer ? " right" : " wrong") : ""}`} aria-live="polite">
+              {result}
             </p>
-          )}
-          {q && (
-            <div className={`drill-choices topic-choices${q.choices.some((c) => c.staff) ? " staffs" : ""}`} role="group" aria-label="Answer">
-              {q.choices.map((c, i) => {
-                const state = answered && !q.entry ? (c.id === q.answer ? "right" : c.id === picked ? "wrong" : "") : "";
-                return (
-                  <button key={c.id} type="button" className={state || undefined} disabled={!!answered} aria-keyshortcuts={i < 9 ? String(i + 1) : undefined} aria-label={c.staff ? `Rhythm ${i + 1}` : undefined} onClick={() => choose(c.id)}>
-                    {c.staff ? <Staff spec={c.staff} small /> : <span className="topic-answer">{c.label}</span>}
-                    {c.detail && <span className="topic-symbol">{c.detail}</span>}
-                  </button>
-                );
-              })}
+            {lowStaff && <Staff spec={lowStaff} />}
+            <div className="drill-actions">
+              <button type="button" className="primary" onClick={ask} aria-keyshortcuts="Enter">
+                {phase === "idle" ? "Start" : phase === "asking" ? "Skip" : "Next"}
+              </button>
+              {q?.kind === "hear" && (
+                <button type="button" onClick={() => play(q.sound)} aria-keyshortcuts="Space">
+                  Hear again
+                </button>
+              )}
+              {q?.entry && phase === "asking" && (
+                <button type="button" onClick={undo} disabled={!entered.length} aria-keyshortcuts="Backspace">
+                  Undo
+                </button>
+              )}
+              {answered && q.kind !== "hear" && q.sound && (
+                <button type="button" onClick={() => play(q.sound)}>
+                  Hear it
+                </button>
+              )}
+              {yours && (
+                <button type="button" onClick={() => play(yours)}>
+                  Hear yours
+                </button>
+              )}
+              <button type="button" className="toggle topic-mute" aria-pressed={muted} aria-keyshortcuts="M" onClick={toggleMute}>
+                Mute
+              </button>
             </div>
-          )}
-          <p className={`drill-result${answered ? (picked === q.answer ? " right" : " wrong") : ""}`} aria-live="polite">
-            {result}
-          </p>
-          {lowStaff && <Staff spec={lowStaff} />}
-          <div className="drill-actions">
-            <button type="button" className="primary" onClick={ask} aria-keyshortcuts="Enter">
-              {phase === "idle" ? "Start" : phase === "asking" ? "Skip" : "Next"}
-            </button>
-            {q?.kind === "hear" && (
-              <button type="button" onClick={() => play(q.sound)} aria-keyshortcuts="Space">
-                Hear again
-              </button>
+            {all.tries > 0 && (
+              <p className="drill-record">
+                {score.tries > 0 && `${score.right} of ${score.tries} right now · `}
+                {all.right} of {all.tries} in all
+              </p>
             )}
-            {q?.entry && phase === "asking" && (
-              <button type="button" onClick={undo} disabled={!entered.length} aria-keyshortcuts="Backspace">
-                Undo
-              </button>
-            )}
-            {answered && q.kind !== "hear" && q.sound && (
-              <button type="button" onClick={() => play(q.sound)}>
-                Hear it
-              </button>
-            )}
-            {yours && (
-              <button type="button" onClick={() => play(yours)}>
-                Hear yours
-              </button>
-            )}
-            <button type="button" className="toggle topic-mute" aria-pressed={muted} aria-keyshortcuts="M" onClick={toggleMute}>
-              Mute
-            </button>
-          </div>
-          {all.tries > 0 && (
-            <p className="drill-record">
-              {score.tries > 0 && `${score.right} of ${score.tries} right now · `}
-              {all.right} of {all.tries} in all
-            </p>
-          )}
-        </section>
+          </section>
+        )}
       </div>
     </div>
   );

@@ -443,3 +443,206 @@
 .app.topic-app {
   padding-bottom: 48px;
 }
+
+/* Look: a card a term, its name and symbols over a picture (keys, beats, a staff); a click plays it. */
+.look {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.look-card {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.look-card.wide {
+  grid-column: 1 / -1;
+}
+
+.look-card.playable {
+  cursor: pointer;
+}
+
+.look-card.playable:hover {
+  background: color-mix(in srgb, var(--ink) 3%, transparent);
+}
+
+.look-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.look-title {
+  font-weight: 650;
+}
+
+.look-detail {
+  color: var(--muted);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.look-keys {
+  width: 100%;
+  max-width: 340px;
+  height: auto;
+}
+
+.look-keys.small {
+  max-width: 150px;
+}
+
+.look-key {
+  stroke: var(--control-line);
+  stroke-width: 1;
+  cursor: pointer;
+}
+
+.look-key.white {
+  fill: var(--bg);
+}
+
+.look-key.black {
+  fill: var(--ink);
+  stroke: var(--ink);
+}
+
+.look-key.white.on {
+  fill: var(--now-bg);
+}
+
+.look-key.white.root {
+  fill: color-mix(in srgb, var(--accent) 32%, var(--bg));
+}
+
+.look-key.white.span {
+  fill: color-mix(in srgb, var(--accent) 6%, var(--bg));
+}
+
+.look-key.black.span {
+  fill: color-mix(in srgb, var(--ink) 75%, var(--accent));
+}
+
+.look-key.white.bass {
+  fill: color-mix(in srgb, var(--ink) 18%, var(--bg));
+}
+
+.look-key.black.on,
+.look-key.black.root {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+
+.look-key.black.bass {
+  fill: color-mix(in srgb, var(--ink) 70%, var(--bg));
+}
+
+.look-name {
+  font-size: 9px;
+  font-weight: 600;
+  fill: var(--accent);
+  pointer-events: none;
+}
+
+.look-name.bass {
+  fill: var(--ink);
+}
+
+/* A name on a lit black key is white on the accent. */
+.look-key.black + .look-name,
+.look-key.black ~ .look-name {
+  fill: var(--accent-ink);
+  font-size: 7px;
+}
+
+.look-chords {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.look-chords figure {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  margin: 0;
+}
+
+.look-chords figcaption {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.look-beats {
+  width: 100%;
+  max-width: 260px;
+  height: 36px;
+}
+
+.look-beats .beat {
+  fill: var(--ink);
+}
+
+.look-beats .between {
+  fill: var(--control-line);
+}
+
+.look-staff {
+  width: 100%;
+  max-width: 720px;
+}
+
+.look-circle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 24px;
+}
+
+.look-circle svg {
+  width: 340px;
+  max-width: 100%;
+  height: auto;
+}
+
+.look-circle .ring {
+  fill: none;
+  stroke: var(--line);
+}
+
+.circle-key {
+  cursor: pointer;
+}
+
+.circle-key .spot {
+  fill: var(--bg);
+  stroke: var(--line);
+}
+
+.circle-key.on .spot {
+  fill: var(--now-bg);
+  stroke: var(--now-line);
+}
+
+.circle-key .major {
+  font-size: 15px;
+  font-weight: 650;
+  fill: var(--ink);
+}
+
+.circle-key .minor {
+  font-size: 12px;
+  fill: var(--muted);
+}
+
+.circle-key .count {
+  font-size: 11px;
+  fill: var(--muted);
+}
