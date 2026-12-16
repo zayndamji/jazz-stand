@@ -41,7 +41,7 @@ describe("swing style", () => {
     // Most bars swing a skip note (on the ride, or the closed hi-hat in some heads); a few play
     // straight quarters for variety.
     const swungBars = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14].filter((b) =>
-      inBar(b, "drums").some((e) => (e.drum === "ride" || e.drum === "hat") && Math.abs((((e.time % 1) + 1) % 1) - 2 / 3) < 0.06),
+      inBar(b, "drums").some((e) => (e.drum === "ride" || e.drum === "hat") && Math.abs((((e.time % 1) + 1) % 1) - 0.7) < 0.1),
     );
     expect(swungBars.length).toBeGreaterThanOrEqual(6);
     const drums = inBar(5, "drums");

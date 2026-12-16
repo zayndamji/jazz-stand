@@ -174,10 +174,14 @@ export function buildDesk(level: number, impulse: Tone.ToneAudioBuffer): { maste
   return { master, out, room, channels };
 }
 
+/** Seconds after its time a piano or bass note comes within 6 dB of its peak: about where the ride's samples do. */
+const ON_TIME = 0.003;
+
 /** The instruments, on the sample files, in the current Tone context, each into its channel. */
 export function buildVoices(files: SpriteFiles, channels: Record<Mixable, Tone.Channel>): Voices {
   const { piano, bass, guitar, drums } = files;
-  const keys = (release: number, low: number, high: number, damper?: { time: number }) => new SpriteSampler({ buffer: piano, regions: sprites.piano.regions, release, brightness: { low, high }, damper });
+  // Every piano and bass note starts early by its sample's speaking time, so it sounds on its beat with the ride (`onTime`).
+  const keys = (release: number, low: number, high: number, damper?: { time: number }) => new SpriteSampler({ buffer: piano, regions: sprites.piano.regions, release, brightness: { low, high }, damper, onTime: ON_TIME });
   // A small treble lift for presence; each pluck is darker the softer it is (1.8 to 8 kHz by velocity),
   // as a nylon string played softly is, since the samples have one loudness.
   // The nylon guitar's tone against the Gilberto records (2026-12-12): its pluck rings 3 to 5 dB hot near 3 kHz and
@@ -198,7 +202,7 @@ export function buildVoices(files: SpriteFiles, channels: Record<Mixable, Tone.C
       left: keys(0.3, 8000, 16000).connect(channels.left),
       // The guide-tone line: the band's piano, a voice of its own so it has its own strip; a little darker than the melody.
       guide: keys(0.4, 7000, 14000).connect(channels.guide),
-      bass: new SpriteSampler({ buffer: bass, regions: sprites.bass.regions, release: 0.25 }).connect(channels.bass),
+      bass: new SpriteSampler({ buffer: bass, regions: sprites.bass.regions, release: 0.25, onTime: ON_TIME }).connect(channels.bass),
       // One take per pitch: each pluck varies (start, tuning, tone, a neighbouring take) so repeats differ.
       guitar: new SpriteSampler({ buffer: guitar, regions: sprites.guitar.regions, release: 0.12, brightness: { low: 1500, high: 5000 }, vary: { offset: 0.012, cents: 4, tone: 1.25, neighbour: 0.35 } }).connect(guitarTone),
     },

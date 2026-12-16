@@ -157,6 +157,12 @@ export interface SpriteSamplerOptions {
    * fall 11 to 19 dB in the first half beat and the piano never drops to silence between them.
    */
   damper?: { time: number };
+  /**
+   * Start each note early by its sample's speaking time (the region's `speaks`) less this many seconds, never late, so
+   * it comes within 6 dB of its peak this long after its time, as the ride's samples do (0 to 5 ms). The piano and bass
+   * samples take 10 to 25 ms: played from their time they landed 12 to 25 ms behind the ride (context/piano-sound.md).
+   */
+  onTime?: number;
 }
 
 /** The ring after a damper's drop falls 8.7 dB every `release / RING_TAU` seconds (about 40 dB over the release). */
@@ -311,6 +317,8 @@ export class SpriteSampler {
       tone = vary.tone ** (r() * 2 - 1);
     }
     const region = this.regionFor(sampled, velocity, time);
+    const onTime = this.options.onTime;
+    if (onTime !== undefined && region.length > 2) time = snapTime(time - Math.max(0, region[2] / rate - onTime));
     const attack = this.options.speak !== undefined ? attackSkip(region, rate, this.options.speak) : 0;
     skip += attack;
     const span = voiceSpan(region, rate);

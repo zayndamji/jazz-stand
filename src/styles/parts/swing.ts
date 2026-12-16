@@ -471,36 +471,48 @@ export function swingPiano(o: SwingPianoOptions): Part {
     const recent: string[] = [];
     let help: ReturnType<typeof harmony> | null = null;
     const study = (o.method ?? "A") !== "A";
-    const figures: string[] = [];
-    let lastCount = 2;
     let drift = 0;
     /**
-     * A bar of the record-based comping (B, C): one figure from a pianist's vocabulary (study.ts `figuresAt`: Kelly's
-     * at medium tempos, Garland's short offbeat stabs from 170 BPM), weighted by how often he played it (a little busier
-     * in the heads, as on the record, except under busy comping, which stays lighter under the melody), never the
-     * figure of either of the two bars before, rarely on 1 after a push into the bar (Kelly 2 bars in 50, Garland 1 in
-     * 5), as the chart's colour asks (sparse fewer hits, busy more), a busy bar followed by a lighter one; each chord
-     * held about as long as the pianist holds one on that eighth.
+     * The record-based comping (B, C): a section's two-bar groove of a pianist's figures (study.ts `figuresAt`: Kelly's
+     * at medium tempos, Garland's short offbeat stabs from 170 BPM, each weighted by how often he played it, a little
+     * busier in the heads except under busy comping, sparse or busy as the chart's colour asks). The two figures belong
+     * together: the second shares hits with the first ([and of 2, and of 4] with [and of 2, 4, and of 4], [1, 3] with
+     * [1, 3, and of 4]), so the groove makes sense as one figure and its answer. It plays A B A B through each phrase
+     * and leaves the groove only by one small move (`grooveBar`: a hit dropped, added or moved an eighth), the last bar
+     * of a phrase most often: predictable, still varied (the maintainer, 2026-12-16). A section label keeps its groove
+     * into the next chorus half the time. A push on the and of 4 takes the next bar's 1 (left out below).
      */
     const vocab = figuresAt(feel.tempo);
-    let pending: { i: number; cell: CompHit[] } | null = null;
-    const studyCell = (plan: ChorusPlan, pushedIn: boolean): CompHit[] => {
+    const figureBook = new GrooveBook<Groove>(random, 0.5);
+    const shareOf = (a: number[], b: number[]) => a.filter((x) => b.includes(x)).length / new Set([...a, ...b]).size;
+    const pickFigure = (plan: ChorusPlan, like: number[] | null): number[] => {
       const head = plan.role === "head" || plan.role === "outhead" || plan.role === "intro";
       const perHit = (feel.comp === "sparse" ? 0.6 : feel.comp === "busy" ? 2.4 : 1) * (head ? (feel.comp === "busy" ? 0.85 : 1.15) : 1);
-      const afterPush = 0.08 + 0.4 * Math.max(0, Math.min(1, (feel.tempo - 135) / 35));
-      const options = vocab.figures.filter(([slots]) => !figures.includes(slots.join(",")))
+      const options = vocab.figures
+        .filter(([slots]) => slots.length && (!like || slots.join(",") !== like.join(",")))
         .map(([slots, n]) => {
           let w = n * perHit ** (slots.length - 2);
-          if (pushedIn && slots.includes(0)) w *= afterPush;
           if (feel.comp === "blues" && (slots.includes(3) || slots.includes(7))) w *= 1.4;
-          if (lastCount >= 4 && slots.length >= 3) w *= 0.5;
+          // The answer to a figure shares hits with it.
+          if (like) w *= (0.05 + shareOf(slots, like)) ** 2;
           return { weight: w, value: slots };
         });
-      const slots = options.length ? weighted(options, random) : [3, 7];
-      figures.push(slots.join(","));
-      if (figures.length > 2) figures.shift();
-      lastCount = slots.length;
-      return slots.map((slot): CompHit => [slot, Math.max(0.25, vocab.hold[slot] * (1 + random() * 0.3)), 0.47]);
+      return options.length ? weighted(options, random) : [3, 7];
+    };
+    const cellOf = (slots: number[]): CompHit[] => slots.map((slot): CompHit => [slot, vocab.hold[slot], 0.47]);
+    // Where a varied bar may add a hit: each eighth as often as the vocabulary plays it.
+    const figureAdds = [0, 1, 2, 3, 4, 5, 6, 7].map((slot) => ({ slot, weight: 0.05 + vocab.figures.reduce((w, [f, n]) => w + (f.includes(slot) ? n : 0), 0) }));
+    let pending: { i: number; cell: CompHit[] } | null = null;
+    const studyCell = (b: TimelineBar, shape: BarShape): CompHit[] => {
+      const groove = figureBook.grooveFor(b.chorus, b.label ?? "", (avoid) => {
+        const a = pickFigure(shape.plan, null);
+        const answer = pickFigure(shape.plan, a);
+        const g: Groove = { id: `${a}|${answer}`, weight: 1, bars: [cellOf(a), cellOf(answer)] };
+        return avoid && avoid.id === g.id ? { ...g, bars: [g.bars[1], g.bars[0]] } : g;
+      });
+      const head = shape.plan.role === "head" || shape.plan.role === "outhead" || shape.plan.role === "intro";
+      const chances = head ? { first: 0.04, middle: 0.14, last: 0.3 } : shape.plan.role === "peak" ? { first: 0.1, middle: 0.3, last: 0.5 } : { first: 0.08, middle: 0.24, last: 0.45 };
+      return grooveBar(groove, shape.inPhrase, random, chances, { adds: figureAdds, busier: 1, length: 0.4, velocity: 0.47 });
     };
     return (m) => {
       help ??= harmony(run);
@@ -541,7 +553,7 @@ export function swingPiano(o: SwingPianoOptions): Part {
         : (state.strolling as boolean)
           ? []
           : study && !inTwo && !fast
-            ? (pending?.i === i ? pending.cell : studyCell(plan, state.pushedIn as boolean))
+            ? (pending?.i === i ? pending.cell : studyCell(bar, shapesOf(run)[i]))
             : grooveBar(groove, inPhrase, random, chances, { adds: ADDS, busier: density * 1.3, length: 0.4, velocity: 0.47 });
       // The register moves with the chorus and drifts by section, by voice leading in between
       // (no jumps from bar to bar: a hand that moves without a reason sounds unsure).
@@ -573,7 +585,7 @@ export function swingPiano(o: SwingPianoOptions): Part {
       let nextFirst: number | null = null;
       if (study && !straight && !fast && !inTwo && cell.length && next && !next.final && !twoAt(i + 1)) {
         const willPush = cell.some(([slot]) => slot === 7) && changes;
-        pending = { i: i + 1, cell: studyCell(shapesOf(run)[i + 1].plan, willPush) };
+        pending = { i: i + 1, cell: studyCell(next, shapesOf(run)[i + 1]) };
         const first = pending.cell.find(([slot]) => !(willPush && slot === 0));
         if (first) nextFirst = 4 + eighth(first[0]);
       }
@@ -602,7 +614,9 @@ export function swingPiano(o: SwingPianoOptions): Part {
         const held = studyHold ? Math.min(HOLD_MOST, gap + 0.1) : holdLength(length, gap, legato) * (straight ? 1 : 0.94 + random() * 0.06);
         const duration = Math.max(0.25, Math.min(held, 2.5, change - beat + (studyHold ? 0.1 : -0.05)));
         // The highest bass note sounding while the chord rings (the next bar's first note when it rings over the barline).
-        const struck = bassUnder(barBass, t + beat - 0.06, t + beat + duration + 0.06);
+        // From a little before the hit: the piano sits a few milliseconds ahead of the grid now and then, and a bass note
+        // ending just after that still sounds under the chord's attack.
+        const struck = bassUnder(barBass, t + beat - 0.15, t + beat + duration + 0.06);
         const over = beat + duration > 3.9 && state.planned !== null ? state.planned : null;
         const top = struck === null ? over : over === null ? struck : Math.max(struck, over);
         const under = top ?? undefined;
@@ -645,7 +659,7 @@ export function swingPiano(o: SwingPianoOptions): Part {
         // Anticipations are accented a little, as pianists push them.
         // Blues: laid back a few milliseconds more, and now and then a crushed note, the
         // minor third struck just before the major third of a dominant chord.
-        const time = t + beat + clock.at("piano") + (colour === "blues" ? (0.006 * feel.tempo) / 60 : 0);
+        const time = t + beat + clock.at("piano") + (colour === "blues" && !study ? (0.006 * feel.tempo) / 60 : 0);
         const hitVelocity = study ? human(velocity * lift * pianoGain, 0.07) : human((velocity + (slot % 2 ? 0.04 : 0)) * lift * pianoGain, 0.12);
         if (!straight && colour === "blues" && c.chord.intervalNames.includes("3M") && c.chord.intervalNames.includes("7m") && random() < 0.22) {
           const third = notes.find((n) => (((n - c.chord.root) % 12) + 12) % 12 === 4);
@@ -816,7 +830,9 @@ export function swingDrums(o: SwingDrumsOptions): Part {
       else if (inTwo) ride = RIDE[2];
       else if (study) {
         const cells = STUDY_RIDE.map((c) => ({ weight: c.weight, value: [SPANG, ...RIDE].find((r) => r.id === c.id)! }));
-        ride = ridePrev && cells.some((c) => c.value === ridePrev) && random() < 0.4 ? ridePrev : weighted(cells, random);
+        // Keeps the last bar's cell about two times in five, plain quarters seldom: Cobb's quarter-note bars are scattered.
+        const keep = ridePrev && cells.some((c) => c.value === ridePrev) && random() < (ridePrev.id === "quarters" ? 0.1 : 0.4);
+        ride = keep ? ridePrev! : weighted(cells, random);
         if (phraseEnd && !theFill && random() < 0.15) ride = LONG;
       } else if (phraseEnd && !theFill && random() < 0.25) ride = LONG;
       else if (plan.role === "peak" && random() < 0.1) ride = DOUBLE;

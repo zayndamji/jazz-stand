@@ -158,7 +158,9 @@ export const POCKETS: Record<string, Pocket> = {
   fill: { offset: 0, jitter: 5 },
   // On the ride or a hair behind it, as on the records (0 to +14 ms; backing tracks push ahead).
   bass: { offset: 2, jitter: 10 },
-  piano: { offset: 7, jitter: 10 },
+  // On the ride, as Kelly (+3 ms) and Garland (-9 ms) sit on the records; 7 ms behind, with the samples' slow speaking,
+  // put ours 25 ms behind and the maintainer heard it drag (2026-12-16); 4 ms early leaves its chords about on the ride.
+  piano: { offset: -4, jitter: 10 },
   guitar: { offset: 3, jitter: 6 },
 };
 
@@ -231,7 +233,8 @@ const TALK = { hold: 0.88, spread: 0.3, bump: [0.05, 0, 0, 0.25, -0.35, -0.1, 0,
 export function pianoTouch(notes: number[], random: () => number, roll = false): { levels: number[]; offsets: number[] } {
   const top = notes.length - 1;
   const levels = notes.map((_, i) => (i === top ? 1.12 : i === 0 ? 0.97 : 0.9) * (0.96 + random() * 0.08));
-  const step = roll ? 0.01 + random() * 0.008 : 0.0015 + random() * 0.003;
+  // A struck chord's notes within a few milliseconds (the top, heard as the beat, at most about 5 ms after the bottom).
+  const step = roll ? 0.01 + random() * 0.008 : 0.0008 + random() * 0.0012;
   const offsets = notes.map((_, i) => i * step);
   return { levels, offsets };
 }
