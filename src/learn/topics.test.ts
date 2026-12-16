@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { seededRandom } from "../styles/random";
 import { midiOf, noteText, spellingText } from "./theory";
-import { TOPICS, defaultSettings, makeQuestion, parseSettings, topicById, type TopicSettings } from "./topics";
+import { TOPIC_LIST } from "./topicList";
+import { TOPICS, defaultSettings, makeQuestion, melodySteps, parseSettings, topicById, type TopicSettings } from "./topics";
 
 const intervals = topicById("intervals")!;
 const triads = topicById("triads")!;
@@ -38,9 +39,10 @@ describe("questions", () => {
       for (const s of settingsFor(t))
         for (let k = 0; k < 40; k++) {
           const q = makeQuestion(t, { ...defaultSettings(t), ...s, items: t.items.map((i) => i.id) }, seededRandom(k + 1));
-          expect(q.choices.filter((c) => c.id === q.answer), `${t.id} ${JSON.stringify(s)}`).toHaveLength(1);
+          // A dictation's answer is a run of choices; every other answer is one of them.
+          for (const id of q.entry ? q.answer.split(" ") : [q.answer]) expect(q.choices.filter((c) => c.id === id), `${t.id} ${JSON.stringify(s)}`).toHaveLength(1);
           expect(new Set(q.choices.map((c) => c.id)).size).toBe(q.choices.length);
-          expect(q.choices.length).toBeGreaterThanOrEqual(2);
+          expect(q.choices.length, `${t.id} ${JSON.stringify(s)} ${k}`).toBeGreaterThanOrEqual(2);
         }
   });
 
@@ -207,5 +209,89 @@ describe("note reading", () => {
       expect(midiOf(right)).toBe(midiOf(asked));
       expect(right.letter).not.toBe(asked.letter);
     }
+  });
+});
+
+describe("meter and rhythm", () => {
+  const rhythm = topicById("rhythm")!;
+  it("fills a bar exactly, in every meter", () => {
+    const full: Record<string, number> = { "2/4": 8, "3/4": 12, "4/4": 16, "6/8": 12, "9/8": 18, "12/8": 24 };
+    for (const meter of Object.keys(full))
+      for (let k = 0; k < 20; k++) {
+        const q = makeQuestion(rhythm, { ...defaultSettings(rhythm), played: "rhythm", items: [meter] }, seededRandom(k));
+        for (const c of q.choices) expect(c.staff!.rhythm!.events.reduce((a, e) => a + e.length, 0)).toBe(full[meter]);
+        expect(new Set(q.choices.map((c) => c.id)).size).toBe(q.choices.length);
+      }
+  });
+
+  it("accents each downbeat of a meter", () => {
+    const q = makeQuestion(rhythm, { ...defaultSettings(rhythm), items: ["3/4", "6/8"] }, seededRandom(2));
+    const v = q.sound!.velocities!;
+    const perBar = q.answer === "3/4" ? 6 : 6;
+    expect(v[0]).toBeGreaterThan(v[1]);
+    expect(v[perBar]).toBe(v[0]);
+  });
+
+  it("counts beats by the meter's beat", () => {
+    for (let k = 0; k < 30; k++) {
+      const q = makeQuestion(rhythm, { ...defaultSettings(rhythm), mode: "read", read: "beats", items: ["6/8"] }, seededRandom(k));
+      if (q.prompt === "Dotted quarter note in 6/8") expect(q.answer).toBe("1");
+      if (q.prompt === "Eighth note in 6/8") expect(q.answer).toBe("⅓");
+      expect(q.prompt).not.toContain("Whole note");
+    }
+  });
+});
+
+describe("progressions", () => {
+  const progressions = topicById("progressions")!;
+  it("ends a half cadence on V and a deceptive one on vi", () => {
+    const q = makeQuestion(progressions, { ...defaultSettings(progressions), items: ["half", "deceptive"] }, seededRandom(4));
+    const bassOf = (i: number) => midiOf(q.sound!.steps[i][0]);
+    const toLast = (bassOf(3) - bassOf(0) + 120) % 12;
+    expect(toLast).toBe(q.answer === "half" ? 7 : 9);
+  });
+
+  it("voices each chord near the one before", () => {
+    const q = makeQuestion(progressions, defaultSettings(progressions), seededRandom(8));
+    const mean = (ns: { letter: number; acc: number; octave: number }[]) => ns.slice(1).reduce((a, n) => a + midiOf(n), 0) / (ns.length - 1);
+    const steps = q.sound!.steps;
+    for (let i = 1; i < steps.length; i++) expect(Math.abs(mean(steps[i]) - mean(steps[i - 1]))).toBeLessThanOrEqual(5);
+  });
+});
+
+describe("melodic dictation", () => {
+  it("ends on the tonic, moves by steps unless leaps are on", () => {
+    for (let k = 0; k < 50; k++) {
+      const steps = melodySteps("steps", 6, seededRandom(k));
+      expect(steps).toHaveLength(6);
+      expect([0, 7]).toContain(steps.at(-1));
+      for (let i = 1; i < steps.length - 1; i++) expect(Math.abs(steps[i] - steps[i - 1])).toBe(1);
+    }
+  });
+
+  it("leaps only between the chord's notes", () => {
+    for (let k = 0; k < 50; k++) {
+      const steps = melodySteps("triad", 8, seededRandom(k));
+      for (let i = 1; i < steps.length; i++)
+        if (Math.abs(steps[i] - steps[i - 1]) >= 2) {
+          expect([0, 2, 4]).toContain(((steps[i] % 7) + 7) % 7);
+          expect([0, 2, 4]).toContain(((steps[i - 1] % 7) + 7) % 7);
+        }
+    }
+  });
+
+  it("asks for the melody's degrees, one choice each", () => {
+    const dictation = topicById("dictation")!;
+    const q = makeQuestion(dictation, { ...defaultSettings(dictation), variant: "6" }, seededRandom(3));
+    expect(q.entry).toBe(6);
+    expect(q.answer.split(" ")).toHaveLength(6);
+    expect(q.after!.notes).toHaveLength(6);
+  });
+});
+
+describe("topic list", () => {
+  it("names every topic, in the hub's order", () => {
+    expect(TOPICS.map((t) => t.id)).toEqual(TOPIC_LIST.map((t) => t.id));
+    expect(TOPICS.every((t) => t.name && t.items.length)).toBe(true);
   });
 });

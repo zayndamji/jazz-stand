@@ -34,7 +34,9 @@ import {
 } from "./theory";
 import { DIATONIC_TRIADS, type TuneChord } from "./tuneChords";
 
-export type TopicId = "intervals" | "triads" | "sevenths" | "scales" | "keys" | "degrees" | "inversions" | "numerals" | "notes";
+import { TOPIC_LIST, type TopicId } from "./topicList";
+
+export type { TopicId };
 export type Mode = "hear" | "read";
 export type ClefChoice = Clef | "both";
 export type KeyChoice = "major" | "minor" | "both";
@@ -93,13 +95,33 @@ const MAJOR_SEVENTH_NUMERALS = ["Imaj7", "ii7", "iii7", "IVmaj7", "V7", "vi7", "
 const MINOR_SEVENTH_NUMERALS = ["i7", "iiø7", "IIImaj7", "iv7", "V7", "VImaj7", "vii°7"];
 const DIATONIC_SEVENTHS = { major: ["maj7", "m7", "m7", "maj7", "7", "m7", "m7b5"], minor: ["m7", "m7b5", "maj7", "m7", "7", "maj7", "dim7"] };
 
+/** Time signatures: beats per bar, the beat's note, and for compound meters the dotted beat's three eighths. */
+const METERS: Record<string, { beats: number; beatType: number; compound: boolean }> = {
+  "2/4": { beats: 2, beatType: 4, compound: false },
+  "3/4": { beats: 3, beatType: 4, compound: false },
+  "4/4": { beats: 4, beatType: 4, compound: false },
+  "6/8": { beats: 6, beatType: 8, compound: true },
+  "9/8": { beats: 9, beatType: 8, compound: true },
+  "12/8": { beats: 12, beatType: 8, compound: true },
+};
+
+/** Cadences and the ii-V-I as Roman numerals of a major key (the minor ii-V-i of a minor one): each chord's degree and quality. */
+const PROGRESSIONS: { id: string; name: string; numerals: string[]; minor: boolean; chords: [degree: number, quality: string][] }[] = [
+  { id: "authentic", name: "Authentic", numerals: ["I", "IV", "V", "I"], minor: false, chords: [[0, "maj"], [3, "maj"], [4, "maj"], [0, "maj"]] },
+  { id: "plagal", name: "Plagal", numerals: ["I", "vi", "IV", "I"], minor: false, chords: [[0, "maj"], [5, "min"], [3, "maj"], [0, "maj"]] },
+  { id: "half", name: "Half", numerals: ["I", "IV", "I", "V"], minor: false, chords: [[0, "maj"], [3, "maj"], [0, "maj"], [4, "maj"]] },
+  { id: "deceptive", name: "Deceptive", numerals: ["I", "IV", "V", "vi"], minor: false, chords: [[0, "maj"], [3, "maj"], [4, "maj"], [5, "min"]] },
+  { id: "iiVI", name: "Major ii-V-I", numerals: ["ii7", "V7", "Imaj7"], minor: false, chords: [[1, "m7"], [4, "7"], [0, "maj7"]] },
+  { id: "iiVImin", name: "Minor ii-V-i", numerals: ["iiø7", "V7", "i7"], minor: true, chords: [[1, "m7b5"], [4, "7"], [0, "m7"]] },
+];
+
 const KEY_COUNTS: TopicItem[] = Array.from({ length: 8 }, (_, n) => ({ id: `k${n}`, name: n === 0 ? "None" : String(n) }));
 const DEGREES: TopicItem[] = DEGREE_NAMES.map((name, i) => ({ id: `d${i + 1}`, name: String(i + 1), symbol: name }));
 
-export const TOPICS: TopicDef[] = [
+/** Each topic's questions and settings, in the hub's order (`TOPIC_LIST`). */
+const DEFS: Omit<TopicDef, "name">[] = [
   {
     id: "intervals",
-    name: "Intervals",
     itemsLabel: "Intervals",
     items: HEARD_INTERVALS,
     defaults: ids(HEARD_INTERVALS),
@@ -119,7 +141,6 @@ export const TOPICS: TopicDef[] = [
   },
   {
     id: "triads",
-    name: "Triads",
     itemsLabel: "Chords",
     items: qualityItems(TRIADS),
     defaults: TRIADS.map((q) => q.id),
@@ -138,7 +159,6 @@ export const TOPICS: TopicDef[] = [
   },
   {
     id: "sevenths",
-    name: "Seventh chords",
     itemsLabel: "Chords",
     items: qualityItems(SEVENTHS),
     defaults: ["maj7", "7", "m7", "m7b5", "dim7"],
@@ -157,7 +177,6 @@ export const TOPICS: TopicDef[] = [
   },
   {
     id: "scales",
-    name: "Scales",
     itemsLabel: "Scales",
     items: SCALE_DEFS.map((s) => ({ id: s.id, name: s.name })),
     defaults: ["major", "natural", "harmonic", "melodic"],
@@ -175,7 +194,6 @@ export const TOPICS: TopicDef[] = [
   },
   {
     id: "keys",
-    name: "Key signatures",
     itemsLabel: "Sharps or flats",
     items: KEY_COUNTS,
     defaults: ["k0", "k1", "k2", "k3", "k4"],
@@ -191,7 +209,6 @@ export const TOPICS: TopicDef[] = [
   },
   {
     id: "degrees",
-    name: "Scale degrees",
     itemsLabel: "Degrees",
     items: DEGREES,
     defaults: ["d1", "d3", "d5"],
@@ -212,7 +229,6 @@ export const TOPICS: TopicDef[] = [
   },
   {
     id: "inversions",
-    name: "Inversions",
     itemsLabel: "Positions",
     items: INVERSIONS.map((name, i) => ({ id: `inv${i}`, name })),
     defaults: ["inv0", "inv1", "inv2", "inv3"],
@@ -238,7 +254,6 @@ export const TOPICS: TopicDef[] = [
   },
   {
     id: "numerals",
-    name: "Roman numerals",
     itemsLabel: "Degrees",
     items: MAJOR_NUMERALS.map((n, i) => ({ id: `d${i + 1}`, name: String(i + 1), symbol: `${n} · ${MINOR_NUMERALS[i]}` })),
     defaults: ["d1", "d2", "d4", "d5", "d6"],
@@ -261,7 +276,6 @@ export const TOPICS: TopicDef[] = [
   },
   {
     id: "notes",
-    name: "Note reading",
     itemsLabel: "Notes",
     items: [
       { id: "nat", name: "Naturals" },
@@ -278,7 +292,70 @@ export const TOPICS: TopicDef[] = [
     clef: true,
     keys: false,
   },
+  {
+    id: "rhythm",
+    itemsLabel: "Meters",
+    items: Object.keys(METERS).map((id) => ({ id, name: id })),
+    defaults: ["2/4", "3/4", "4/4", "6/8"],
+    modes: ["hear", "read"],
+    played: {
+      label: "Question",
+      options: [
+        ["meter", "Meter"],
+        ["rhythm", "Rhythm"],
+      ],
+    },
+    read: [
+      ["beats", "Beats"],
+      ["kind", "Meter type"],
+    ],
+    clef: false,
+    keys: false,
+    minItems: 1,
+  },
+  {
+    id: "progressions",
+    itemsLabel: "Progressions",
+    items: PROGRESSIONS.map((p) => ({ id: p.id, name: p.name, symbol: p.numerals.join(" ") })),
+    defaults: ["authentic", "plagal", "half", "deceptive"],
+    modes: ["hear", "read"],
+    read: [["name", "Name it"]],
+    clef: false,
+    keys: false,
+  },
+  {
+    id: "dictation",
+    itemsLabel: "Melodies",
+    items: [
+      { id: "steps", name: "Steps" },
+      { id: "triad", name: "Leaps", symbol: "1 3 5" },
+      { id: "dominant", name: "Leaps", symbol: "5 7 2" },
+    ],
+    defaults: ["steps"],
+    modes: ["hear"],
+    played: {
+      label: "Key set by",
+      options: [
+        ["cadence", "Cadence"],
+        ["scale", "Scale"],
+      ],
+    },
+    read: [],
+    clef: false,
+    keys: true,
+    variant: {
+      label: "Length",
+      options: [
+        ["4", "4 notes"],
+        ["6", "6 notes"],
+        ["8", "8 notes"],
+      ],
+    },
+    minItems: 1,
+  },
 ];
+
+export const TOPICS: TopicDef[] = TOPIC_LIST.map(({ id, name }) => ({ ...DEFS.find((d) => d.id === id)!, name }));
 
 export const topicById = (id: string) => TOPICS.find((t) => t.id === id);
 
@@ -300,7 +377,7 @@ export const defaultSettings = (t: TopicDef): TopicSettings => ({
   mode: t.modes[0],
   items: t.defaults,
   played: t.played?.options[0][0] ?? "",
-  read: t.read[0][0],
+  read: t.read[0]?.[0] ?? "",
   clef: "treble",
   keys: "major",
   variant: t.variant?.options[0][0] ?? "",
@@ -345,6 +422,8 @@ export interface Choice {
   label: string;
   /** A chord symbol or a degree's function beside its name, in muted type. */
   detail?: string;
+  /** A rhythm to pick, drawn on a small staff in place of the label (which screen readers still read). */
+  staff?: StaffSpec;
 }
 
 /** What a staff shows: whole notes one after another or stacked, in a clef and a key signature (none drawn if empty). */
@@ -353,12 +432,35 @@ export interface StaffSpec {
   together: boolean;
   clef: Clef;
   fifths: number;
+  /** A rhythm on one pitch with its time signature, in place of the whole notes. */
+  rhythm?: Rhythm;
+}
+
+/** One bar's rhythm: its time signature and its notes and rests, in sixteenths. */
+export interface Rhythm {
+  beats: number;
+  beatType: number;
+  events: RhythmEvent[];
+}
+
+export interface RhythmEvent {
+  /** Length in sixteenths: 2 an eighth, 4 a quarter, 6 a dotted quarter... */
+  length: number;
+  rest?: boolean;
+  /** Where the note sits in a beam over the beat. */
+  beam?: "begin" | "continue" | "end";
 }
 
 /** Notes for the piano: each step struck together, `pace` seconds apart; an empty step is a rest. The last step rings. */
 export interface Sound {
   steps: Note[][];
   pace: number;
+  /** Each step's start in seconds, in place of `pace` apart (a rhythm). */
+  times?: number[];
+  /** Each step's loudness, 0 to 1 (a meter's accents). */
+  velocities?: number[];
+  /** Each step's length in seconds. */
+  lengths?: number[];
 }
 
 export interface Question {
@@ -380,6 +482,8 @@ export interface Question {
   item: string;
   /** What it was, said after the answer: "E♭ up to C", "F♯m: F♯ A C♯". */
   reveal: string;
+  /** A dictation: the answer is this many choices in order (`answer` their ids joined by spaces), checked once all are in. */
+  entry?: number;
 }
 
 const clefFor = (s: TopicSettings, rand: () => number): Clef => (s.clef === "both" ? choose(["treble", "bass"] as const, rand) : s.clef);
@@ -414,6 +518,12 @@ export function makeQuestion(topic: TopicDef, s: TopicSettings, rand: () => numb
       return numeralQuestion(s, itemId, rand, ctx);
     case "notes":
       return noteQuestion(s, itemId, rand);
+    case "rhythm":
+      return rhythmQuestion(s, itemId, rand);
+    case "progressions":
+      return progressionQuestion(s, itemId, rand);
+    case "dictation":
+      return dictationQuestion(s, itemId, rand);
   }
 }
 
@@ -750,4 +860,277 @@ function noteQuestion(s: TopicSettings, itemId: string, rand: () => number): Que
   );
   const choices = withWrong(noteText(right), wrong.map(noteText), 3, rand);
   return { kind: "spell", prompt: `Enharmonic of ${noteText(n)}`, staff: null, after: staffOf([n, right], false, clef), sound, choices, answer: noteText(right), item: itemId, reveal: `${noteText(n)} and ${noteText(right)}` };
+}
+
+// Meter and rhythm
+
+/** One beat's or two beats' worth of a rhythm, in sixteenths: simple beats are quarters (4), compound ones dotted quarters (6). */
+const SIMPLE_CELLS: RhythmEvent[][] = [[{ length: 4 }], [{ length: 2, beam: "begin" }, { length: 2, beam: "end" }], [{ length: 4, rest: true }], [{ length: 3, beam: "begin" }, { length: 1, beam: "end" }]];
+const SIMPLE_LONG: RhythmEvent[][] = [[{ length: 8 }], [{ length: 6 }, { length: 2 }]];
+const COMPOUND_CELLS: RhythmEvent[][] = [
+  [{ length: 6 }],
+  [{ length: 4 }, { length: 2 }],
+  [{ length: 2, beam: "begin" }, { length: 2, beam: "continue" }, { length: 2, beam: "end" }],
+  [{ length: 2 }, { length: 4 }],
+  [{ length: 6, rest: true }],
+];
+const COMPOUND_LONG: RhythmEvent[][] = [[{ length: 12 }]];
+
+/** A bar's rhythm as cells, beat by beat; a two-beat cell now and then. */
+function rhythmCells(meter: string, rand: () => number): RhythmEvent[][] {
+  const m = METERS[meter];
+  const pulses = m.compound ? m.beats / 3 : m.beats;
+  const [cells, long] = m.compound ? [COMPOUND_CELLS, COMPOUND_LONG] : [SIMPLE_CELLS, SIMPLE_LONG];
+  const out: RhythmEvent[][] = [];
+  for (let left = pulses; left > 0; ) {
+    if (left >= 2 && rand() < 0.25) {
+      out.push(choose(long, rand));
+      left -= 2;
+    } else {
+      out.push(choose(cells, rand));
+      left -= 1;
+    }
+  }
+  // A bar that starts on a rest is hard to hear: start it on a note.
+  if (out[0][0].rest) out[0] = cells[0];
+  return out;
+}
+
+const rhythmOf = (meter: string, cells: RhythmEvent[][]): Rhythm => ({ beats: METERS[meter].beats, beatType: METERS[meter].beatType, events: cells.flat() });
+const rhythmKey = (r: Rhythm) => r.events.map((e) => `${e.length}${e.rest ? "r" : ""}`).join(" ");
+
+/** Seconds in a sixteenth at the tempo the rhythms are played: 90 to the quarter, or to the dotted quarter in compound time. */
+const sixteenth = (meter: string) => (METERS[meter].compound ? 60 / 90 / 6 : 60 / 90 / 4);
+
+const PULSE_HIGH: Note = { letter: 0, acc: 0, octave: 6 };
+const RHYTHM_NOTE: Note = { letter: 4, acc: 0, octave: 4 };
+
+/** A bar of soft clicks on the beats, then the rhythm twice on one note. */
+function rhythmSound(meter: string, r: Rhythm): Sound {
+  const m = METERS[meter];
+  const beat = (m.compound ? 6 : 4) * sixteenth(meter);
+  const pulses = m.compound ? m.beats / 3 : m.beats;
+  const steps: Note[][] = [];
+  const times: number[] = [];
+  const velocities: number[] = [];
+  const lengths: number[] = [];
+  for (let i = 0; i < pulses; i++) {
+    steps.push([PULSE_HIGH]);
+    times.push(i * beat);
+    velocities.push(i === 0 ? 0.35 : 0.22);
+    lengths.push(0.08);
+  }
+  const bar = pulses * beat;
+  for (let pass = 0; pass < 2; pass++) {
+    let at = bar * (1 + pass);
+    for (const e of r.events) {
+      if (!e.rest) {
+        steps.push([RHYTHM_NOTE]);
+        times.push(at);
+        velocities.push(0.6);
+        lengths.push(Math.max(0.1, e.length * sixteenth(meter) * 0.85));
+      }
+      at += e.length * sixteenth(meter);
+    }
+  }
+  return { steps, pace: beat, times, velocities, lengths };
+}
+
+/** Three bars of a meter with its accents: a low chord on each downbeat, a middle note on the other beats, soft notes between. */
+function meterSound(meter: string): Sound {
+  const m = METERS[meter];
+  const pulses = m.compound ? m.beats / 3 : m.beats;
+  const split = m.compound ? 3 : 2;
+  const tick = 60 / 100 / split;
+  const steps: Note[][] = [];
+  const times: number[] = [];
+  const velocities: number[] = [];
+  const low: Note[] = [
+    { letter: 0, acc: 0, octave: 3 },
+    { letter: 4, acc: 0, octave: 3 },
+    { letter: 2, acc: 0, octave: 4 },
+  ];
+  const mid: Note = { letter: 4, acc: 0, octave: 4 };
+  const high: Note = { letter: 0, acc: 0, octave: 5 };
+  let t = 0;
+  for (let bar = 0; bar < 3; bar++)
+    for (let p = 0; p < pulses; p++)
+      for (let k = 0; k < split; k++) {
+        const down = p === 0 && k === 0;
+        steps.push(down ? low : k === 0 ? [mid] : [high]);
+        times.push(t);
+        velocities.push(down ? 0.75 : k === 0 ? 0.42 : 0.2);
+        t += tick;
+      }
+  return { steps, pace: tick, times, velocities, lengths: steps.map(() => tick * 1.6) };
+}
+
+/** Beats a note value lasts in a meter: a simple meter's quarter is one, a compound meter's dotted quarter. */
+const VALUES = { simple: [["Eighth note", "½"], ["Quarter note", "1"], ["Dotted quarter note", "1½"], ["Half note", "2"], ["Dotted half note", "3"], ["Whole note", "4"]], compound: [["Eighth note", "⅓"], ["Quarter note", "⅔"], ["Dotted quarter note", "1"], ["Dotted half note", "2"], ["Dotted whole note", "4"]] } as const;
+const BEAT_COUNTS = { simple: ["½", "1", "1½", "2", "3", "4"], compound: ["⅓", "⅔", "1", "2", "3", "4"] };
+const beatValue = (x: string) => ({ "½": 0.5, "⅓": 1 / 3, "⅔": 2 / 3, "1½": 1.5 })[x] ?? Number(x);
+const KINDS = ["Simple duple", "Simple triple", "Simple quadruple", "Compound duple", "Compound triple", "Compound quadruple"];
+const kindOf = (meter: string) => {
+  const m = METERS[meter];
+  const pulses = m.compound ? m.beats / 3 : m.beats;
+  return `${m.compound ? "Compound" : "Simple"} ${pulses === 2 ? "duple" : pulses === 3 ? "triple" : "quadruple"}`;
+};
+
+function rhythmQuestion(s: TopicSettings, meter: string, rand: () => number): Question {
+  const m = METERS[meter];
+  if (s.mode === "hear" && s.played === "meter") {
+    const choices = s.items.map((id) => ({ id, label: id }));
+    const choiceSounds = Object.fromEntries(choices.map((c) => [c.id, meterSound(c.id)]));
+    // With one meter on, there'd be nothing to tell apart: offer the usual four.
+    const offered = choices.length >= 2 ? choices : ["2/4", "3/4", "4/4", "6/8"].map((id) => ({ id, label: id }));
+    return { kind: "hear", staff: null, after: null, sound: meterSound(meter), choiceSounds, choices: offered, answer: meter, item: meter, reveal: `${meter}, ${kindOf(meter).toLowerCase()}` };
+  }
+  if (s.mode === "hear") {
+    const cells = rhythmCells(meter, rand);
+    const right = rhythmOf(meter, cells);
+    // The wrong ones: the same bar with one beat changed.
+    const seen = new Set([rhythmKey(right)]);
+    const wrong: Rhythm[] = [];
+    const pool = m.compound ? COMPOUND_CELLS : SIMPLE_CELLS;
+    const beat = m.compound ? 6 : 4;
+    for (let tries = 0; wrong.length < 3 && tries < 80; tries++) {
+      const at = Math.floor(rand() * cells.length);
+      // A one-beat cell becomes another; a two-beat cell, two one-beat ones.
+      const long = cells[at].reduce((a, e) => a + e.length, 0) > beat;
+      const alt = [...cells.slice(0, at), ...(long ? [choose(pool, rand), choose(pool, rand)] : [choose(pool, rand)]), ...cells.slice(at + 1)];
+      if (alt[0][0].rest) continue;
+      const r = rhythmOf(meter, alt);
+      if (seen.has(rhythmKey(r))) continue;
+      seen.add(rhythmKey(r));
+      wrong.push(r);
+    }
+    const staff = (r: Rhythm): StaffSpec => ({ notes: [], together: false, clef: "treble", fifths: 0, rhythm: r });
+    const options = shuffled([right, ...wrong], rand).map((r) => ({ id: rhythmKey(r), label: rhythmKey(r), staff: staff(r) }));
+    const choiceSounds = Object.fromEntries([right, ...wrong].map((r) => [rhythmKey(r), rhythmSound(meter, r)]));
+    return { kind: "hear", staff: null, after: staff(right), sound: rhythmSound(meter, right), choiceSounds, choices: options, answer: rhythmKey(right), item: meter, reveal: meter };
+  }
+  const shown: StaffSpec = { notes: [], together: false, clef: "treble", fifths: 0, rhythm: rhythmOf(meter, rhythmCells(meter, rand)) };
+  if (s.read === "kind") {
+    const choices = KINDS.map((k) => ({ id: k, label: k }));
+    return { kind: "name", staff: shown, after: shown, sound: rhythmSound(meter, shown.rhythm!), choices, answer: kindOf(meter), item: meter, reveal: `${meter}: ${kindOf(meter).toLowerCase()}` };
+  }
+  const type = m.compound ? "compound" : "simple";
+  // Only values that fit in the bar: no whole note in 2/4.
+  const fits = VALUES[type].filter(([, b]) => beatValue(b) <= (m.compound ? m.beats / 3 : m.beats));
+  const [value, beats] = choose(fits, rand);
+  const others = shuffled(
+    BEAT_COUNTS[type].filter((b) => b !== beats),
+    rand,
+  ).slice(0, 3);
+  const choices = [beats, ...others].sort((a, b) => beatValue(a) - beatValue(b)).map((b) => ({ id: b, label: b === "1" ? "1 beat" : `${b} beats` }));
+  return { kind: "spell", prompt: `${value} in ${meter}`, staff: null, after: null, sound: null, choices, answer: beats, item: meter, reveal: `${value.toLowerCase()} in ${meter}: ${beats === "1" ? "1 beat" : `${beats} beats`}` };
+}
+
+// Progressions
+
+/** A chord's notes moved by octaves (and turned) to sit nearest the chord before it, the way a hand moves on the keys. */
+function voiceNear(chord: Note[], before: Note[] | null): Note[] {
+  const center = before ? before.reduce((a, n) => a + midiOf(n), 0) / before.length : 64;
+  const options: Note[][] = [];
+  for (let k = 0; k < chord.length; k++)
+    for (const shift of [-2, -1, 0, 1]) {
+      const v = invert(chord, k).map((n) => ({ ...n, octave: n.octave + shift }));
+      options.push(v);
+    }
+  const cost = (v: Note[]) => Math.abs(v.reduce((a, n) => a + midiOf(n), 0) / v.length - center) + (Math.max(...v.map(midiOf)) > 76 ? 99 : 0) + (Math.min(...v.map(midiOf)) < 55 ? 99 : 0);
+  return options.reduce((best, v) => (cost(v) < cost(best) ? v : best));
+}
+
+function progressionSound(key: Key, id: string): Sound {
+  const p = PROGRESSIONS.find((x) => x.id === id)!;
+  const k = p.minor === key.minor ? key : placed(keyFor(key.fifths, p.minor), 55);
+  const degrees = keyDegrees(k);
+  let before: Note[] | null = null;
+  const steps = p.chords.map(([d, q]) => {
+    const quality = [...TRIADS, ...SEVENTHS].find((x) => x.id === q)!;
+    const upper = voiceNear(chordNotes(degrees[d], quality), before);
+    before = upper;
+    const bass = { ...degrees[d], octave: 2 };
+    while (midiOf(bass) < 40) bass.octave++;
+    return [bass, ...upper];
+  });
+  return { steps, pace: 1 };
+}
+
+function progressionQuestion(s: TopicSettings, itemId: string, rand: () => number): Question {
+  const p = PROGRESSIONS.find((x) => x.id === itemId)!;
+  const key = placed(keyFor(Math.floor(rand() * 9) - 4, p.minor), 55);
+  const choices = PROGRESSIONS.filter((x) => s.items.includes(x.id)).map((x) => ({ id: x.id, label: x.name }));
+  const reveal = `${p.name}: ${p.numerals.join(" ")}`;
+  if (s.mode === "hear") {
+    const choiceSounds = Object.fromEntries(choices.map((c) => [c.id, progressionSound(key, c.id)]));
+    return { kind: "hear", staff: null, after: null, sound: progressionSound(key, itemId), choiceSounds, choices, answer: itemId, item: itemId, reveal: `${reveal} in ${keyText(key)}` };
+  }
+  return { kind: "spell", prompt: p.numerals.join("  "), staff: null, after: null, sound: progressionSound(key, itemId), choices, answer: itemId, item: itemId, reveal };
+}
+
+// Melodic dictation
+
+/** The degrees a melody may leap between: the tonic chord's (1 3 5) or the dominant's (5 7 2), as scale steps from the tonic. */
+const LEAPS: Record<string, number[]> = { triad: [0, 2, 4], dominant: [4, 6, 1] };
+const mod7 = (p: number) => ((p % 7) + 7) % 7;
+
+/** A melody as scale steps from the tonic (−3 the 5th below to 7 the octave): mostly steps, leaps between the chord's notes, ending on the tonic. */
+export function melodySteps(kind: string, length: number, rand: () => number): number[] {
+  const leapSet = LEAPS[kind];
+  for (let attempt = 0; attempt < 200; attempt++) {
+    const out = [choose([0, 2, 4, -3], rand)];
+    let leaped = false;
+    while (out.length < length - 1) {
+      const at = out[out.length - 1];
+      const moves = [-1, 1];
+      if (leapSet && leapSet.includes(mod7(at))) for (let d = -4; d <= 4; d++) if (Math.abs(d) >= 2 && leapSet.includes(mod7(at + d))) moves.push(d, d);
+      const next = at + choose(moves, rand);
+      if (next < -3 || next > 7) continue;
+      if (Math.abs(next - at) >= 2) leaped = true;
+      out.push(next);
+    }
+    const last = out[out.length - 1];
+    const tonic = Math.abs(last) <= Math.abs(last - 7) ? 0 : 7;
+    const gap = Math.abs(tonic - last);
+    if (gap === 0 || gap > (leapSet?.includes(mod7(last)) ? 4 : 1)) continue;
+    if (leapSet && !leaped && gap < 2) continue;
+    return [...out, tonic];
+  }
+  return Array.from({ length }, (_, i) => (i < length - 1 ? Math.min(i, 4) : 0));
+}
+
+function dictationQuestion(s: TopicSettings, itemId: string, rand: () => number): Question {
+  const length = Number(s.variant) || 4;
+  const key = placed(keyFor(Math.floor(rand() * 9) - 4, minorOf(s, rand)), 60);
+  const degrees = keyDegrees(key);
+  const noteAt = (p: number) => ({ ...degrees[mod7(p)], octave: degrees[mod7(p)].octave + Math.floor(p / 7) });
+  const steps = melodySteps(itemId, length, rand);
+  const melody = steps.map(noteAt);
+  const cue =
+    s.played === "scale"
+      ? { steps: [0, 1, 2, 3, 4, 3, 2, 1, 0].map((i) => [degrees[i]]), pace: 0.3 }
+      : { steps: cadence(key), pace: 0.8 };
+  const rests = Math.max(1, Math.round(1 / cue.pace));
+  const cueTimes = cue.steps.map((_, i) => i * cue.pace);
+  const start = (cue.steps.length + rests) * cue.pace;
+  const sound: Sound = {
+    steps: [...cue.steps, ...melody.map((n) => [n])],
+    pace: cue.pace,
+    times: [...cueTimes, ...melody.map((_, i) => start + i * 0.6)],
+    lengths: [...cue.steps.map(() => cue.pace * 1.15), ...melody.map((_, i) => (i === melody.length - 1 ? 1.4 : 0.65))],
+  };
+  const choices = DEGREES.map((x) => ({ id: x.id, label: x.name }));
+  const answer = steps.map((p) => `d${mod7(p) + 1}`).join(" ");
+  return {
+    kind: "hear",
+    staff: null,
+    after: staffOf(melody, false, "treble", key.fifths),
+    sound,
+    choices,
+    answer,
+    item: itemId,
+    reveal: `${steps.map((p) => mod7(p) + 1).join(" ")} in ${keyText(key)}`,
+    entry: length,
+  };
 }

@@ -54,10 +54,11 @@ export async function playSound(sound: Sound): Promise<void> {
   const start = Tone.now() + 0.08;
   const last = sound.steps.length - 1;
   sound.steps.forEach((notes, i) => {
-    const length = i === last ? RING : sound.pace * 1.15;
+    const length = sound.lengths?.[i] ?? (i === last ? RING : sound.pace * 1.15);
     // A chord a little softer per note than a single one, so both sound at about one level.
-    const velocity = notes.length > 1 ? 0.55 : 0.6;
-    for (const n of notes) p.sampler.triggerAttackRelease(midiOf(n), length, start + i * sound.pace, velocity);
+    const velocity = sound.velocities?.[i] ?? (notes.length > 1 ? 0.55 : 0.6);
+    const at = start + (sound.times?.[i] ?? i * sound.pace);
+    for (const n of notes) p.sampler.triggerAttackRelease(midiOf(n), length, at, velocity);
   });
 }
 

@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import type { Chart } from "../chart/types";
 import { allCharts } from "../charts/imported";
 import { forgetTune, lastPractised, readProgress, readTopicProgress, topicTotals } from "../learn/progress";
-import { TOPICS } from "../learn/topics";
+import { TOPIC_LIST } from "../learn/topicList";
 import { progressWords, weakSpots } from "../learn/summary";
 import { styleNames } from "./format";
 import { href } from "../route";
@@ -62,7 +62,7 @@ export function LearnHub() {
           <h2 id="topics-title">Topics</h2>
         </div>
         <ul className="tunes">
-          {TOPICS.map((t) => {
+          {TOPIC_LIST.map((t) => {
             const { right, tries } = topicTotals(topicProgress, t.id);
             const record = topicProgress[t.id];
             return (

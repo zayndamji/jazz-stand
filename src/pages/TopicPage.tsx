@@ -5,7 +5,7 @@ import { SectionNav, TopRow } from "../components/SectionNav";
 import { MUTE_KEY, playSound, preloadPiano, stopNotes } from "../learn/ear";
 import { readTopicProgress, recordTopicAnswer, topicTotals } from "../learn/progress";
 import { Staff } from "../learn/Staff";
-import { makeQuestion, minItemsOf, parseSettings, type ClefChoice, type KeyChoice, type Mode, type Option, type Question, type Sound, type TopicDef, type TopicSettings } from "../learn/topics";
+import { makeQuestion, minItemsOf, parseSettings, topicById, type ClefChoice, type KeyChoice, type Mode, type Option, type Question, type Sound, type TopicSettings } from "../learn/topics";
 import { href } from "../route";
 import { readStored, store } from "./storage";
 import "../learn/learn.css";
@@ -43,11 +43,14 @@ const ownKey = (t: EventTarget | null) => t instanceof HTMLElement && !!t.closes
  * staff or asks one in words; either way the answers are buttons, and every answer goes into the topic's record. Each
  * topic declares which of these settings it has (`TopicDef`).
  */
-export function TopicPage({ topic }: { topic: TopicDef }) {
+export function TopicPage({ id }: { id: string }) {
+  const topic = topicById(id)!;
   const [settings, setSettingsState] = useState<TopicSettings>(() => parseSettings(topic, readStored(settingsKey(topic.id))));
   const [phase, setPhase] = useState<Phase>("idle");
   const [question, setQuestion] = useState<Question | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
+  /** A dictation's notes entered so far. */
+  const [entered, setEntered] = useState<string[]>([]);
   const [score, setScore] = useState({ right: 0, tries: 0 });
   const [progress, setProgress] = useState(() => readTopicProgress());
   const [muted, setMuted] = useState(() => readStored(MUTE_KEY) === "1");
@@ -87,9 +90,19 @@ export function TopicPage({ topic }: { topic: TopicDef }) {
     const q = makeQuestion(topic, settings, Math.random, context);
     setQuestion(q);
     setPicked(null);
+    setEntered([]);
     setPhase("asking");
     if (q.kind === "hear") play(q.sound);
   };
+  /** A choice clicked or keyed: the answer, or in a dictation the next note, answered once all are in. */
+  const choose = (id: string) => {
+    if (!question || phase !== "asking") return;
+    if (!question.entry) return answer(id);
+    const next = [...entered, id];
+    setEntered(next);
+    if (next.length === question.entry) answer(next.join(" "));
+  };
+  const undo = () => phase === "asking" && setEntered((e) => e.slice(0, -1));
   const answer = (id: string) => {
     if (!question || phase !== "asking") return;
     const right = id === question.answer;
@@ -111,7 +124,12 @@ export function TopicPage({ topic }: { topic: TopicDef }) {
     }
     if (/^[1-9]$/.test(e.key) && phase === "asking" && question) {
       const c = question.choices[Number(e.key) - 1];
-      if (c) answer(c.id);
+      if (c) choose(c.id);
+      return;
+    }
+    if (e.key === "Backspace" && question?.entry && !ownKey(e.target)) {
+      e.preventDefault();
+      undo();
       return;
     }
     if (ownKey(e.target)) return;
@@ -130,8 +148,12 @@ export function TopicPage({ topic }: { topic: TopicDef }) {
   const q = question;
   const answered = phase === "answered" && q;
   const rightLabel = q?.choices.find((c) => c.id === q.answer)?.label ?? "";
-  const said = q && (q.kind === "spell" || q.reveal.startsWith(rightLabel) ? q.reveal : `${rightLabel} · ${q.reveal}`);
-  const result = answered ? `${picked === q.answer ? "Right" : "Not quite"}: ${said}` : "";
+  const said = q && (q.kind === "spell" || q.entry || q.choices.some((c) => c.staff) || q.reveal.startsWith(rightLabel) ? q.reveal : `${rightLabel} · ${q.reveal}`);
+  // A dictation counts the notes that are right.
+  const notesRight = answered && q.entry ? q.answer.split(" ").filter((id, i) => picked?.split(" ")[i] === id).length : 0;
+  const verdict = answered ? (picked === q.answer ? "Right" : q.entry ? `${notesRight} of ${q.entry} notes` : "Not quite") : "";
+  const result = answered ? `${verdict}: ${said}` : "";
+  const labelOf = (id: string) => q?.choices.find((c) => c.id === id)?.label ?? id;
   const all = topicTotals(progress, topic.id, settings.mode);
   const bare = settings.mode === "read" && !!topic.bare?.includes(settings.read);
   const options = (label: string, value: string, opts: readonly Option[], set: (v: string) => void) => (
@@ -199,13 +221,26 @@ export function TopicPage({ topic }: { topic: TopicDef }) {
         <section className="topic-question" aria-label="Question">
           {q?.prompt && <p className="drill-prompt topic-prompt">{q.prompt}</p>}
           {topStaff && <Staff spec={topStaff} />}
-          {q && (
-            <div className="drill-choices topic-choices" role="group" aria-label="Answer">
-              {q.choices.map((c, i) => {
-                const state = answered ? (c.id === q.answer ? "right" : c.id === picked ? "wrong" : "") : "";
+          {q?.entry && (
+            <p className="topic-entry" aria-live="polite" aria-label={`${entered.length} of ${q.entry} notes`}>
+              {Array.from({ length: q.entry }, (_, i) => {
+                const id = (answered ? picked!.split(" ") : entered)[i];
+                const state = answered ? (id === q.answer.split(" ")[i] ? "right" : "wrong") : "";
                 return (
-                  <button key={c.id} type="button" className={state || undefined} disabled={!!answered} aria-keyshortcuts={i < 9 ? String(i + 1) : undefined} onClick={() => answer(c.id)}>
-                    <span className="topic-answer">{c.label}</span>
+                  <span key={i} className={`topic-slot${state ? ` ${state}` : ""}`}>
+                    {id ? labelOf(id) : ""}
+                  </span>
+                );
+              })}
+            </p>
+          )}
+          {q && (
+            <div className={`drill-choices topic-choices${q.choices.some((c) => c.staff) ? " staffs" : ""}`} role="group" aria-label="Answer">
+              {q.choices.map((c, i) => {
+                const state = answered && !q.entry ? (c.id === q.answer ? "right" : c.id === picked ? "wrong" : "") : "";
+                return (
+                  <button key={c.id} type="button" className={state || undefined} disabled={!!answered} aria-keyshortcuts={i < 9 ? String(i + 1) : undefined} aria-label={c.staff ? `Rhythm ${i + 1}` : undefined} onClick={() => choose(c.id)}>
+                    {c.staff ? <Staff spec={c.staff} small /> : <span className="topic-answer">{c.label}</span>}
                     {c.detail && <span className="topic-symbol">{c.detail}</span>}
                   </button>
                 );
@@ -223,6 +258,11 @@ export function TopicPage({ topic }: { topic: TopicDef }) {
             {q?.kind === "hear" && (
               <button type="button" onClick={() => play(q.sound)} aria-keyshortcuts="Space">
                 Hear again
+              </button>
+            )}
+            {q?.entry && phase === "asking" && (
+              <button type="button" onClick={undo} disabled={!entered.length} aria-keyshortcuts="Backspace">
+                Undo
               </button>
             )}
             {answered && q.kind !== "hear" && q.sound && (

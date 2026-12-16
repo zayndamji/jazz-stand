@@ -385,6 +385,44 @@
   text-decoration: line-through;
 }
 
+/* Rhythms to pick: each a small staff in its button. */
+.topic-choices.staffs button {
+  padding: 4px 8px;
+}
+
+.staff.small {
+  width: 220px;
+  min-height: 0;
+}
+
+/* A dictation's notes: a slot each, filled as they're entered, marked once checked. */
+.topic-entry {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+}
+
+.topic-slot {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 40px;
+  border-bottom: 2px solid var(--control-line);
+  font-size: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.topic-slot.right {
+  background: var(--now-bg);
+  border-bottom-color: var(--now-line);
+}
+
+.topic-slot.wrong {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
 .drill-actions .topic-mute {
   margin-left: auto;
 }

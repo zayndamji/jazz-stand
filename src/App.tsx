@@ -1,7 +1,7 @@
 import { Component, Suspense, lazy, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import type { Chart } from "./chart/types";
 import { findChart } from "./charts/imported";
-import { topicById } from "./learn/topics";
+import { topicName } from "./learn/topicList";
 import { SectionNav, TopRow } from "./components/SectionNav";
 import { LearnHub } from "./pages/LearnHub";
 import { Library } from "./pages/Library";
@@ -148,7 +148,7 @@ export default function App() {
   const address = useRoute();
   // A Learn topic (/learn/topic/intervals) before a tune's learn page, so "topic" isn't read as a tune.
   const topicId = /^\/learn\/topic\/([^/?#]+)/.exec(address)?.[1];
-  const topic = topicId ? topicById(topicId) : undefined;
+  const topic = topicId && topicName(topicId) ? { id: topicId, name: topicName(topicId)! } : undefined;
   const id = topicId ? undefined : /^\/(?:tune|solo|learn)\/([^/?#]+)/.exec(address)?.[1];
   const learning = /^\/learn\//.test(address);
   const hub = /^\/learn\/?(?:[?#]|$)/.test(address);
@@ -171,7 +171,7 @@ export default function App() {
   ) : topic ? (
     <LoadError key={topic.id}>
       <Suspense fallback={<TopicLoading title={topic.name} />}>
-        <TopicPage key={topic.id} topic={topic} />
+        <TopicPage key={topic.id} id={topic.id} />
       </Suspense>
     </LoadError>
   ) : hub || topicId ? (
