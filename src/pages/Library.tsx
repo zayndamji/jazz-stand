@@ -274,7 +274,8 @@ export function Library({ missing, section = "tracks" }: { /** A tune id in the 
         </nav>
       )}
 
-      <div className="lists" ref={lists} onKeyDown={listKeys}>
+      {/* The last column holds "Chords only" and an imported tune's Remove; with neither on the page it goes, so the tempo meets the right edge. */}
+      <div className={anyHead || groups[2].shown.length > 0 ? "lists" : "lists no-note"} ref={lists} onKeyDown={listKeys}>
         {groups.map((g) => {
           const yours = g.key === "yours";
           // A list with nothing to show stays out of the way; Your tunes stays to hold Import unless a search hides it.

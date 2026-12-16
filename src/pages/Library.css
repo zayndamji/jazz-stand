@@ -173,6 +173,14 @@
   text-decoration: none;
 }
 
+.lists.no-note .tunes a {
+  grid-template-columns: minmax(0, 1fr) 10em 3.5em 5.5em;
+}
+
+.lists.no-note .tune-note {
+  display: none;
+}
+
 .tunes a:hover {
   background: color-mix(in srgb, var(--ink) 4%, transparent);
 }
