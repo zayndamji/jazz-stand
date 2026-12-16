@@ -157,7 +157,47 @@ export interface BossaMomentOptions {
   /** C: a two-bar guitar figure kept through each section, and the figures for its last two bars. */
   guitarC?: GuitarFigure[];
   guitarTurn?: GuitarFigure[];
+  /** The jazz bossa band for a chart without a guitar (Henderson's Blue Bossa, 1963): B as the record, C steady. */
+  jazz?: Method;
 }
+
+/**
+ * Butch Warren's bars on Blue Bossa (1963), as eighth slots (0 = beat 1 ... 7 = the and of 4) with how common each is:
+ * busier than the Brazilian bass, about 3.7 notes a bar, the and of 4 tied over the barline so the next bar starts on
+ * the and of 2 in about half the bars. A bar without beat 1 follows only a bar ending on the and of 4.
+ */
+const WARREN_BARS: { weight: number; value: number[] }[] = [
+  { weight: 52, value: [3, 4, 6] },
+  { weight: 37, value: [0, 2, 3, 4, 5, 7] },
+  { weight: 16, value: [0, 2, 3, 4, 7] },
+  { weight: 18, value: [3, 6] },
+  { weight: 11, value: [0, 5, 6, 7] },
+  { weight: 9, value: [0, 5, 6] },
+  { weight: 5, value: [0, 2, 3, 4] },
+  { weight: 5, value: [0, 4, 7] },
+];
+/** C: one of these two-bar figures kept through a section (each first bar ends on the and of 4, tied into the second). */
+const WARREN_PAIRS: { weight: number; value: [number[], number[]] }[] = [
+  { weight: 1, value: [[0, 2, 3, 4, 7], [3, 4, 6]] },
+  { weight: 0.7, value: [[0, 2, 3, 4, 5, 7], [3, 4, 6]] },
+  { weight: 0.5, value: [[0, 5, 6, 7], [3, 4, 6]] },
+];
+/**
+ * McCoy Tyner's comping on Blue Bossa, eighth slots per bar with weights: about 2.4 hits a bar, beat 1 in about half
+ * the bars, then the and of 2, beat 4 and the and of 1; some bars left empty; almost never the same rhythm twice running.
+ */
+const TYNER_BARS: { weight: number; value: number[] }[] = [
+  { weight: 16, value: [3, 6] }, { weight: 9, value: [0] }, { weight: 5, value: [6] }, { weight: 8, value: [] },
+  { weight: 7, value: [1, 4, 6] }, { weight: 4, value: [0, 5] }, { weight: 3, value: [0, 3, 7] }, { weight: 3, value: [0, 3, 6, 7] },
+  { weight: 2, value: [1] }, { weight: 3, value: [0, 6] }, { weight: 3, value: [3, 5] }, { weight: 2, value: [1, 2, 4, 6] },
+  { weight: 3, value: [1, 3, 4, 6] }, { weight: 5, value: [0, 2, 7] }, { weight: 3, value: [0, 2, 4, 6] }, { weight: 3, value: [0, 3, 5] },
+];
+/** C: a two-bar comping figure kept through a section, beat 1 and the and of 2 in it. */
+const TYNER_PAIRS: { weight: number; value: [number[], number[]] }[] = [
+  { weight: 1, value: [[0, 3, 6], [1, 4]] },
+  { weight: 0.8, value: [[0, 3], [3, 6]] },
+  { weight: 0.6, value: [[0, 5], [3, 6]] },
+];
 
 /** The bass's pickups (the and of 2, the and of 4) for the record-based methods. */
 const RECORD_BASS: { weight: number; value: [boolean, boolean] }[] = [
@@ -203,6 +243,28 @@ export function bossaMoment(o: BossaMomentOptions) {
     const homeBook = new GrooveBook<GuitarFigure>(kit.random, 0.6);
     const homeFigure = (chorus: number, label: string) => homeBook.grooveFor(chorus, label, (avoid) => weighted(o.guitarC!.map((f) => ({ weight: f.weight, value: f })), kit.random, avoid));
     const bassBook = new GrooveBook<[boolean, boolean]>(kit.random, 0.6);
+    // The jazz band (no guitar): each bar's bass figure, worked out a bar ahead so the and of 4 knows whether it ties over.
+    const jazz = (o.jazz ?? "A") !== "A" && !straight && !withGuitar;
+    const jazzSteady = o.jazz === "C";
+    const warrenBook = new GrooveBook<[number[], number[]]>(kit.random, 0.6);
+    const tynerBook = new GrooveBook<[number[], number[]]>(kit.random, 0.6);
+    const warren: number[][] = [];
+    const warrenAt = (k: number): number[] => {
+      while (warren.length <= k) {
+        const j = warren.length;
+        const b = music[j];
+        const tied = !!warren[j - 1]?.includes(7);
+        let fig: number[];
+        if (!b || b.ref?.part !== "form") fig = [0, 4];
+        else if (jazzSteady) fig = warrenBook.grooveFor(b.chorus, b.label, (avoid) => weighted(WARREN_PAIRS, kit.random, avoid))[(b.ref.bar ?? j) % 2];
+        else fig = weighted(WARREN_BARS.filter((f) => tied || f.value.includes(0)), kit.random);
+        if (!tied && !fig.includes(0)) fig = [0, ...fig];
+        // The bar before the ending or a non-form bar strikes the next downbeat fresh.
+        if (music[j + 1]?.ref?.part !== "form") fig = fig.filter((x) => x !== 7);
+        warren.push(fig);
+      }
+      return warren[k];
+    };
     return (bar: TimelineBar, i: number): Moment => {
       const { random } = kit;
       const cycle = i % 2;
@@ -268,7 +330,19 @@ export function bossaMoment(o: BossaMomentOptions) {
         if (plan.role === "head" && bar.chorus <= 1) bassLevel *= 10 ** ((-3 + 3 * place.frac) / 20);
         if (together) bassLevel *= 10 ** ((0.25 * soloDb(place) + 0.4 * breath(run.seed, i, inPhrase)) / 20);
       }
+      let jazzBass: number[] | null = null;
+      let jazzNext: number[] | null = null;
+      let jazzPiano: number[] | null = null;
+      if (jazz && !intro) {
+        jazzBass = warrenAt(i);
+        jazzNext = warrenAt(i + 1);
+        if (bar.ref?.part === "form")
+          jazzPiano = jazzSteady
+            ? tynerBook.grooveFor(bar.chorus, bar.label, (avoid) => weighted(TYNER_PAIRS, random, avoid))[(bar.ref.bar ?? i) % 2]
+            : weighted(TYNER_BARS, random);
+      }
       return {
+        jazzBass, jazzNext, jazzPiano,
         bar, i, t: bar.startBeat, next: music[i + 1], prev: music[i - 1], lift, plan, inPhrase, phraseEnd, shout, solo, sw: 0.5,
         cycle, figure, guitarFigure, hatFigure, layOut, shift, pianoGain, guitarGain, bassGain: bassLevel, bassFigure, recordBass, guitarCenter, place: places[i],
         range: shifted(PIANO_RANGE, shift), barBass: [] as NoteEvent[], bassMains: [null, null] as (NoteEvent | null)[],
@@ -302,6 +376,33 @@ export function bossaBass(): Part {
       const intro = bar.ref?.part === "intro";
       const mains = line[i];
       const nextMains = next ? line[i + 1] : [null, null];
+      const jazzBass = m.jazzBass as number[] | null;
+      if (jazzBass && mains[0] !== null) {
+        // Warren's bar: beat 1 and 3 the line's notes, beat 2 the root again, the and of 2 a half step into 3 (or 3's
+        // note early, tied), the and of 3 its note again, beat 4 a half step into the next bar (or 3's note before the
+        // and of 4), the and of 4 the next bar's note early, held over the barline when the next bar skips beat 1.
+        const root = mains[0];
+        const third = mains[1] ?? root;
+        const nextRoot = nextMains[0] ?? root;
+        const nextSkips1 = !((m.jazzNext as number[] | null) ?? [0]).includes(0);
+        const fits = (n: number) => n >= BASS_LOW && n <= BASS_HIGH;
+        const toward = (target: number, from: number) => (target === from || !fits(target + (target > from ? -1 : 1)) ? target : target + (target > from ? -1 : 1));
+        jazzBass.forEach((slot, k) => {
+          const after = jazzBass[k + 1];
+          const note =
+            slot === 0 ? root : slot === 2 ? root : slot === 3 ? (jazzBass.includes(4) ? toward(third, root) : third) : slot === 4 || slot === 5 ? third
+            : slot === 6 ? (jazzBass.includes(7) ? third : toward(nextRoot, third)) : slot === 7 ? nextRoot : root;
+          const long = (slot === 7 && nextSkips1) || (slot === 3 && !jazzBass.includes(4));
+          const gap = ((after ?? 8) - slot) / 2;
+          const duration = slot === 7 ? (nextSkips1 ? 1.4 : 0.45) : long ? Math.min(1.4, gap + 0.4) : Math.max(0.3, Math.min(1.85, gap - 0.05));
+          const strong = slot === 0 || slot === 4 || long;
+          const event: NoteEvent = { track: "bass", time: t + slot / 2 + clock.at("bass"), duration, velocity: human((strong ? 0.85 : 0.68) * (0.94 + 0.06 * lift) * bassGain, 0.1), notes: [note] };
+          play(event);
+          if (slot === 0) bassMains[0] = event;
+          if (slot === 4) bassMains[1] = event;
+        });
+        return;
+      }
       const pickups = [mains[1], nextMains[0] ?? mains[0]];
       for (let half = 0; half < 2; half++) {
         const main = mains[half];
@@ -508,7 +609,9 @@ export function bossaPiano(o: BossaPianoOptions): Part {
             : book.grooveFor(bar.chorus, bar.label, (avoid) => weighted(o.grooves.map((f) => ({ weight: forDensity(f, plan.density * (sparse ? 0.75 : 1)), value: f })), random, avoid));
       const settled = straight || jobim || plan.role === "head" || plan.role === "outhead" || plan.role === "intro";
       const chances = straight ? { first: 0, middle: 0, last: 0 } : settled ? { first: 0.04, middle: 0.12, last: 0.3 } : { first: 0.08, middle: 0.22, last: 0.4 };
-      const hits = layOut ? [] : inBeats(grooveBar(groove, inPhrase, random, chances, { adds: o.adds, busier: plan.density * (sparse ? 0.85 : 1.1), length: 0.6, velocity: 0.42, last: 6 }));
+      const jazzPiano = m.jazzPiano as number[] | null;
+      // Tyner (the jazz band without a guitar): his bar's rhythm, short chords.
+      const hits: Hit[] = jazzPiano ? jazzPiano.map((slot): Hit => [slot / 2, 0.5, slot === 0 ? 0.46 : 0.42]) : layOut ? [] : inBeats(grooveBar(groove, inPhrase, random, chances, { adds: o.adds, busier: plan.density * (sparse ? 0.85 : 1.1), length: 0.6, velocity: 0.42, last: 6 }));
       if (!layOut) for (const c of bar.chords) if (c.attack && c.beat > 0 && !hits.some(([b]) => Math.abs(b - c.beat) < 0.6)) hits.push([c.beat, Math.min(c.length, 0.9), 0.42]);
       hits.sort((a, b) => a[0] - b[0]);
       const share = solo ? 0.82 : 0.9;
@@ -545,6 +648,8 @@ export interface BossaDrumsOptions {
   /** A shaker on every sixteenth, velocity per sixteenth of the bar (a samba's ganzá); none unless given. */
   shaker?: number[];
   method?: Method;
+  /** The jazz band without a guitar (Blue Bossa, 1963): the cymbal's 1 2 &2 3 4 &4, the out-head kept up. */
+  jazz?: Method;
 }
 
 /**
@@ -574,8 +679,11 @@ export function bossaDrums(o: BossaDrumsOptions): Part {
     const sparse = feel?.comp === "sparse";
     const study = (o.method ?? "A") !== "A" && !straight;
     const together = o.method === "C";
+    const jazz = (o.jazz ?? "A") !== "A" && !straight && !(!feel?.band || feel.band.includes("guitar"));
     return (m) => {
       const { bar, t, next, prev, i, lift, solo, plan, shout, phraseEnd, inPhrase } = m;
+      // The out-head as strong as the solos (both records' loudest part).
+      if (jazz && plan.role === "outhead") kit.drumLevel = Math.max(kit.drumLevel, 1.05);
       const head = plan.role === "head" || plan.role === "outhead" || plan.role === "intro";
       if (study && bar.ref?.part !== "ending" && !bar.tonic) kit.drumLevel = 10 ** (bossaDrumDb(m.place as SoloPlace, plan.role, bar.chorus, together, seed, i, inPhrase) / 20);
       const cycle = m.cycle as number;
@@ -589,15 +697,20 @@ export function bossaDrums(o: BossaDrumsOptions): Part {
       const ride = !straight && ((bar.contrast && bar.chorus >= 2) || plan.role === "peak");
       // C: plain eighths, the figure changing only at a phrase's end, as the record's hats barely change in a section.
       const plain = together && study && !phraseEnd;
-      const hats = ride ? o.hat : plain ? o.hat : o.hats[hatFigure].bars[cycle];
+      // Jazz: La Roca's cymbal, 1 2 &2 3 4 &4, the and of 1 in about 40% of bars and the and of 3 in 60% (B), or left
+      // out except at a phrase's end (C).
+      const cymbal = jazz
+        ? o.hat.map((v, e) => (e === 1 ? (o.jazz === "C" ? (phraseEnd ? v : 0) : random() < 0.4 ? v : 0) : e === 5 ? (o.jazz === "C" ? (phraseEnd ? v : 0) : random() < 0.6 ? v : 0) : v))
+        : null;
+      const hats = cymbal ?? (ride ? o.hat : plain ? o.hat : o.hats[hatFigure].bars[cycle]);
       const hatLevel = (plan.role === "head" && !(study && bar.chorus > 1)) || (plan.role === "outhead" && !study) || plan.role === "intro" ? 0.94 : 1;
       for (let e = 0; e < hatEnd; e++) if (hats[e] > 0) drum(t + e * 0.5, ride ? "ride" : "hat", (hats[e] + (e % 2 ? o.ands : 0)) * lift * hatLevel * (ride ? 0.85 : 1), 0.22);
       // The heads on brushes (B, C): soft eighths on the snare under the hats, as on the vocal choruses.
       // The out-head is the record's loudest part, eighths on the snare well up.
       const brushUp = plan.role === "outhead" ? 1.6 : 1;
       if (study && head && !ride) for (let e = 0; e < hatEnd; e++) drum(t + e * 0.5, "brushTap", (e % 2 ? 0.17 : 0.22) * brushUp * lift, 0.18);
-      if (!ride && !plain) for (const [beat, velocity] of o.hats[hatFigure].extra?.[cycle] ?? []) if (beat < hatEnd / 2) drum(t + beat, "hat", velocity * lift * hatLevel, 0.1);
-      for (let move = 0; move < 2 && !ride && !straight && !plain && hatEnd === 8 && random() < (move ? 0.25 : solo ? 0.55 : 0.42); move++) {
+      if (!ride && !plain && !jazz) for (const [beat, velocity] of o.hats[hatFigure].extra?.[cycle] ?? []) if (beat < hatEnd / 2) drum(t + beat, "hat", velocity * lift * hatLevel, 0.1);
+      for (let move = 0; move < 2 && !ride && !straight && !plain && !jazz && hatEnd === 8 && random() < (move ? 0.25 : solo ? 0.55 : 0.42); move++) {
         if (random() < 0.5) {
           const gone = weighted([{ weight: 1, value: 1 }, { weight: 1, value: 5 }, { weight: 0.6, value: 3 }, { weight: 0.4, value: 7 }], random);
           const k = events.findIndex((e) => e.drum === "hat" && Math.abs(e.time - (t + gone * 0.5)) < 0.12);
