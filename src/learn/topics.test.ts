@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { seededRandom } from "../styles/random";
-import { midiOf, noteText, spellingText } from "./theory";
+import { EXTENSIONS, chordNotes, midiOf, noteText, scaleById, scaleNotes, spellingText } from "./theory";
 import { TOPIC_LIST } from "./topicList";
-import { TOPICS, defaultSettings, makeQuestion, melodySteps, parseSettings, topicById, type TopicSettings } from "./topics";
+import { BLUES, PROGRESSIONS, TOPICS, defaultSettings, makeQuestion, melodySteps, parseSettings, specName, topicById, type TopicSettings } from "./topics";
 
 const intervals = topicById("intervals")!;
 const triads = topicById("triads")!;
@@ -293,5 +293,59 @@ describe("topic list", () => {
   it("names every topic, in the hub's order", () => {
     expect(TOPICS.map((t) => t.id)).toEqual(TOPIC_LIST.map((t) => t.id));
     expect(TOPICS.every((t) => t.name && t.items.length)).toBe(true);
+  });
+});
+
+describe("jazz topics", () => {
+  it("spells the jazz scales a letter at a time where they can, the blues scale's raised 4th as F sharp", () => {
+    const C = { letter: 0, acc: 0, octave: 4 };
+    const spell = (id: string) => spellingText(scaleNotes(C, scaleById(id)));
+    expect(spell("blues")).toBe("C E♭ F F♯ G B♭");
+    expect(spell("bebop")).toBe("C D E F G A B♭ B");
+    expect(spell("altered")).toBe("C D♭ D♯ E G♭ A♭ B♭");
+    expect(spell("wholeTone")).toBe("C D E F♯ G♯ A♯");
+    expect(spell("diminished")).toBe("C D♭ D♯ E F♯ G A B♭");
+    expect(spell("lydianDominant")).toBe("C D E F♯ G A B♭");
+  });
+
+  it("builds extended chords on their root", () => {
+    const C = { letter: 0, acc: 0, octave: 4 };
+    const by = (id: string) => spellingText(chordNotes(C, EXTENSIONS.find((q) => q.id === id)!));
+    expect(by("9")).toBe("C E G B♭ D");
+    expect(by("13")).toBe("C E B♭ D A");
+    expect(by("7alt")).toBe("C E B♭ D♯ A♭");
+    expect(by("7s11")).toBe("C E B♭ D F♯");
+    expect(by("69")).toBe("C E A D");
+  });
+
+  it("writes each blues as twelve bars, ending on V", () => {
+    for (const b of BLUES) {
+      expect(b.bars).toHaveLength(12);
+      expect(b.bars[11].at(-1)!.numeral).toBe("V7");
+    }
+  });
+
+  it("names a blues bar from its own form", () => {
+    const blues = topicById("blues")!;
+    const q = makeQuestion(blues, { ...defaultSettings(blues), mode: "read", read: "bar", items: ["basic", "jazz"] }, seededRandom(4));
+    expect(q.prompt).toMatch(/^Bar \d+ · (Basic|Jazz) blues in [A-G][♯♭]?$/);
+    expect(q.choices.filter((c) => c.id === q.answer)).toHaveLength(1);
+  });
+
+  it("puts the tritone sub's chord a half step over the tonic", () => {
+    const C = { letter: 0, acc: 0, octave: 4 };
+    const p = PROGRESSIONS.find((x) => x.id === "tritone")!;
+    expect(p.chords.map((c) => specName(C, c))).toEqual(["Dm7", "D♭7", "Cmaj7"]);
+    expect(PROGRESSIONS.find((x) => x.id === "coltrane")!.chords.map((c) => specName(C, c))).toEqual(["Cmaj7", "E♭7", "A♭maj7", "B7", "Emaj7", "G7", "Cmaj7"]);
+  });
+
+  it("transposes a degree to the same degree in the other key", () => {
+    const degrees = topicById("degrees")!;
+    for (let k = 0; k < 20; k++) {
+      const q = makeQuestion(degrees, { ...defaultSettings(degrees), mode: "read", read: "transpose", items: ["d1", "d5"] }, seededRandom(k));
+      const [from, to] = q.prompt!.split(" → ");
+      expect(from).not.toBe(to);
+      if (q.item === "d1") expect(q.answer).toBe(to.split(" ")[0]);
+    }
   });
 });

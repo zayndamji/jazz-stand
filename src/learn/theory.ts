@@ -80,6 +80,21 @@ export const TRIADS: Quality[] = [
   { id: "aug", name: "Augmented", symbol: "aug", tones: [T(2, 4), T(4, 8)] },
 ];
 
+/** Chords past the 7th: 9ths, 11ths and 13ths, and the dominant's alterations, voiced as a jazz chart means them (a 13 chord without its 5th and 11th). */
+export const EXTENSIONS: Quality[] = [
+  { id: "maj9", name: "Major 9th", symbol: "maj9", tones: [T(2, 4), T(4, 7), T(6, 11), T(8, 14)] },
+  { id: "9", name: "Dominant 9th", symbol: "9", tones: [T(2, 4), T(4, 7), T(6, 10), T(8, 14)] },
+  { id: "m9", name: "Minor 9th", symbol: "m9", tones: [T(2, 3), T(4, 7), T(6, 10), T(8, 14)] },
+  { id: "13", name: "Dominant 13th", symbol: "13", tones: [T(2, 4), T(6, 10), T(8, 14), T(12, 21)] },
+  { id: "m11", name: "Minor 11th", symbol: "m11", tones: [T(2, 3), T(6, 10), T(8, 14), T(10, 17)] },
+  { id: "69", name: "Six-nine", symbol: "6/9", tones: [T(2, 4), T(5, 9), T(8, 14)] },
+  { id: "7b9", name: "Flat 9", symbol: "7♭9", tones: [T(2, 4), T(4, 7), T(6, 10), T(8, 13)] },
+  { id: "7s9", name: "Sharp 9", symbol: "7♯9", tones: [T(2, 4), T(4, 7), T(6, 10), T(8, 15)] },
+  { id: "7s11", name: "Sharp 11", symbol: "7♯11", tones: [T(2, 4), T(6, 10), T(8, 14), T(10, 18)] },
+  { id: "7b13", name: "Flat 13", symbol: "7♭13", tones: [T(2, 4), T(6, 10), T(12, 20)] },
+  { id: "7alt", name: "Altered", symbol: "7alt", tones: [T(2, 4), T(6, 10), T(8, 15), T(12, 20)] },
+];
+
 export const SEVENTHS: Quality[] = [
   { id: "maj7", name: "Major 7th", symbol: "maj7", tones: [T(2, 4), T(4, 7), T(6, 11)] },
   { id: "7", name: "Dominant 7th", symbol: "7", tones: [T(2, 4), T(4, 7), T(6, 10)] },
@@ -125,9 +140,9 @@ export const staffPosition = (n: Note, clef: Clef) => n.letter + 7 * n.octave - 
 
 /**
  * A root for a question whose notes are `build(root)`: spelled with at most one sharp or flat each and, for a staff,
- * all between the ledger line under it and the one over it. Null if no root fits (it always does for these topics).
+ * all within `ledgers` ledger lines under and over it. Null if no root fits (it always does for these topics).
  */
-export function pickRoot(build: (root: Note) => Note[], rand: () => number, clef: Clef | null): Note | null {
+export function pickRoot(build: (root: Note) => Note[], rand: () => number, clef: Clef | null, ledgers = 1): Note | null {
   const octaves = clef === "bass" ? [2, 3] : [3, 4, 5];
   const roots = shuffled(
     ROOT_NAMES.flatMap(([letter, acc]) => octaves.map((octave) => ({ letter, acc, octave }))),
@@ -137,7 +152,7 @@ export function pickRoot(build: (root: Note) => Note[], rand: () => number, clef
     const notes = build(root);
     if (!plain(notes)) continue;
     if (clef) {
-      if (notes.some((n) => staffPosition(n, clef) < -2 || staffPosition(n, clef) > 10)) continue;
+      if (notes.some((n) => staffPosition(n, clef) < -2 * ledgers || staffPosition(n, clef) > 8 + 2 * ledgers)) continue;
     } else {
       // To hear: the lowest note between G2 and G4, the highest under C6.
       const low = Math.min(...notes.map(midiOf));
@@ -188,11 +203,13 @@ export function wrongNotes(right: Note, rand: () => number, count: number): Note
   return shuffled(out, rand);
 }
 
-/** A scale: half steps from its root to each of its seven degrees (degree i is i letters up). */
+/** A scale: half steps from its root to each note, and the letters up each is spelled on (degree i is i letters up unless `steps` says otherwise). */
 export interface ScaleDef {
   id: string;
   name: string;
   semis: number[];
+  /** Letters up from the root, for scales of more or fewer than seven notes: the blues scale's F♯ is a 4th raised, not a G♭. */
+  steps?: number[];
 }
 
 export const SCALE_DEFS: ScaleDef[] = [
@@ -205,13 +222,20 @@ export const SCALE_DEFS: ScaleDef[] = [
   { id: "lydian", name: "Lydian", semis: [0, 2, 4, 6, 7, 9, 11] },
   { id: "mixolydian", name: "Mixolydian", semis: [0, 2, 4, 5, 7, 9, 10] },
   { id: "locrian", name: "Locrian", semis: [0, 1, 3, 5, 6, 8, 10] },
+  // Jazz scales.
+  { id: "blues", name: "Blues", semis: [0, 3, 5, 6, 7, 10], steps: [0, 2, 3, 3, 4, 6] },
+  { id: "bebop", name: "Bebop dominant", semis: [0, 2, 4, 5, 7, 9, 10, 11], steps: [0, 1, 2, 3, 4, 5, 6, 6] },
+  { id: "lydianDominant", name: "Lydian dominant", semis: [0, 2, 4, 6, 7, 9, 10] },
+  { id: "altered", name: "Altered", semis: [0, 1, 3, 4, 6, 8, 10], steps: [0, 1, 1, 2, 4, 5, 6] },
+  { id: "wholeTone", name: "Whole tone", semis: [0, 2, 4, 6, 8, 10], steps: [0, 1, 2, 3, 4, 5] },
+  { id: "diminished", name: "Diminished", semis: [0, 1, 3, 4, 6, 7, 9, 10], steps: [0, 1, 1, 2, 3, 4, 5, 6] },
 ];
 export const scaleById = (id: string) => SCALE_DEFS.find((s) => s.id === id)!;
 
 /** A scale's seven notes from its root, spelled one letter each. */
-export const scaleNotes = (root: Note, s: Pick<ScaleDef, "semis">): Note[] => s.semis.map((semis, i) => moveBy(root, i, semis));
+export const scaleNotes = (root: Note, s: Pick<ScaleDef, "semis" | "steps">): Note[] => s.semis.map((semis, i) => moveBy(root, s.steps?.[i] ?? i, semis));
 /** The same with the octave on top, as it's played or written up. */
-export const scaleWithOctave = (root: Note, s: Pick<ScaleDef, "semis">): Note[] => [...scaleNotes(root, s), moveBy(root, 7, 12)];
+export const scaleWithOctave = (root: Note, s: Pick<ScaleDef, "semis" | "steps">): Note[] => [...scaleNotes(root, s), moveBy(root, 7, 12)];
 
 /** A key: its tonic, major or minor, and its signature (sharps as +, flats as −). */
 export interface Key {

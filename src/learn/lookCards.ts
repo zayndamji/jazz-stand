@@ -1,5 +1,6 @@
 import {
   DEGREE_NAMES,
+  EXTENSIONS,
   INTERVALS,
   SCALE_DEFS,
   SEVENTHS,
@@ -27,6 +28,9 @@ import {
   MINOR_NUMERALS,
   MINOR_SEVENTH_NUMERALS,
   PROGRESSIONS,
+  BLUES,
+  bluesSound,
+  specName,
   chordSound,
   invert,
   kindOf,
@@ -57,7 +61,9 @@ export type Visual =
   /** The circle of fifths: majors outside, their relative minors inside. */
   | { kind: "circle" }
   /** A staff with a letter or a count under each note (MusicXML lyrics). */
-  | { kind: "labelled"; xml: string };
+  | { kind: "labelled"; xml: string }
+  /** A form's bars, four to a row like a chart, each bar's numerals over its chords. */
+  | { kind: "grid"; bars: { numeral: string; chord: string }[][] };
 
 export interface LookCard {
   id: string;
@@ -77,7 +83,7 @@ const marksOf = (notes: Note[], tone: (n: Note, i: number) => KeyMark["tone"] = 
 /** "1 ♭3 5 ♭7": a chord's notes as degrees of the major scale on its root. */
 const MAJOR_SEMIS = [0, 2, 4, 5, 7, 9, 11, 12];
 const ALTER: Record<number, string> = { [-2]: "𝄫", [-1]: "♭", 0: "", 1: "♯" };
-export const formula = (q: Quality) => ["1", ...q.tones.map((t) => `${ALTER[t.semis - MAJOR_SEMIS[t.steps]]}${t.steps + 1}`)].join(" ");
+export const formula = (q: Quality) => ["1", ...q.tones.map((t) => `${ALTER[t.semis - (MAJOR_SEMIS[t.steps % 7] + 12 * Math.floor(t.steps / 7))]}${t.steps + 1}`)].join(" ");
 
 /** "W W H W W W H": a scale's steps, a whole step W, a half step H, a step and a half 1½. */
 export const stepPattern = (semis: number[]) =>
@@ -142,6 +148,16 @@ export function lookCards(topic: TopicDef, s: TopicSettings): LookCard[] {
       return chordCards(TRIADS);
     case "sevenths":
       return chordCards(SEVENTHS);
+    case "extensions":
+      return chordCards(EXTENSIONS);
+    case "blues": {
+      // In F, a key the blues is often played in (D minor for the minor blues, its relative).
+      return BLUES.map((b) => {
+        const tonic = placed(keyFor(-1, b.minor), 48).tonic;
+        const bars = b.bars.map((bar) => bar.map((x) => ({ numeral: x.numeral, chord: specName(tonic, x.chord) })));
+        return { id: b.id, title: b.name, detail: `in ${noteText(tonic)}`, visual: { kind: "grid", bars }, sound: bluesSound(tonic, b.id), wide: true };
+      });
+    }
     case "inversions": {
       const rows: [Quality, number][] = [];
       if (s.variant !== "sevenths") rows.push(...[0, 1, 2].map((k): [Quality, number] => [TRIADS[0], k]));
@@ -190,13 +206,10 @@ export function lookCards(topic: TopicDef, s: TopicSettings): LookCard[] {
       const majorKey = placed(keyFor(0, false), 55);
       return PROGRESSIONS.map((p) => {
         const sound = progressionSound(majorKey, p.id);
-        const key = placed(keyFor(p.minor ? -3 : 0, p.minor), 55);
-        const degrees = keyDegrees(key);
+        const tonic = placed(keyFor(p.minor ? -3 : 0, p.minor), 55).tonic;
         const chords = sound.steps.map((notes, i) => {
-          const [d, qid] = p.chords[i];
-          const q = [...TRIADS, ...SEVENTHS].find((x) => x.id === qid)!;
           return {
-            name: chordName(degrees[d], q),
+            name: specName(tonic, p.chords[i]),
             // The hand's notes, not the bass, in the stronger tint: they're small.
             marks: marksOf(
               notes.slice(1),

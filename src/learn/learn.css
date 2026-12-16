@@ -676,3 +676,34 @@
   font-size: 11px;
   fill: var(--muted);
 }
+
+/* A form's bars as a chart prints them: four to a row between barlines, each chord's numeral over its name. */
+.look-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  max-width: 560px;
+  border-left: 1.5px solid var(--bar-line);
+}
+
+.look-bar {
+  display: flex;
+  justify-content: space-around;
+  gap: 4px;
+  padding: 8px 6px;
+  border-right: 1.5px solid var(--bar-line);
+  border-bottom: 1px solid var(--line);
+}
+
+.look-bar-chord {
+  display: grid;
+  justify-items: center;
+}
+
+.look-numeral {
+  font-weight: 650;
+}
+
+.look-chord {
+  color: var(--muted);
+  font-size: 13px;
+}

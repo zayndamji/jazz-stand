@@ -1,5 +1,6 @@
 import {
   DEGREE_NAMES,
+  EXTENSIONS,
   INTERVALS,
   SCALE_DEFS,
   SEVENTHS,
@@ -108,15 +109,59 @@ export const METERS: Record<string, { beats: number; beatType: number; compound:
   "12/8": { beats: 12, beatType: 8, compound: true },
 };
 
-/** Cadences and the ii-V-I as Roman numerals of a major key (the minor ii-V-i of a minor one): each chord's degree and quality. */
-export const PROGRESSIONS: { id: string; name: string; numerals: string[]; minor: boolean; chords: [degree: number, quality: string][] }[] = [
-  { id: "authentic", name: "Authentic", numerals: ["I", "IV", "V", "I"], minor: false, chords: [[0, "maj"], [3, "maj"], [4, "maj"], [0, "maj"]] },
-  { id: "plagal", name: "Plagal", numerals: ["I", "vi", "IV", "I"], minor: false, chords: [[0, "maj"], [5, "min"], [3, "maj"], [0, "maj"]] },
-  { id: "half", name: "Half", numerals: ["I", "IV", "I", "V"], minor: false, chords: [[0, "maj"], [3, "maj"], [0, "maj"], [4, "maj"]] },
-  { id: "deceptive", name: "Deceptive", numerals: ["I", "IV", "V", "vi"], minor: false, chords: [[0, "maj"], [3, "maj"], [4, "maj"], [5, "min"]] },
-  { id: "iiVI", name: "Major ii-V-I", numerals: ["ii7", "V7", "Imaj7"], minor: false, chords: [[1, "m7"], [4, "7"], [0, "maj7"]] },
-  { id: "iiVImin", name: "Minor ii-V-i", numerals: ["iiø7", "V7", "i7"], minor: true, chords: [[1, "m7b5"], [4, "7"], [0, "m7"]] },
+/** A chord from the tonic: its root letters and half steps up (a ♭II is one letter and one half step), and its quality's id. */
+export type ChordSpec = [steps: number, semis: number, quality: string];
+const I: ChordSpec = [0, 0, "maj"];
+const IV: ChordSpec = [3, 5, "maj"];
+const V: ChordSpec = [4, 7, "maj"];
+
+/** Cadences and jazz progressions as numerals and chords from the tonic (the minor ii-V-i from a minor tonic). */
+export const PROGRESSIONS: { id: string; name: string; numerals: string[]; minor: boolean; chords: ChordSpec[] }[] = [
+  { id: "authentic", name: "Authentic", numerals: ["I", "IV", "V", "I"], minor: false, chords: [I, IV, V, I] },
+  { id: "plagal", name: "Plagal", numerals: ["I", "vi", "IV", "I"], minor: false, chords: [I, [5, 9, "min"], IV, I] },
+  { id: "half", name: "Half", numerals: ["I", "IV", "I", "V"], minor: false, chords: [I, IV, I, V] },
+  { id: "deceptive", name: "Deceptive", numerals: ["I", "IV", "V", "vi"], minor: false, chords: [I, IV, V, [5, 9, "min"]] },
+  { id: "iiVI", name: "Major ii-V-I", numerals: ["ii7", "V7", "Imaj7"], minor: false, chords: [[1, 2, "m7"], [4, 7, "7"], [0, 0, "maj7"]] },
+  { id: "iiVImin", name: "Minor ii-V-i", numerals: ["iiø7", "V7", "i7"], minor: true, chords: [[1, 2, "m7b5"], [4, 7, "7"], [0, 0, "m7"]] },
+  { id: "turnaround", name: "Turnaround", numerals: ["Imaj7", "vi7", "ii7", "V7"], minor: false, chords: [[0, 0, "maj7"], [5, 9, "m7"], [1, 2, "m7"], [4, 7, "7"]] },
+  { id: "secondary", name: "Secondary dominant", numerals: ["Imaj7", "VI7", "ii7", "V7", "Imaj7"], minor: false, chords: [[0, 0, "maj7"], [5, 9, "7"], [1, 2, "m7"], [4, 7, "7"], [0, 0, "maj7"]] },
+  { id: "tritone", name: "Tritone sub", numerals: ["ii7", "♭II7", "Imaj7"], minor: false, chords: [[1, 2, "m7"], [1, 1, "7"], [0, 0, "maj7"]] },
+  { id: "altered", name: "Altered ii-V-I", numerals: ["ii7", "V7alt", "Imaj7"], minor: false, chords: [[1, 2, "m7"], [4, 7, "7alt"], [0, 0, "maj7"]] },
+  {
+    id: "coltrane",
+    name: "Coltrane changes",
+    numerals: ["Imaj7", "♭III7", "♭VImaj7", "VII7", "IIImaj7", "V7", "Imaj7"],
+    minor: false,
+    chords: [[0, 0, "maj7"], [2, 3, "7"], [5, 8, "maj7"], [6, 11, "7"], [2, 4, "maj7"], [4, 7, "7"], [0, 0, "maj7"]],
+  },
 ];
+
+/** The 12-bar blues forms, a bar a list of chords from the tonic, with their numerals. */
+export const BLUES: { id: string; name: string; minor: boolean; bars: { numeral: string; chord: ChordSpec }[][] }[] = (() => {
+  const c = (numeral: string, steps: number, semis: number, quality: string) => ({ numeral, chord: [steps, semis, quality] as ChordSpec });
+  const I7 = c("I7", 0, 0, "7");
+  const IV7 = c("IV7", 3, 5, "7");
+  const V7 = c("V7", 4, 7, "7");
+  const i7 = c("i7", 0, 0, "m7");
+  const iv7 = c("iv7", 3, 5, "m7");
+  return [
+    { id: "basic", name: "Basic blues", minor: false, bars: [[I7], [IV7], [I7], [I7], [IV7], [IV7], [I7], [I7], [V7], [IV7], [I7], [V7]] },
+    {
+      id: "jazz",
+      name: "Jazz blues",
+      minor: false,
+      bars: [[I7], [IV7], [I7], [c("v7", 4, 7, "m7"), I7], [IV7], [c("♯iv°7", 3, 6, "dim7")], [I7], [c("VI7", 5, 9, "7")], [c("ii7", 1, 2, "m7")], [V7], [I7, c("VI7", 5, 9, "7")], [c("ii7", 1, 2, "m7"), V7]],
+    },
+    { id: "minor", name: "Minor blues", minor: true, bars: [[i7], [iv7], [i7], [i7], [iv7], [iv7], [i7], [i7], [c("♭VI7", 5, 8, "7")], [V7], [i7], [V7]] },
+  ];
+})();
+
+const ALL_QUALITIES = [...TRIADS, ...SEVENTHS, ...EXTENSIONS];
+export const qualityById = (id: string) => ALL_QUALITIES.find((q) => q.id === id)!;
+/** A chord spec's notes on a tonic. */
+export const specNotes = (tonic: Note, [steps, semis, q]: ChordSpec) => chordNotes(moveBy(tonic, steps, semis), qualityById(q));
+/** A chord spec's name on a tonic: "D♭7". */
+export const specName = (tonic: Note, [steps, semis, q]: ChordSpec) => noteText(moveBy(tonic, steps, semis)) + qualityById(q).symbol;
 
 const KEY_COUNTS: TopicItem[] = Array.from({ length: 8 }, (_, n) => ({ id: `k${n}`, name: n === 0 ? "None" : String(n) }));
 const DEGREES: TopicItem[] = DEGREE_NAMES.map((name, i) => ({ id: `d${i + 1}`, name: String(i + 1), symbol: name }));
@@ -179,6 +224,34 @@ const DEFS: Omit<TopicDef, "name">[] = [
     keys: false,
   },
   {
+    id: "extensions",
+    itemsLabel: "Chords",
+    items: qualityItems(EXTENSIONS),
+    defaults: ["maj9", "9", "m9", "13"],
+    modes: ["hear", "read"],
+    played: {
+      label: "Played",
+      options: [
+        ["both", "Both"],
+        ["broken", "Broken"],
+        ["together", "Together"],
+      ],
+    },
+    read: NAME_SPELL,
+    clef: true,
+    keys: false,
+  },
+  {
+    id: "blues",
+    itemsLabel: "Forms",
+    items: BLUES.map((b) => ({ id: b.id, name: b.name })),
+    defaults: ["basic", "jazz", "minor"],
+    modes: ["hear", "read"],
+    read: [["bar", "Name the bar"]],
+    clef: false,
+    keys: false,
+  },
+  {
     id: "scales",
     itemsLabel: "Scales",
     items: SCALE_DEFS.map((s) => ({ id: s.id, name: s.name })),
@@ -226,6 +299,7 @@ const DEFS: Omit<TopicDef, "name">[] = [
     read: [
       ["name", "Name it"],
       ["find", "Find it"],
+      ["transpose", "Transpose"],
     ],
     clef: false,
     keys: true,
@@ -512,7 +586,10 @@ export function makeQuestion(topic: TopicDef, s: TopicSettings, rand: () => numb
       return intervalQuestion(s, itemId, rand);
     case "triads":
     case "sevenths":
+    case "extensions":
       return chordQuestion(topic, s, itemId, rand);
+    case "blues":
+      return bluesQuestion(s, itemId, rand);
     case "scales":
       return scaleQuestion(s, itemId, rand);
     case "keys":
@@ -584,11 +661,12 @@ export function chordSound(notes: Note[], played: string): Sound {
 }
 
 function chordQuestion(topic: TopicDef, s: TopicSettings, itemId: string, rand: () => number): Question {
-  const qualities = topic.id === "triads" ? TRIADS : SEVENTHS;
+  const qualities = topic.id === "triads" ? TRIADS : topic.id === "sevenths" ? SEVENTHS : EXTENSIONS;
   const quality = qualities.find((q) => q.id === itemId)!;
   const clef = clefFor(s, rand);
   const onStaff = s.mode === "read";
-  const root = pickRoot((r) => chordNotes(r, quality), rand, onStaff ? clef : null)!;
+  // A 13th spans an octave and a 6th: let it reach two ledger lines.
+  const root = pickRoot((r) => chordNotes(r, quality), rand, onStaff ? clef : null, topic.id === "extensions" ? 2 : 1)!;
   const notes = chordNotes(root, quality);
   const reveal = `${chordName(root, quality)}: ${spellingText(notes)}`;
   const nameChoices = qualities.filter((q) => s.items.includes(q.id)).map((q) => ({ id: q.id, label: q.name, ...(q.symbol && { detail: q.symbol }) }));
@@ -619,7 +697,7 @@ function scaleQuestion(s: TopicSettings, itemId: string, rand: () => number): Qu
   const onStaff = s.mode === "read";
   const root = pickRoot((r) => scaleWithOctave(r, scale), rand, onStaff ? clef : null)!;
   const notes = scaleWithOctave(root, scale);
-  const reveal = `${noteText(root)} ${scale.name.toLowerCase()}: ${spellingText(notes.slice(0, 7))}`;
+  const reveal = `${noteText(root)} ${scale.name.toLowerCase()}: ${spellingText(notes.slice(0, -1))}`;
   const nameChoices = SCALE_DEFS.filter((x) => s.items.includes(x.id)).map((x) => ({ id: x.id, label: x.name }));
   if (s.mode === "hear") {
     const choiceSounds = Object.fromEntries(SCALE_DEFS.filter((x) => s.items.includes(x.id)).map((x) => [x.id, scaleSound(root, x, s.played)]));
@@ -628,7 +706,7 @@ function scaleQuestion(s: TopicSettings, itemId: string, rand: () => number): Qu
   const written = staffOf(notes, false, clef);
   const sound = scaleSound(root, scale, "up");
   if (s.read === "name") return { kind: "name", staff: written, after: written, sound, choices: nameChoices, answer: itemId, item: itemId, reveal };
-  const seven = notes.slice(0, 7);
+  const seven = notes.slice(0, -1);
   const options = shuffled([seven, ...wrongSpellings(seven, rand, 3)], rand).map((ns) => ({ id: spellingText(ns), label: spellingText(ns) }));
   return { kind: "spell", prompt: `${noteText(root)} ${scale.name.toLowerCase()}`, staff: null, after: written, sound, choices: options, answer: spellingText(seven), item: itemId, reveal };
 }
@@ -728,6 +806,15 @@ function degreeQuestion(s: TopicSettings, itemId: string, rand: () => number): Q
   if (s.read === "name") {
     const choices = DEGREES.filter((x) => s.items.includes(x.id)).map((x) => ({ id: x.id, label: x.symbol! }));
     return { kind: "spell", prompt: `${noteText(target)} in ${keyText(key)}`, staff: null, after, sound, choices, answer: itemId, item: itemId, reveal };
+  }
+  if (s.read === "transpose") {
+    // The same degree in another key: the note a player reads in one key and plays in the other.
+    let other = degreeKey({ ...s, keys: key.minor ? "minor" : "major" }, rand, 6);
+    while (other.fifths === key.fifths) other = degreeKey({ ...s, keys: key.minor ? "minor" : "major" }, rand, 6);
+    const moved = keyDegrees(other)[d];
+    const choices = shuffled([moved, ...wrongNotes(moved, rand, 3)], rand).map((n) => ({ id: noteText(n), label: noteText(n) }));
+    const reveal2 = `${noteText(target)} in ${keyText(key)} is ${noteText(moved)} in ${keyText(other)}: degree ${d + 1}`;
+    return { kind: "spell", prompt: `${noteText(target)} in ${keyText(key)} → ${keyText(other)}`, staff: null, after: staffOf([moved], false, "treble", other.fifths), sound: answerSound(moved), choices, answer: noteText(moved), item: itemId, reveal: reveal2 };
   }
   const choices = shuffled([target, ...wrongNotes(target, rand, 3)], rand).map((n) => ({ id: noteText(n), label: noteText(n) }));
   return { kind: "spell", prompt: `${DEGREE_NAMES[d]} of ${keyText(key)}`, staff: null, after, sound, choices, answer: noteText(target), item: itemId, reveal };
@@ -1048,20 +1135,24 @@ function voiceNear(chord: Note[], before: Note[] | null): Note[] {
   return options.reduce((best, v) => (cost(v) < cost(best) ? v : best));
 }
 
-export function progressionSound(key: Key, id: string): Sound {
-  const p = PROGRESSIONS.find((x) => x.id === id)!;
-  const k = p.minor === key.minor ? key : placed(keyFor(key.fifths, p.minor), 55);
-  const degrees = keyDegrees(k);
+/** Chords voiced as a hand moves, each near the one before, over its root in the bass. */
+export function voicedChords(tonic: Note, chords: ChordSpec[]): Note[][] {
   let before: Note[] | null = null;
-  const steps = p.chords.map(([d, q]) => {
-    const quality = [...TRIADS, ...SEVENTHS].find((x) => x.id === q)!;
-    const upper = voiceNear(chordNotes(degrees[d], quality), before);
+  return chords.map((spec) => {
+    const notes = specNotes(tonic, spec);
+    // A chord past the 7th voiced without its root, the bass has it.
+    const upper = voiceNear(notes.length > 4 ? notes.slice(1) : notes, before);
     before = upper;
-    const bass = { ...degrees[d], octave: 2 };
+    const bass = { ...notes[0], octave: 2 };
     while (midiOf(bass) < 40) bass.octave++;
     return [bass, ...upper];
   });
-  return { steps, pace: 1 };
+}
+
+export function progressionSound(key: Key, id: string): Sound {
+  const p = PROGRESSIONS.find((x) => x.id === id)!;
+  const k = p.minor === key.minor ? key : placed(keyFor(key.fifths, p.minor), 55);
+  return { steps: voicedChords(k.tonic, p.chords), pace: 1 };
 }
 
 function progressionQuestion(s: TopicSettings, itemId: string, rand: () => number): Question {
@@ -1139,5 +1230,58 @@ function dictationQuestion(s: TopicSettings, itemId: string, rand: () => number)
     item: itemId,
     reveal: `${steps.map((p) => mod7(p) + 1).join(" ")} in ${keyText(key)}`,
     entry: length,
+  };
+}
+
+// Blues
+
+/** A blues form played: each bar's chords voiced as a hand moves, a bar 1.6 seconds, two chords splitting it. */
+export function bluesSound(tonic: Note, id: string): Sound {
+  const form = BLUES.find((b) => b.id === id)!;
+  const specs = form.bars.flat().map((x) => x.chord);
+  const voiced = voicedChords(tonic, specs);
+  const bar = 1.6;
+  const times: number[] = [];
+  const lengths: number[] = [];
+  let t = 0;
+  for (const b of form.bars) {
+    const each = bar / b.length;
+    for (let k = 0; k < b.length; k++) {
+      times.push(t);
+      lengths.push(each * 0.95);
+      t += each;
+    }
+  }
+  return { steps: voiced, pace: bar, times, lengths, velocities: voiced.map(() => 0.5) };
+}
+
+/** Blues keys: F, B♭, C, G, E♭ (a minor blues on C, G, D, F, A as minor keys of the same signatures' relatives). */
+const BLUES_FIFTHS = [-1, -2, 0, 1, -3];
+
+function bluesQuestion(s: TopicSettings, itemId: string, rand: () => number): Question {
+  const form = BLUES.find((b) => b.id === itemId)!;
+  const key = placed(keyFor(choose(BLUES_FIFTHS, rand), form.minor), 48);
+  const name = `${form.name} in ${noteText(key.tonic)}`;
+  if (s.mode === "hear") {
+    const choices = BLUES.filter((b) => s.items.includes(b.id)).map((b) => ({ id: b.id, label: b.name }));
+    const choiceSounds = Object.fromEntries(choices.map((c) => [c.id, bluesSound(placed(keyFor(key.fifths, BLUES.find((b) => b.id === c.id)!.minor), 48).tonic, c.id)]));
+    return { kind: "hear", staff: null, after: null, sound: bluesSound(key.tonic, itemId), choiceSounds, choices, answer: itemId, item: itemId, reveal: name };
+  }
+  // Name the bar: a bar's chord, from the right one and three others of the same form.
+  const bar = Math.floor(rand() * 12);
+  const chords = form.bars[bar];
+  const right = chords.map((x) => specName(key.tonic, x.chord)).join(" ");
+  const others = [...new Set(form.bars.map((b) => b.map((x) => specName(key.tonic, x.chord)).join(" ")))].filter((x) => x !== right);
+  const choices = withWrong(right, shuffled(others, rand), 3, rand);
+  return {
+    kind: "spell",
+    prompt: `Bar ${bar + 1} · ${name}`,
+    staff: null,
+    after: null,
+    sound: { steps: voicedChords(key.tonic, chords.map((x) => x.chord)), pace: 0.8 },
+    choices,
+    answer: right,
+    item: itemId,
+    reveal: `Bar ${bar + 1}: ${right} (${chords.map((x) => x.numeral).join(" ")})`,
   };
 }

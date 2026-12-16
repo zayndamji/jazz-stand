@@ -201,6 +201,21 @@ function Picture({ visual }: { visual: Visual }) {
       return <Circle />;
     case "labelled":
       return <Labelled xml={visual.xml} />;
+    case "grid":
+      return (
+        <div className="look-grid">
+          {visual.bars.map((bar, i) => (
+            <div key={i} className="look-bar">
+              {bar.map((x, k) => (
+                <span key={k} className="look-bar-chord">
+                  <span className="look-numeral">{x.numeral}</span>
+                  <span className="look-chord">{x.chord}</span>
+                </span>
+              ))}
+            </div>
+          ))}
+        </div>
+      );
   }
 }
 
