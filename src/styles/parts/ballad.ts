@@ -1,5 +1,5 @@
 import { chordAt, type TimelineBar } from "../../engine/timeline";
-import { DAMPER } from "../comping";
+import { DAMPER, GrooveBook } from "../comping";
 import { PIANO_RANGE, VOICING_LOW, type VoicingRange } from "../../engine/voicing";
 import type { Band } from "../band";
 import { BASS_HIGH, BASS_LOW, bassUnder, chordAfter, isFormEnd, marksSection, shifted, voiceClear } from "../context";
@@ -8,7 +8,7 @@ import type { Moment, Part, Run } from "../parts";
 import { weighted } from "../shape";
 import { landing, nearest, twoBeat, walk } from "../lines";
 import type { NoteEvent } from "../types";
-import type { Method } from "../study";
+import { KELLY_BALLAD_ROLES, type Method, type PianistRole } from "../study";
 
 /**
  * The record-based methods (context/style-study.md, after Garner's Misty, 1954): where a chorus's bridge starts (its
@@ -208,11 +208,36 @@ const KELLY_BEATS: { weight: number; value: number[] }[] = [
   { weight: 0.45, value: [0, 2] },
 ];
 
-export function rolledPiano(o: { method?: Method } = {}): Part {
+export interface RolledPianoOptions {
+  method?: Method;
+  /**
+   * Kelly's ballad comping (study.ts `KELLY_BALLAD_ROLES`) in place of the rolled chords: "rules" draws each bar from its
+   * role in the two-bar unit, "steady" keeps one two-bar pair on 1 and 3 through a section and changes its second bar
+   * at phrase ends. Either way the head builds as method B's.
+   */
+  pianist?: "rules" | "steady";
+}
+
+export function rolledPiano(o: RolledPianoOptions = {}): Part {
   return ({ kit, music, state, straight }) => {
     const { events, place, human, random } = kit;
-    const study = (o.method ?? "A") !== "A" && !straight;
+    const study = ((o.method ?? "A") !== "A" || !!o.pianist) && !straight;
     const kelly = o.method === "C" && !straight;
+    const pianist = straight ? undefined : o.pianist;
+    // The pianist's rules: each bar's role in its two-bar unit, and whether the bar before pushed into it.
+    const pairBook = new GrooveBook<[number[], number[]]>(random, 0.75);
+    let pushedIn = false;
+    const roleOf = (inPhrase: number): PianistRole => (inPhrase % 2 === 0 ? (pushedIn ? "firstPushed" : "first") : pushedIn ? "secondPushed" : "second");
+    // Under the melody, the fuller bars a little less often.
+    const draw = (role: PianistRole, head: boolean, skeleton = false) =>
+      weighted(
+        KELLY_BALLAD_ROLES[role]
+          .filter((f) => !skeleton || (f.value.includes(0) && f.value.includes(4)))
+          .map((f) => ({ weight: f.weight * (head && f.value.length >= 4 ? 0.7 : 1), value: f.value })),
+        random,
+      );
+    /** The chord sounding last: each chord rings until the next is struck (Kelly holds his to about 0.9 of the gap). */
+    let lastHit: { event: NoteEvent; at: number } | null = null;
     const figures = new Map<string, number[]>();
     const roll = roller(kit);
     const beats = (seconds: number) => (seconds * kit.tempo) / 60;
@@ -230,6 +255,48 @@ export function rolledPiano(o: { method?: Method } = {}): Part {
       const barBass = [...recentBass, ...played];
       if (nextFirst !== null && next) barBass.push({ track: "bass", time: next.startBeat, duration: 1, velocity: 0, notes: [nextFirst] });
       recentBass = [...recentBass, ...played].slice(-4);
+      if (pianist && bar.ref?.part === "form") {
+        const head = m.plan.role === "head" || m.plan.role === "outhead" || m.plan.role === "intro";
+        const inPhrase = m.inPhrase;
+        let slots: number[];
+        if (pianist === "steady") {
+          const pair = pairBook.grooveFor(bar.chorus, bar.label ?? "", () => {
+            const first = draw("first", head, true);
+            return [first, draw("second", head, true)];
+          });
+          slots = inPhrase % 2 === 0 ? pair[0] : inPhrase === 3 && random() < 0.5 ? draw(roleOf(inPhrase), head) : pair[1];
+        } else slots = draw(roleOf(inPhrase), head);
+        // Every chord change on a beat gets a hit too.
+        for (const c of bar.chords) if (c.attack && Number.isInteger(c.beat) && !slots.includes(c.beat * 2)) slots = [...slots, c.beat * 2];
+        slots = [...new Set(slots)].sort((a, b) => a - b);
+        pushedIn = slots.includes(7);
+        const beatOf = (slot: number) => Math.floor(slot / 2) + (slot % 2 ? m.sw : 0);
+        slots.forEach((slot, h) => {
+          const beat = beatOf(slot);
+          // The and of 4 anticipates the next bar's chord.
+          const push = slot === 7 && !!next?.chords[0] && !next.final;
+          const chord = push ? next!.chords[0].chord : chordAt(bar, beat)?.chord;
+          if (!chord) return;
+          const toNext = (h + 1 < slots.length ? beatOf(slots[h + 1]) : 4) - beat;
+          const sounding = bassUnder(barBass, t + beat - 0.05 - beats(BASS_RELEASE), t + beat + toNext + beats(PIANO_RELEASE));
+          const voiced = voiceClear(chord, state.piano, range, push ? chordAfter(music, i + 1, 0) : chordAfter(music, i, beat), sounding);
+          const changed = voiced.join() !== state.piano?.join();
+          state.piano = voiced;
+          // Kelly's offbeats lead into the next beat: fewer notes and a touch softer, so the pair isn't one sample twice.
+          const pickup = slot % 2 === 1 && toNext <= 0.5;
+          const notes = pickup && voiced.length >= 4 ? voiced.slice(0, -1) : voiced;
+          const level = (pickup ? 0.88 : !changed && slot !== 0 ? 0.94 : 1) * lift;
+          const event: NoteEvent = {
+            track: "piano", time: place(t + beat, "piano"), duration: toNext + 0.1, velocity: human(0.36 * level), notes,
+            offsets: notes.map((_, k) => k * 0.003), levels: notes.map((_, k) => (k === notes.length - 1 ? 1.08 : 0.94)), release: DAMPER,
+          };
+          events.push(event);
+          if (lastHit) lastHit.event.duration = Math.min(2.6, t + beat - lastHit.at + 0.1);
+          lastHit = { event, at: t + beat };
+        });
+        return;
+      }
+      lastHit = null;
       if (kelly && bar.ref?.part === "form") {
         const key = `${bar.chorus}:${bar.label}`;
         if (!figures.has(key)) figures.set(key, weighted(KELLY_BEATS, random));

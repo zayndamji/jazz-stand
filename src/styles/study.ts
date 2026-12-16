@@ -211,3 +211,19 @@ export function rolesAt(tempo: number): Record<PianistRole, { weight: number; va
   return roles;
 }
 
+/**
+ * Kelly at ballad tempo, behind Morgan on I Remember Clifford (1957; the piano study's 80 bars of head and solos): 1
+ * and 3 in about 90% of bars, what he adds on 2 (40%), the and of 2 (30%), 4 (54%) and the and of 4 (19%) changing
+ * bar to bar (the same bar two on in 8%). A push into the next bar keeps its 1 four times in five, unlike his swing.
+ * Slots as `KELLY_ROLES` (the offbeat is the third triplet); the few bars with an off-triplet (slots 1, 5), most of
+ * them melody fills, left out.
+ */
+export const KELLY_BALLAD_ROLES: Record<PianistRole, { weight: number; value: number[] }[]> = Object.fromEntries(
+  Object.entries({
+    first: [[[0, 2, 4, 6], 8], [[0, 4, 6], 4], [[0, 3, 4], 3], [[0, 4], 3], [[0, 2, 4], 2], [[0, 3, 4, 6], 2], [[0, 2, 3, 4, 6], 1], [[0, 6], 1]],
+    second: [[[0, 4], 6], [[0, 2, 4, 6], 5], [[0, 4, 6], 4], [[0, 3, 4], 4], [[0, 3, 4, 7], 3], [[0, 2, 3, 4, 6], 2], [[2, 6], 1], [[0, 3, 4, 6], 1], [[0, 2], 1], [[0, 3, 4, 6, 7], 1], [[2, 4, 6], 1], [[0, 4, 7], 1], [[0, 2, 4, 7], 1]],
+    firstPushed: [[[0, 4, 6], 3], [[0, 3, 4], 1], [[0, 2, 4], 1], [[2, 4, 7], 1], [[0, 2], 1]],
+    secondPushed: [[[0, 4], 3], [[0, 3, 4, 7], 1], [[2, 4], 1], [[0, 4, 6], 1]],
+  } as Roles).map(([role, list]) => [role, list.map(([value, weight]) => ({ weight, value }))]),
+) as Record<PianistRole, { weight: number; value: number[] }[]>;
+
