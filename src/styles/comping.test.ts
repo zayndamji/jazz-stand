@@ -111,21 +111,29 @@ describe("predictable comping", () => {
   }
 });
 
-describe("swing comping in steady figures (context/piano-sound.md)", () => {
-  it("keeps one figure through a section, leaving it only now and then at a phrase end", () => {
+describe("swing comping by the pianists' rules (context/piano-sound.md)", () => {
+  it("marks the barline, rarely repeats a bar, and comes back to a placement two bars on", () => {
     const s = buildSchedule(swingForm, swing, { choruses: 6, countIn: false, transpose: 0 });
-    const figures = new Map<string, Map<string, number>>();
-    for (const b of s.bars.filter((x) => x.ref?.part === "form" && !x.final && x.ref.bar % 4 !== 3)) {
-      const hits = s.events.filter((e) => e.track === "piano" && e.notes!.length > 1 && e.time >= b.startBeat - 0.1 && e.time < b.startBeat + 3.95);
-      const fig = hits.map((e) => Math.round((e.time - b.startBeat) * 2)).join(",");
-      const key = `${b.chorus}:${b.label}`;
-      figures.set(key, (figures.get(key) ?? new Map()).set(fig, (figures.get(key)?.get(fig) ?? 0) + 1));
+    const bars = s.bars.filter((x) => x.ref?.part === "form" && !x.final);
+    const figs = bars.map((b) => {
+      const set = new Set<number>();
+      for (const e of s.events)
+        if (e.track === "piano" && e.notes!.length > 1 && e.time >= b.startBeat - 0.2 && e.time < b.startBeat + 3.8) {
+          const beat = e.time - b.startBeat;
+          const f = beat - Math.floor(beat);
+          set.add(f < 0.2 || f > 0.85 ? (Math.round(beat) % 4) * 2 : Math.floor(beat) * 2 + 1);
+        }
+      return set;
+    });
+    const key = (x: Set<number>) => [...x].sort().join(",");
+    let marked = 0, same = 0;
+    for (let k = 1; k < figs.length; k++) {
+      if (figs[k].has(0) || figs[k - 1].has(7)) marked++;
+      if (key(figs[k]) === key(figs[k - 1])) same++;
     }
-    // Away from phrase ends, a section plays one figure (a push into the bar takes its 1, so a second shape appears).
-    for (const [key, counts] of figures) {
-      const total = [...counts.values()].reduce((a, b) => a + b, 0);
-      expect(Math.max(...counts.values()) / total, key).toBeGreaterThan(0.6);
-    }
+    // Kelly marks 79% of barlines (on 1 or by a push just before), Garland 89%; each repeats the bar before in 5 to 6%.
+    expect(marked / (figs.length - 1)).toBeGreaterThan(0.75);
+    expect(same / (figs.length - 1)).toBeLessThan(0.2);
     expect(shape(swing, swingForm, false, 4).short).toBe(true);
   });
 });

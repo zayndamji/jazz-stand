@@ -495,9 +495,13 @@ export function swingPiano(o: SwingPianoOptions): Part {
     const pairBook = new GrooveBook<[number[], number[]]>(random, 0.75);
     let pushedIn = false;
     const roleOf = (inPhrase: number): PianistRole => (inPhrase % 2 === 0 ? (pushedIn ? "firstPushed" : "first") : pushedIn ? "secondPushed" : "second");
+    // Busy comping (the solos only) leans to the fuller figures.
+    let busyNow = false;
     const draw = (role: PianistRole) =>
-      weighted(roles[role].map((f) => ({ weight: f.weight * (feel.comp === "busy" && f.value.length >= 3 ? 1.8 : 1), value: f.value })), random);
+      weighted(roles[role].map((f) => ({ weight: f.weight * (busyNow ? (f.value.length >= 3 ? 2.5 : f.value.length <= 1 ? 0.5 : 1) : 1), value: f.value })), random);
     const ruleCell = (b: TimelineBar, shape: BarShape): CompHit[] => {
+      const head = shape.plan.role === "head" || shape.plan.role === "outhead" || shape.plan.role === "intro";
+      busyNow = feel.comp === "busy" && !head;
       let slots: number[];
       if (o.pianist === "steady") {
         // A pair that marks both its barlines (each bar starts on 1 or is pushed into), so the pulse is never lost.
@@ -629,7 +633,12 @@ export function swingPiano(o: SwingPianoOptions): Part {
         // held to their lengths ours sounded cut off (the maintainer, 2026-12-15).
         const studyHold = study && !inTwo && !fast;
         const held = studyHold ? Math.min(HOLD_MOST, gap + 0.1) : holdLength(length, gap, legato) * (straight ? 1 : 0.94 + random() * 0.06);
-        const duration = Math.max(0.25, Math.min(held, 2.5, change - beat + (studyHold ? 0.1 : -0.05)));
+        // A quick pair ("da-DA", the next chord within three quarters of a beat): the first is a pickup, lighter, short
+        // and one note thinner, the second lands full, as a pianist plays it; held into the second, the two sounded like
+        // one recording played twice (the maintainer, 2026-12-16).
+        const toNext = h + 1 < cell.length ? eighth(cell[h + 1][0]) - beat : Infinity;
+        const pickup = studyHold && !straight && toNext <= 0.75;
+        const duration = pickup ? Math.max(0.2, toNext * 0.6) : Math.max(0.25, Math.min(held, 2.5, change - beat + (studyHold ? 0.1 : -0.05)));
         // The highest bass note sounding while the chord rings (the next bar's first note when it rings over the barline).
         // From a little before the hit: the piano sits a few milliseconds ahead of the grid now and then, and a bass note
         // ending just after that still sounds under the chord's attack.
@@ -671,13 +680,14 @@ export function swingPiano(o: SwingPianoOptions): Part {
         // octave up, on top) for a held or building one.
         let notes = voiced;
         if (straight) notes = voiced;
+        else if (pickup && voiced.length >= 4) notes = voiced.slice(0, -1);
         else if (!fast && duration < 0.5 && plan.density < 1 && random() < 0.2) notes = [voiced[0], voiced[2], voiced[3]];
         else if (plan.energy >= 1 && duration >= 0.6 && random() < 0.28 * plan.density && voiced[1] + 12 > voiced[3] && voiced[1] + 12 <= 84 && !hasMinorNinth([...voiced, voiced[1] + 12])) notes = [...voiced, voiced[1] + 12];
         // Anticipations are accented a little, as pianists push them.
         // Blues: laid back a few milliseconds more, and now and then a crushed note, the
         // minor third struck just before the major third of a dominant chord.
         const time = t + beat + clock.at("piano") + (colour === "blues" && !study ? (0.006 * feel.tempo) / 60 : 0);
-        const hitVelocity = study ? human(velocity * lift * pianoGain, 0.07) : human((velocity + (slot % 2 ? 0.04 : 0)) * lift * pianoGain, 0.12);
+        const hitVelocity = study ? human(velocity * lift * pianoGain * (pickup ? 0.85 : 1), 0.07) : human((velocity + (slot % 2 ? 0.04 : 0)) * lift * pianoGain, 0.12);
         if (!straight && colour === "blues" && c.chord.intervalNames.includes("3M") && c.chord.intervalNames.includes("7m") && random() < 0.22) {
           const third = notes.find((n) => (((n - c.chord.root) % 12) + 12) % 12 === 4);
           if (third !== undefined && (under === undefined || third - 1 >= under + 3)) events.push({ track: "piano", time: time - 0.05, duration: 0.07, velocity: hitVelocity * 0.75, notes: [third - 1] });

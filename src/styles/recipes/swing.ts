@@ -209,7 +209,9 @@ export const swing = partStyle({
   parts: [
     walkingBass({ touches: BASS_TOUCH, method: "C" }),
     fourGuitar(),
-    swingPiano({ grooves: { main: GROOVES, fast: GROOVES_FAST, busy: GROOVES_BUSY, two: GROOVES_TWO }, adds: ADDS, method: "C" }),
+    // The pianists' rules (study.ts `rolesAt`, after Kelly and Garland): bars in two-bar units, the barline marked, each bar
+    // a fresh figure of theirs; the maintainer's pick from the piano demo, 2026-12-16 (it replaces one figure per section).
+    swingPiano({ grooves: { main: GROOVES, fast: GROOVES_FAST, busy: GROOVES_BUSY, two: GROOVES_TWO }, adds: ADDS, method: "C", pianist: "rules" }),
     swingDrums({ spang: SPANG, rides: RIDE, double: DOUBLE, long: LONG, snare: SNARE_COMP, fills, method: "C" }),
   ],
   finish: ({ kit }) => kit.events.sort((a, b) => a.time - b.time),
