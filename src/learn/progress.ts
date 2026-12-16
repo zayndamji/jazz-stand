@@ -106,3 +106,27 @@ export function lastPractised(t: TuneProgress): number {
   for (const levels of Object.values(t.drills)) for (const r of Object.values(levels)) at = Math.max(at, r.at);
   return at;
 }
+
+/**
+ * The topics' record (intervals, triads...), kept apart from the tunes' in the same shape: by topic id, then by mode
+ * ("hear", "read"), then by the item asked (an interval or a quality), so the hub can count each topic's answers.
+ */
+export const TOPICS_KEY = "jazz-stand.topics";
+export const readTopicProgress = (): Progress => parseProgress(readStored(TOPICS_KEY));
+export const recordTopicAnswer = (topic: string, mode: string, item: string, right: boolean) =>
+  store(TOPICS_KEY, JSON.stringify(withAnswer(readTopicProgress(), topic, mode, item, right, Date.now())));
+
+/** A topic's answers in all, right and tried, in one mode or every mode. */
+export function topicTotals(p: Progress, topic: string, mode?: string): { right: number; tries: number } {
+  const drills = p[topic]?.drills ?? {};
+  let right = 0;
+  let tries = 0;
+  for (const [m, items] of Object.entries(drills)) {
+    if (mode && m !== mode) continue;
+    for (const r of Object.values(items)) {
+      right += r.right;
+      tries += r.tries;
+    }
+  }
+  return { right, tries };
+}

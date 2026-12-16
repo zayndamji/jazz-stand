@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import type { Chart } from "../chart/types";
 import { allCharts } from "../charts/imported";
-import { forgetTune, lastPractised, readProgress } from "../learn/progress";
+import { forgetTune, lastPractised, readProgress, readTopicProgress, topicTotals } from "../learn/progress";
+import { TOPICS } from "../learn/topics";
 import { progressWords, weakSpots } from "../learn/summary";
 import { styleNames } from "./format";
 import { href } from "../route";
@@ -29,6 +30,7 @@ function when(at: number, now = Date.now()) {
 export function LearnHub() {
   const [progress, setProgress] = useState(() => readProgress());
   const [query, setQuery] = useState("");
+  const topicProgress = useMemo(() => readTopicProgress(), []);
   const charts = useMemo(() => allCharts(), []);
   const learning = charts
     .filter((c) => progress[c.id])
@@ -54,6 +56,27 @@ export function LearnHub() {
         </TopRow>
         <h1>Learn</h1>
       </header>
+
+      <section className="group" aria-labelledby="topics-title">
+        <div className="group-head">
+          <h2 id="topics-title">Topics</h2>
+        </div>
+        <ul className="tunes">
+          {TOPICS.map((t) => {
+            const { right, tries } = topicTotals(topicProgress, t.id);
+            const record = topicProgress[t.id];
+            return (
+              <li key={t.id}>
+                <a href={href(`/learn/topic/${t.id}`)}>
+                  <span className="tune-title">{t.name}</span>
+                  <span className="hub-record">{tries ? `${right} of ${tries} right` : ""}</span>
+                  <span className="hub-when">{record && tries ? when(lastPractised(record)) : ""}</span>
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
 
       {learning.length > 0 && (
         <section className="group" aria-labelledby="learning-title">

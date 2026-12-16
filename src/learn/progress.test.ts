@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lastPractised, parseProgress, withAnswer, withOpened, withRun } from "./progress";
+import { lastPractised, parseProgress, topicTotals, withAnswer, withOpened, withRun } from "./progress";
 
 describe("learn progress", () => {
   it("counts answers by drill and level", () => {
@@ -25,5 +25,16 @@ describe("learn progress", () => {
   it("dates a tune by its latest practice", () => {
     const p = withAnswer(withOpened({}, "a", 5), "a", "where", "1", true, 50);
     expect(lastPractised(p.a)).toBe(50);
+  });
+});
+
+describe("topic record", () => {
+  it("counts a topic's answers by mode and in all", () => {
+    let p = withAnswer({}, "intervals", "hear", "m3", true, 1);
+    p = withAnswer(p, "intervals", "hear", "M3", false, 2);
+    p = withAnswer(p, "intervals", "read", "P5", true, 3);
+    expect(topicTotals(p, "intervals")).toEqual({ right: 2, tries: 3 });
+    expect(topicTotals(p, "intervals", "hear")).toEqual({ right: 1, tries: 2 });
+    expect(topicTotals(p, "triads")).toEqual({ right: 0, tries: 0 });
   });
 });

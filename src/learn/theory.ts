@@ -1,0 +1,189 @@
+/**
+ * Spelled notes, intervals and chords for the Learn topics: a note keeps its letter, so a major 3rd above A♭ is C and
+ * a diminished 5th above C is G♭ (not F♯), as a staff prints them.
+ */
+
+/** A spelled note: its letter (0 = C to 6 = B), its sharps (+) or flats (−), and its octave (C4 is middle C). */
+export interface Note {
+  letter: number;
+  acc: number;
+  octave: number;
+}
+
+const LETTERS = "CDEFGAB";
+/** Half steps from C of each natural. */
+const NATURAL = [0, 2, 4, 5, 7, 9, 11];
+
+export const midiOf = (n: Note) => 12 * (n.octave + 1) + NATURAL[n.letter] + n.acc;
+
+const ACC_TEXT: Record<number, string> = { [-2]: "𝄫", [-1]: "♭", 0: "", 1: "♯", 2: "𝄪" };
+/** "E♭", "F♯", "B𝄫": the note's name without its octave. */
+export const noteText = (n: Note) => LETTERS[n.letter] + ACC_TEXT[n.acc];
+/** The same name for MusicXML and keys: its letter and alter. */
+export const stepOf = (n: Note) => LETTERS[n.letter];
+
+/** An interval by its letter steps (a 3rd is 2) and half steps. */
+export interface Interval {
+  id: string;
+  name: string;
+  /** Short name: "m3", "P5". */
+  short: string;
+  steps: number;
+  semis: number;
+}
+
+/** The intervals the topic asks about, smallest first. A4 and d5 are both the tritone, spelled two ways. */
+export const INTERVALS: Interval[] = [
+  { id: "m2", name: "Minor 2nd", short: "m2", steps: 1, semis: 1 },
+  { id: "M2", name: "Major 2nd", short: "M2", steps: 1, semis: 2 },
+  { id: "m3", name: "Minor 3rd", short: "m3", steps: 2, semis: 3 },
+  { id: "M3", name: "Major 3rd", short: "M3", steps: 2, semis: 4 },
+  { id: "P4", name: "Perfect 4th", short: "P4", steps: 3, semis: 5 },
+  { id: "A4", name: "Augmented 4th", short: "A4", steps: 3, semis: 6 },
+  { id: "d5", name: "Diminished 5th", short: "d5", steps: 4, semis: 6 },
+  { id: "P5", name: "Perfect 5th", short: "P5", steps: 4, semis: 7 },
+  { id: "m6", name: "Minor 6th", short: "m6", steps: 5, semis: 8 },
+  { id: "M6", name: "Major 6th", short: "M6", steps: 5, semis: 9 },
+  { id: "m7", name: "Minor 7th", short: "m7", steps: 6, semis: 10 },
+  { id: "M7", name: "Major 7th", short: "M7", steps: 6, semis: 11 },
+  { id: "P8", name: "Octave", short: "P8", steps: 7, semis: 12 },
+];
+export const intervalById = (id: string) => INTERVALS.find((i) => i.id === id)!;
+
+/** The note `steps` letters and `semis` half steps above (or below, with negatives) `n`. */
+export function moveBy(n: Note, steps: number, semis: number): Note {
+  const total = n.letter + steps;
+  const letter = ((total % 7) + 7) % 7;
+  const octave = n.octave + Math.floor(total / 7);
+  const natural = 12 * (octave + 1) + NATURAL[letter];
+  return { letter, octave, acc: midiOf(n) + semis - natural };
+}
+
+export const above = (n: Note, i: Pick<Interval, "steps" | "semis">) => moveBy(n, i.steps, i.semis);
+export const below = (n: Note, i: Pick<Interval, "steps" | "semis">) => moveBy(n, -i.steps, -i.semis);
+
+/** A chord quality: its notes above the root, as letter steps and half steps. */
+export interface Quality {
+  id: string;
+  name: string;
+  /** How a chart writes it after the root ("m7♭5"); "" for a major triad. */
+  symbol: string;
+  tones: { steps: number; semis: number }[];
+}
+
+const T = (steps: number, semis: number) => ({ steps, semis });
+
+export const TRIADS: Quality[] = [
+  { id: "maj", name: "Major", symbol: "", tones: [T(2, 4), T(4, 7)] },
+  { id: "min", name: "Minor", symbol: "m", tones: [T(2, 3), T(4, 7)] },
+  { id: "dim", name: "Diminished", symbol: "dim", tones: [T(2, 3), T(4, 6)] },
+  { id: "aug", name: "Augmented", symbol: "aug", tones: [T(2, 4), T(4, 8)] },
+];
+
+export const SEVENTHS: Quality[] = [
+  { id: "maj7", name: "Major 7th", symbol: "maj7", tones: [T(2, 4), T(4, 7), T(6, 11)] },
+  { id: "7", name: "Dominant 7th", symbol: "7", tones: [T(2, 4), T(4, 7), T(6, 10)] },
+  { id: "m7", name: "Minor 7th", symbol: "m7", tones: [T(2, 3), T(4, 7), T(6, 10)] },
+  { id: "m7b5", name: "Half-diminished", symbol: "m7♭5", tones: [T(2, 3), T(4, 6), T(6, 10)] },
+  { id: "dim7", name: "Diminished 7th", symbol: "dim7", tones: [T(2, 3), T(4, 6), T(6, 9)] },
+  { id: "mMaj7", name: "Minor-major 7th", symbol: "m(maj7)", tones: [T(2, 3), T(4, 7), T(6, 11)] },
+];
+
+/** A chord's notes from its root up, in root position. */
+export const chordNotes = (root: Note, q: Quality): Note[] => [root, ...q.tones.map((t) => above(root, t))];
+
+/** "C E G": a chord's spelling. */
+export const spellingText = (notes: Note[]) => notes.map(noteText).join(" ");
+
+/** A random whole number below `n`. */
+const pick = (n: number, rand: () => number) => Math.min(n - 1, Math.floor(rand() * n));
+export const choose = <T>(items: readonly T[], rand: () => number): T => items[pick(items.length, rand)];
+
+export function shuffled<T>(items: T[], rand: () => number): T[] {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = pick(i + 1, rand);
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+/** The roots a question starts from: the naturals and the sharps and flats a chart uses most. */
+const ROOT_NAMES: [letter: number, acc: number][] = [
+  [0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [5, 0], [6, 0],
+  [6, -1], [2, -1], [5, -1], [1, -1], [4, -1], [3, 1], [0, 1],
+];
+
+/** Whether every note can be written with at most one sharp or flat. */
+const plain = (notes: Note[]) => notes.every((n) => Math.abs(n.acc) <= 1);
+
+/** Where a written question sits: around the treble staff (E4 to F5) or the bass staff (G2 to A3), so few ledger lines. */
+export type Clef = "treble" | "bass";
+const STAFF_BOTTOM: Record<Clef, Note> = { treble: { letter: 2, acc: 0, octave: 4 }, bass: { letter: 4, acc: 0, octave: 2 } };
+/** Letter positions from a clef's bottom line (0) up: the staff's top line is 8. */
+export const staffPosition = (n: Note, clef: Clef) => n.letter + 7 * n.octave - (STAFF_BOTTOM[clef].letter + 7 * STAFF_BOTTOM[clef].octave);
+
+/**
+ * A root for a question whose notes are `build(root)`: spelled with at most one sharp or flat each and, for a staff,
+ * all between the ledger line under it and the one over it. Null if no root fits (it always does for these topics).
+ */
+export function pickRoot(build: (root: Note) => Note[], rand: () => number, clef: Clef | null): Note | null {
+  const octaves = clef === "bass" ? [2, 3] : [3, 4, 5];
+  const roots = shuffled(
+    ROOT_NAMES.flatMap(([letter, acc]) => octaves.map((octave) => ({ letter, acc, octave }))),
+    rand,
+  );
+  for (const root of roots) {
+    const notes = build(root);
+    if (!plain(notes)) continue;
+    if (clef) {
+      if (notes.some((n) => staffPosition(n, clef) < -2 || staffPosition(n, clef) > 10)) continue;
+    } else {
+      // To hear: the lowest note between G2 and G4, the highest under C6.
+      const low = Math.min(...notes.map(midiOf));
+      const high = Math.max(...notes.map(midiOf));
+      if (low < 43 || low > 67 || high > 84) continue;
+    }
+    return root;
+  }
+  return null;
+}
+
+/** Spellings that look right and aren't, for "Spell it": the same sounds with a wrong letter, or one note off by a half step. */
+export function wrongSpellings(right: Note[], rand: () => number, count: number): Note[][] {
+  const key = (ns: Note[]) => ns.map(noteText).join(" ");
+  const seen = new Set([key(right)]);
+  const out: Note[][] = [];
+  const add = (ns: Note[]) => {
+    if (out.length >= count || !ns.every((n) => Math.abs(n.acc) <= 2) || seen.has(key(ns))) return;
+    seen.add(key(ns));
+    out.push(ns);
+  };
+  const others = shuffled(
+    right.flatMap((_, i) => (i === 0 ? [] : [i])),
+    rand,
+  );
+  // One note a half step off: the nearest wrong quality (a minor 3rd for a major one).
+  for (const i of others) for (const d of shuffled([1, -1], rand)) add(right.map((n, j) => (j === i ? { ...n, acc: n.acc + d } : n)));
+  // One note respelled on the next letter (B♯ for C, F♭ for E): the right sound, the wrong name.
+  for (const i of others)
+    for (const d of shuffled([1, -1], rand)) {
+      const n = right[i];
+      add(right.map((m, j) => (j === i ? moveBy(n, d, 0) : m)));
+    }
+  return shuffled(out, rand);
+}
+
+/** Interval answers to pick from for "Spell it": the right note, its enharmonic on the wrong letter, and notes a half step off. */
+export function wrongNotes(right: Note, rand: () => number, count: number): Note[] {
+  const seen = new Set([noteText(right)]);
+  const out: Note[] = [];
+  const add = (n: Note) => {
+    if (out.length >= count || Math.abs(n.acc) > 2 || seen.has(noteText(n))) return;
+    seen.add(noteText(n));
+    out.push(n);
+  };
+  for (const d of shuffled([1, -1], rand)) add(moveBy(right, d, 0));
+  for (const d of shuffled([1, -1], rand)) add({ ...right, acc: right.acc + d });
+  return shuffled(out, rand);
+}

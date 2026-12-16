@@ -296,3 +296,108 @@
     padding-right: 80px;
   }
 }
+
+/* A Learn topic (intervals, triads, seventh chords): its settings in a labelled column like More's, then the question. */
+.topic {
+  display: grid;
+  gap: 32px;
+  max-width: 720px;
+}
+
+.topic-settings {
+  display: grid;
+  gap: 12px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--line);
+}
+
+.topic-field {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.topic-label {
+  color: var(--muted);
+}
+
+.topic-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+
+.topic-symbol {
+  margin-left: 0.4em;
+  color: var(--muted);
+}
+
+.topic-question {
+  display: grid;
+  gap: 16px;
+}
+
+.topic-prompt {
+  font-size: 22px;
+}
+
+/* One bar on the staff. */
+.staff {
+  width: 360px;
+  max-width: 100%;
+  min-height: 130px;
+}
+
+.staff-text {
+  margin: 0;
+  font-size: 22px;
+}
+
+.topic-choices button {
+  min-width: 64px;
+}
+
+.topic-notes {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+/* After an answer: the right one tinted like the bar playing, a wrong pick struck through. */
+.drills .topic-choices button:disabled {
+  opacity: 1;
+  color: var(--muted);
+  cursor: default;
+}
+
+.drills .topic-choices button.right {
+  background: var(--now-bg);
+  box-shadow: inset 0 -2px 0 var(--now-line);
+  color: var(--ink);
+}
+
+.drills .topic-choices button.wrong {
+  color: var(--ink);
+  text-decoration: line-through;
+}
+
+.drill-actions .topic-mute {
+  margin-left: auto;
+}
+
+.drill-actions > .topic-mute[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+@media (max-width: 760px) {
+  .topic-field {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+}
+
+/* No player bar under a topic page. */
+.app.topic-app {
+  padding-bottom: 48px;
+}

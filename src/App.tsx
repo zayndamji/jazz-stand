@@ -1,6 +1,7 @@
 import { Component, Suspense, lazy, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import type { Chart } from "./chart/types";
 import { findChart } from "./charts/imported";
+import { topicById } from "./learn/topics";
 import { SectionNav, TopRow } from "./components/SectionNav";
 import { LearnHub } from "./pages/LearnHub";
 import { Library } from "./pages/Library";
@@ -17,6 +18,8 @@ const TunePage = lazy(() => loadTunePage().then((m) => ({ default: m.TunePage })
 /** The learn page is the tune page laid out with its panel and drills, in a chunk of its own on top of it. */
 const loadLearnPage = () => import("./pages/LearnPage");
 const LearnPage = lazy(() => loadLearnPage().then((m) => ({ default: m.LearnPage })));
+/** A Learn topic's page (the piano and the notation code with it), in a chunk of its own. */
+const TopicPage = lazy(() => import("./pages/TopicPage").then((m) => ({ default: m.TopicPage })));
 if (typeof window !== "undefined") {
   const idle = (window as Window & { requestIdleCallback?: (run: () => void) => void }).requestIdleCallback ?? ((run: () => void) => window.setTimeout(run, 1500));
   idle(() => void loadTunePage().then(() => loadLearnPage()).catch(() => {}));
@@ -32,6 +35,21 @@ function PageLoading({ chart, back, learn }: { chart: Chart; back: string; learn
           <SectionNav section={learn ? "learn" : "play"} play={tuneHref(chart)} learn={learnHref(chart)} />
         </TopRow>
         <h1>{chart.title}</h1>
+        <p className="meta page-loading">Loading…</p>
+      </header>
+    </div>
+  );
+}
+
+/** While a topic's page loads: its back link, the section links and its title where the page puts them. */
+function TopicLoading({ title }: { title: string }) {
+  return (
+    <div className="app">
+      <header className="head">
+        <TopRow back={<span className="back">Learn</span>}>
+          <SectionNav section="learn" play={href("/")} learn={href("/learn")} />
+        </TopRow>
+        <h1>{title}</h1>
         <p className="meta page-loading">Loading…</p>
       </header>
     </div>
@@ -128,15 +146,18 @@ const safe = (id: string) => {
 
 export default function App() {
   const address = useRoute();
-  const id = /^\/(?:tune|solo|learn)\/([^/?#]+)/.exec(address)?.[1];
+  // A Learn topic (/learn/topic/intervals) before a tune's learn page, so "topic" isn't read as a tune.
+  const topicId = /^\/learn\/topic\/([^/?#]+)/.exec(address)?.[1];
+  const topic = topicId ? topicById(topicId) : undefined;
+  const id = topicId ? undefined : /^\/(?:tune|solo|learn)\/([^/?#]+)/.exec(address)?.[1];
   const learning = /^\/learn\//.test(address);
   const hub = /^\/learn\/?(?:[?#]|$)/.test(address);
   const section = /^\/solos?(?:[/?#]|$)/.test(address) ? "solos" : "tracks";
   // Looked up once per tune, so the chart keeps its identity while the address changes settings.
   const chart = useMemo(() => (id ? findChart(id) : undefined), [id]);
   useEffect(() => {
-    document.title = chart ? `${chart.title}${learning ? " · Learn" : ""} · Jazz Stand` : hub ? "Learn · Jazz Stand" : "Jazz Stand";
-  }, [chart, learning, hub]);
+    document.title = chart ? `${chart.title}${learning ? " · Learn" : ""} · Jazz Stand` : topic ? `${topic.name} · Learn · Jazz Stand` : hub ? "Learn · Jazz Stand" : "Jazz Stand";
+  }, [chart, learning, hub, topic]);
   // The address can carry settings after a ?, which the tune reads when it opens: a new link to the tune that's open
   // (pasted, or Back and Forward between two links) opens it again with those settings.
   const link = useMemo(() => parseLink(address), [address]);
@@ -147,7 +168,13 @@ export default function App() {
         {learning ? <LearnPage key={`${chart.id}?${query}`} chart={chart} link={link} /> : <TunePage key={`${chart.id}?${query}`} chart={chart} link={link} />}
       </Suspense>
     </LoadError>
-  ) : hub ? (
+  ) : topic ? (
+    <LoadError key={topic.id}>
+      <Suspense fallback={<TopicLoading title={topic.name} />}>
+        <TopicPage key={topic.id} topic={topic} />
+      </Suspense>
+    </LoadError>
+  ) : hub || topicId ? (
     <LearnHub />
   ) : (
     <Library section={section} missing={id && !chart ? safe(id) : undefined} />
