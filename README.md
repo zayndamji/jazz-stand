@@ -10,7 +10,7 @@ The repo is the framework only. Your tunes stay on your machine, out of git, and
 
 - Sixteen styles: swing (with an optional two-feel), bebop, ballad, bossa nova, samba, Latin (Afro-Cuban, on a 2-3 clave), mambo, cha-cha, calypso, blues shuffle, funk, rock, straight eighths, jazz waltz (3/4), Latin waltz (3/4 in straight eighths) and jazz in 5 (5/4). Any tune can play in any style that fits its meter, and a section can have its own, such as Latin A sections with a swing bridge.
 - Styles are recipes: a short file of rhythm tables or shared parts, so a new style needs no engine changes.
-- A band that plays like a live one: a lighter head, a build through the solos, fills at phrase ends, and no two choruses note for note the same.
+- A band that plays like a live one: a lighter head, a gentle lift through the solos that leaves room for you to solo (the drums never take over, and in bossa the bass and guitar back off), fills at phrase ends, and no two choruses note for note the same.
 - Chord chart and lead sheet views, with the bar that's playing highlighted. Click any bar to play from it.
 - Loop a section or any run of bars, with an optional speed-up on each pass.
 - Transpose the tune, or print it for a B♭, E♭ or F instrument or a tenor or baritone sax (in their own octaves) while the band stays in concert pitch.

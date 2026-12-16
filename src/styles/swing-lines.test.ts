@@ -179,8 +179,9 @@ describe("swing ride level", () => {
       const mean = (x: number[]) => x.reduce((a, b) => a + b, 0) / x.length;
       expect(mean(after) - mean(before)).toBeLessThan(3);
       const peak = Math.max(...[2, 3, 4].map((c) => chorusLevel(s, c)));
-      expect(peak - chorusLevel(s, 1)).toBeLessThan(6.5);
-      expect(peak - chorusLevel(s, 1)).toBeGreaterThan(2);
+      // The solos lift a little, never into the lead (the maintainer, 2026-12-16: the drums grew into the centerpiece).
+      expect(peak - chorusLevel(s, 1)).toBeLessThan(4);
+      expect(peak - chorusLevel(s, 1)).toBeGreaterThan(0.5);
     });
   }
 });

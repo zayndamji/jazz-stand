@@ -215,7 +215,11 @@ export const bossa = partStyle({
   moment: bossaMoment({ guitar: GUITAR_FIGURES, sparseGuitar: SPARSE, hats: HAT_FIGURES, bass: BASS_FIGURES, bassVariations: BASS_VARIATIONS, method: "B", guitarB: GUITAR_B, guitarC: GUITAR_C, guitarTurn: GUITAR_TURN,
     // A chart without a guitar plays the jazz band after Henderson's Blue Bossa (1963): Warren's bass as the record,
     // Tyner's comping kept to one figure per section (the maintainer's pick, 2026-12-16).
-    jazzBass: "B", jazzPiano: "C" }),
+    jazzBass: "B", jazzPiano: "C",
+    // The bass and guitar 3 dB down behind the soloists, back up for the out-head (Desafinado, Ipanema; 2026-12-16).
+    backOff: 3,
+    // The drums 4 dB down in the solos, so they stay under the band (2026-12-16).
+    soloTrim: 4 }),
   ending: bossaEnding(),
   parts: [
     // The push first, so the bass knows not to ring its beat-3 half note into a pushed chord.
@@ -224,7 +228,7 @@ export const bossa = partStyle({
     bossaGuitar({ figures: GUITAR_FIGURES }),
     bossaPiano({ grooves: PIANO_GROOVES, adds: ADDS, method: "B", sparse: PIANO_SPARSE }),
     // Without a guitar La Roca's cymbal (1 2 &2 3 4 &4, steady); in every bossa the out-head as strong as the solos.
-    bossaDrums({ hat: HAT, hats: HAT_FIGURES, ands: ANDS, kick: KICK, rim: RIM, jazz: "C", outheadUp: true }),
+    bossaDrums({ hat: HAT, hats: HAT_FIGURES, ands: ANDS, kick: KICK, rim: RIM, jazz: "C", outheadUp: true, rimLevel: 0.4 }),
   ],
   finish: ringGuitar,
 });

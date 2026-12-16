@@ -336,7 +336,7 @@ exports[`style snapshots > ballad-form in bossa 1`] = `
     "guitar": 618,
     "piano": 182,
   },
-  "hash": "89499504749f0476",
+  "hash": "be9e1295c59254d3",
 }
 `;
 
@@ -346,7 +346,7 @@ exports[`style snapshots > ballad-form in bossa, bass and drums 1`] = `
     "bass": 406,
     "drums": 1173,
   },
-  "hash": "e09457996afab9eb",
+  "hash": "d7f1feb8d3878ca6",
 }
 `;
 
@@ -358,7 +358,7 @@ exports[`style snapshots > ballad-form in bossa, brushes 1`] = `
     "guitar": 618,
     "piano": 182,
   },
-  "hash": "2560d927b36a97c4",
+  "hash": "5287750621fb013d",
 }
 `;
 
@@ -370,7 +370,7 @@ exports[`style snapshots > ballad-form in bossa, comp blues 1`] = `
     "guitar": 618,
     "piano": 182,
   },
-  "hash": "89499504749f0476",
+  "hash": "be9e1295c59254d3",
 }
 `;
 
@@ -382,19 +382,19 @@ exports[`style snapshots > ballad-form in bossa, comp busy 1`] = `
     "guitar": 618,
     "piano": 182,
   },
-  "hash": "89499504749f0476",
+  "hash": "be9e1295c59254d3",
 }
 `;
 
 exports[`style snapshots > ballad-form in bossa, comp sparse 1`] = `
 {
   "count": {
-    "bass": 251,
-    "drums": 1219,
-    "guitar": 643,
-    "piano": 56,
+    "bass": 248,
+    "drums": 1279,
+    "guitar": 625,
+    "piano": 59,
   },
-  "hash": "81bbacc30432d1fb",
+  "hash": "227fd9d41f1419bb",
 }
 `;
 
@@ -406,7 +406,7 @@ exports[`style snapshots > ballad-form in bossa, density 0.7 1`] = `
     "guitar": 638,
     "piano": 137,
   },
-  "hash": "5fa32764669d55be",
+  "hash": "505d085ec621b820",
 }
 `;
 
@@ -418,7 +418,7 @@ exports[`style snapshots > ballad-form in bossa, density 1.3 1`] = `
     "guitar": 634,
     "piano": 176,
   },
-  "hash": "f3c3044f32f882de",
+  "hash": "886dd7ec1ce1bb08",
 }
 `;
 
@@ -430,7 +430,7 @@ exports[`style snapshots > ballad-form in bossa, pedal 1`] = `
     "guitar": 618,
     "piano": 182,
   },
-  "hash": "89499504749f0476",
+  "hash": "be9e1295c59254d3",
 }
 `;
 
@@ -442,7 +442,7 @@ exports[`style snapshots > ballad-form in bossa, slow 1`] = `
     "guitar": 618,
     "piano": 182,
   },
-  "hash": "3058203926d75069",
+  "hash": "f69a12bccf9a327f",
 }
 `;
 
@@ -466,7 +466,7 @@ exports[`style snapshots > ballad-form in bossa, swing 0.6 1`] = `
     "guitar": 618,
     "piano": 182,
   },
-  "hash": "89499504749f0476",
+  "hash": "be9e1295c59254d3",
 }
 `;
 
@@ -478,7 +478,7 @@ exports[`style snapshots > ballad-form in bossa, trading fours 1`] = `
     "guitar": 515,
     "piano": 174,
   },
-  "hash": "c8207e5ea98694f5",
+  "hash": "cc782e6397b495e9",
 }
 `;
 
@@ -490,7 +490,7 @@ exports[`style snapshots > ballad-form in bossa, transposed 1`] = `
     "guitar": 648,
     "piano": 146,
   },
-  "hash": "09df2c75d88669b0",
+  "hash": "04cf8b02d342c95b",
 }
 `;
 
@@ -502,7 +502,7 @@ exports[`style snapshots > ballad-form in bossa, up tempo 1`] = `
     "guitar": 618,
     "piano": 182,
   },
-  "hash": "3d46918cb2f4f5a9",
+  "hash": "9ab72a8c3d11771c",
 }
 `;
 
@@ -1676,7 +1676,7 @@ exports[`style snapshots > ballad-form in samba 1`] = `
     "guitar": 609,
     "piano": 245,
   },
-  "hash": "3c4143064ccc2ea0",
+  "hash": "bef524fb815858df",
 }
 `;
 
@@ -1686,7 +1686,7 @@ exports[`style snapshots > ballad-form in samba, bass and drums 1`] = `
     "bass": 377,
     "drums": 3413,
   },
-  "hash": "cda5116c265555a6",
+  "hash": "69556102d8dea088",
 }
 `;
 
@@ -1698,7 +1698,7 @@ exports[`style snapshots > ballad-form in samba, brushes 1`] = `
     "guitar": 609,
     "piano": 245,
   },
-  "hash": "93b344324e293611",
+  "hash": "a07befe191f9c97d",
 }
 `;
 
@@ -1710,7 +1710,7 @@ exports[`style snapshots > ballad-form in samba, comp blues 1`] = `
     "guitar": 609,
     "piano": 245,
   },
-  "hash": "3c4143064ccc2ea0",
+  "hash": "bef524fb815858df",
 }
 `;
 
@@ -1722,7 +1722,7 @@ exports[`style snapshots > ballad-form in samba, comp busy 1`] = `
     "guitar": 609,
     "piano": 245,
   },
-  "hash": "3c4143064ccc2ea0",
+  "hash": "bef524fb815858df",
 }
 `;
 
@@ -1734,7 +1734,7 @@ exports[`style snapshots > ballad-form in samba, comp sparse 1`] = `
     "guitar": 609,
     "piano": 95,
   },
-  "hash": "f8488e1480f3c1af",
+  "hash": "06325a59d3e56674",
 }
 `;
 
@@ -1746,7 +1746,7 @@ exports[`style snapshots > ballad-form in samba, density 0.7 1`] = `
     "guitar": 616,
     "piano": 171,
   },
-  "hash": "ffd263669e51e715",
+  "hash": "707385815d002ea2",
 }
 `;
 
@@ -1758,7 +1758,7 @@ exports[`style snapshots > ballad-form in samba, density 1.3 1`] = `
     "guitar": 595,
     "piano": 249,
   },
-  "hash": "ccae3136636e9d07",
+  "hash": "cdb066601243a77a",
 }
 `;
 
@@ -1770,7 +1770,7 @@ exports[`style snapshots > ballad-form in samba, pedal 1`] = `
     "guitar": 609,
     "piano": 245,
   },
-  "hash": "3c4143064ccc2ea0",
+  "hash": "bef524fb815858df",
 }
 `;
 
@@ -1782,7 +1782,7 @@ exports[`style snapshots > ballad-form in samba, slow 1`] = `
     "guitar": 609,
     "piano": 245,
   },
-  "hash": "691bd9948c2ef33b",
+  "hash": "b0fa8337df078dff",
 }
 `;
 
@@ -1806,7 +1806,7 @@ exports[`style snapshots > ballad-form in samba, swing 0.6 1`] = `
     "guitar": 609,
     "piano": 245,
   },
-  "hash": "3c4143064ccc2ea0",
+  "hash": "bef524fb815858df",
 }
 `;
 
@@ -1818,7 +1818,7 @@ exports[`style snapshots > ballad-form in samba, trading fours 1`] = `
     "guitar": 514,
     "piano": 206,
   },
-  "hash": "eb68432a68e33797",
+  "hash": "f698679bb557b0ff",
 }
 `;
 
@@ -1830,7 +1830,7 @@ exports[`style snapshots > ballad-form in samba, transposed 1`] = `
     "guitar": 596,
     "piano": 197,
   },
-  "hash": "2e9caa6ca1b799b1",
+  "hash": "0a51589151e67187",
 }
 `;
 
@@ -1842,7 +1842,7 @@ exports[`style snapshots > ballad-form in samba, up tempo 1`] = `
     "guitar": 609,
     "piano": 245,
   },
-  "hash": "16b9a5b26e0c3d0b",
+  "hash": "51bd6c1419b60817",
 }
 `;
 
@@ -2017,7 +2017,7 @@ exports[`style snapshots > ballad-form in swing 1`] = `
     "drums": 945,
     "piano": 194,
   },
-  "hash": "0abedc893e88f3cb",
+  "hash": "a0db2524be7f1e64",
 }
 `;
 
@@ -2027,7 +2027,7 @@ exports[`style snapshots > ballad-form in swing, bass and drums 1`] = `
     "bass": 492,
     "drums": 945,
   },
-  "hash": "508188bc5afd32c9",
+  "hash": "212dfa9b910561d8",
 }
 `;
 
@@ -2038,7 +2038,7 @@ exports[`style snapshots > ballad-form in swing, brushes 1`] = `
     "drums": 945,
     "piano": 194,
   },
-  "hash": "ab69e29ccf355c96",
+  "hash": "8fb2bdde1b21f240",
 }
 `;
 
@@ -2049,7 +2049,7 @@ exports[`style snapshots > ballad-form in swing, comp blues 1`] = `
     "drums": 1011,
     "piano": 215,
   },
-  "hash": "978e22e887b948ee",
+  "hash": "43fa3c78ea4d410a",
 }
 `;
 
@@ -2060,7 +2060,7 @@ exports[`style snapshots > ballad-form in swing, comp busy 1`] = `
     "drums": 1004,
     "piano": 197,
   },
-  "hash": "361250a7da259fcd",
+  "hash": "55b89decc7b63c24",
 }
 `;
 
@@ -2071,7 +2071,7 @@ exports[`style snapshots > ballad-form in swing, comp sparse 1`] = `
     "drums": 968,
     "piano": 108,
   },
-  "hash": "d2bad0770068cd4a",
+  "hash": "656a0038c81394d1",
 }
 `;
 
@@ -2082,7 +2082,7 @@ exports[`style snapshots > ballad-form in swing, density 0.7 1`] = `
     "drums": 976,
     "piano": 195,
   },
-  "hash": "fe82215b68882ae8",
+  "hash": "d0baa4674eb2d900",
 }
 `;
 
@@ -2093,7 +2093,7 @@ exports[`style snapshots > ballad-form in swing, density 1.3 1`] = `
     "drums": 927,
     "piano": 194,
   },
-  "hash": "1d14352151ee2f8c",
+  "hash": "8dcadaa0151bfcb4",
 }
 `;
 
@@ -2104,7 +2104,7 @@ exports[`style snapshots > ballad-form in swing, pedal 1`] = `
     "drums": 945,
     "piano": 194,
   },
-  "hash": "0abedc893e88f3cb",
+  "hash": "a0db2524be7f1e64",
 }
 `;
 
@@ -2115,7 +2115,7 @@ exports[`style snapshots > ballad-form in swing, slow 1`] = `
     "drums": 945,
     "piano": 194,
   },
-  "hash": "ee584cf224f9148a",
+  "hash": "72c1eb87b1a52e87",
 }
 `;
 
@@ -2137,7 +2137,7 @@ exports[`style snapshots > ballad-form in swing, swing 0.6 1`] = `
     "drums": 951,
     "piano": 194,
   },
-  "hash": "97fc0597cf7e5ebd",
+  "hash": "b42406bb99ae3849",
 }
 `;
 
@@ -2148,7 +2148,7 @@ exports[`style snapshots > ballad-form in swing, trading fours 1`] = `
     "drums": 942,
     "piano": 162,
   },
-  "hash": "b35b912a33bb79e3",
+  "hash": "fc48fe2da81bc382",
 }
 `;
 
@@ -2159,7 +2159,7 @@ exports[`style snapshots > ballad-form in swing, transposed 1`] = `
     "drums": 945,
     "piano": 198,
   },
-  "hash": "172c84f3d4d791ed",
+  "hash": "ee7d6ad4593b1d9e",
 }
 `;
 
@@ -2170,7 +2170,7 @@ exports[`style snapshots > ballad-form in swing, two-feel 1`] = `
     "drums": 1053,
     "piano": 169,
   },
-  "hash": "5930d4ab42137d48",
+  "hash": "b2f3bf92676363f2",
 }
 `;
 
@@ -2181,7 +2181,7 @@ exports[`style snapshots > ballad-form in swing, up tempo 1`] = `
     "drums": 945,
     "piano": 194,
   },
-  "hash": "7510d9d407f3c47f",
+  "hash": "2a35548159fe4504",
 }
 `;
 
@@ -2521,7 +2521,7 @@ exports[`style snapshots > bossa-form in bossa 1`] = `
     "guitar": 700,
     "piano": 162,
   },
-  "hash": "769e7dcce6231f6c",
+  "hash": "d935870205da096c",
 }
 `;
 
@@ -2531,7 +2531,7 @@ exports[`style snapshots > bossa-form in bossa, bass and drums 1`] = `
     "bass": 443,
     "drums": 1283,
   },
-  "hash": "89f8cb0a386798e6",
+  "hash": "e2efcc99a8a5f512",
 }
 `;
 
@@ -2543,7 +2543,7 @@ exports[`style snapshots > bossa-form in bossa, brushes 1`] = `
     "guitar": 700,
     "piano": 162,
   },
-  "hash": "b90aea8a328e2924",
+  "hash": "8bcaa4c83ce9cdb8",
 }
 `;
 
@@ -2555,7 +2555,7 @@ exports[`style snapshots > bossa-form in bossa, comp blues 1`] = `
     "guitar": 700,
     "piano": 162,
   },
-  "hash": "769e7dcce6231f6c",
+  "hash": "d935870205da096c",
 }
 `;
 
@@ -2567,19 +2567,19 @@ exports[`style snapshots > bossa-form in bossa, comp busy 1`] = `
     "guitar": 700,
     "piano": 162,
   },
-  "hash": "769e7dcce6231f6c",
+  "hash": "d935870205da096c",
 }
 `;
 
 exports[`style snapshots > bossa-form in bossa, comp sparse 1`] = `
 {
   "count": {
-    "bass": 276,
-    "drums": 1301,
-    "guitar": 694,
-    "piano": 56,
+    "bass": 290,
+    "drums": 1406,
+    "guitar": 701,
+    "piano": 65,
   },
-  "hash": "2a347fa8e990a1cb",
+  "hash": "9a53bcb317c55274",
 }
 `;
 
@@ -2591,7 +2591,7 @@ exports[`style snapshots > bossa-form in bossa, density 0.7 1`] = `
     "guitar": 687,
     "piano": 168,
   },
-  "hash": "ace36c0aa9c6ed35",
+  "hash": "986038eb7e3893bc",
 }
 `;
 
@@ -2603,7 +2603,7 @@ exports[`style snapshots > bossa-form in bossa, density 1.3 1`] = `
     "guitar": 708,
     "piano": 168,
   },
-  "hash": "d10c7999a6860f9f",
+  "hash": "226312d18dc5a0fe",
 }
 `;
 
@@ -2615,7 +2615,7 @@ exports[`style snapshots > bossa-form in bossa, pedal 1`] = `
     "guitar": 700,
     "piano": 162,
   },
-  "hash": "769e7dcce6231f6c",
+  "hash": "d935870205da096c",
 }
 `;
 
@@ -2627,7 +2627,7 @@ exports[`style snapshots > bossa-form in bossa, slow 1`] = `
     "guitar": 700,
     "piano": 162,
   },
-  "hash": "c8ff9fa0460c2f5d",
+  "hash": "33d816ed41b2f5c3",
 }
 `;
 
@@ -2651,7 +2651,7 @@ exports[`style snapshots > bossa-form in bossa, swing 0.6 1`] = `
     "guitar": 700,
     "piano": 162,
   },
-  "hash": "769e7dcce6231f6c",
+  "hash": "d935870205da096c",
 }
 `;
 
@@ -2663,7 +2663,7 @@ exports[`style snapshots > bossa-form in bossa, trading fours 1`] = `
     "guitar": 593,
     "piano": 150,
   },
-  "hash": "bb4743f82aa9a029",
+  "hash": "efef14363159a313",
 }
 `;
 
@@ -2675,7 +2675,7 @@ exports[`style snapshots > bossa-form in bossa, transposed 1`] = `
     "guitar": 712,
     "piano": 173,
   },
-  "hash": "9d0a545818d9187b",
+  "hash": "24027c3a06f096fc",
 }
 `;
 
@@ -2687,7 +2687,7 @@ exports[`style snapshots > bossa-form in bossa, up tempo 1`] = `
     "guitar": 700,
     "piano": 162,
   },
-  "hash": "22cf3aafe58509e7",
+  "hash": "f738a016cc66c1a5",
 }
 `;
 
@@ -3861,7 +3861,7 @@ exports[`style snapshots > bossa-form in samba 1`] = `
     "guitar": 678,
     "piano": 190,
   },
-  "hash": "48ccdd3f94877fda",
+  "hash": "0f3952bcf2244105",
 }
 `;
 
@@ -3871,7 +3871,7 @@ exports[`style snapshots > bossa-form in samba, bass and drums 1`] = `
     "bass": 423,
     "drums": 3795,
   },
-  "hash": "e87f1521f5db5bf4",
+  "hash": "cf01b834d59370ac",
 }
 `;
 
@@ -3883,7 +3883,7 @@ exports[`style snapshots > bossa-form in samba, brushes 1`] = `
     "guitar": 678,
     "piano": 190,
   },
-  "hash": "f46b5614d14ed970",
+  "hash": "27328a90b5d0e56d",
 }
 `;
 
@@ -3895,7 +3895,7 @@ exports[`style snapshots > bossa-form in samba, comp blues 1`] = `
     "guitar": 678,
     "piano": 190,
   },
-  "hash": "48ccdd3f94877fda",
+  "hash": "0f3952bcf2244105",
 }
 `;
 
@@ -3907,7 +3907,7 @@ exports[`style snapshots > bossa-form in samba, comp busy 1`] = `
     "guitar": 678,
     "piano": 190,
   },
-  "hash": "48ccdd3f94877fda",
+  "hash": "0f3952bcf2244105",
 }
 `;
 
@@ -3919,7 +3919,7 @@ exports[`style snapshots > bossa-form in samba, comp sparse 1`] = `
     "guitar": 684,
     "piano": 107,
   },
-  "hash": "93e4c9ede0ae898e",
+  "hash": "6f12357ee83e860f",
 }
 `;
 
@@ -3931,7 +3931,7 @@ exports[`style snapshots > bossa-form in samba, density 0.7 1`] = `
     "guitar": 670,
     "piano": 178,
   },
-  "hash": "f0988034bcac1579",
+  "hash": "ca4c66ba913410b6",
 }
 `;
 
@@ -3943,7 +3943,7 @@ exports[`style snapshots > bossa-form in samba, density 1.3 1`] = `
     "guitar": 679,
     "piano": 252,
   },
-  "hash": "9d191bf2740d09ed",
+  "hash": "ab358168f363b0e3",
 }
 `;
 
@@ -3955,7 +3955,7 @@ exports[`style snapshots > bossa-form in samba, pedal 1`] = `
     "guitar": 678,
     "piano": 190,
   },
-  "hash": "48ccdd3f94877fda",
+  "hash": "0f3952bcf2244105",
 }
 `;
 
@@ -3967,7 +3967,7 @@ exports[`style snapshots > bossa-form in samba, slow 1`] = `
     "guitar": 678,
     "piano": 190,
   },
-  "hash": "5b3072e0b09c6989",
+  "hash": "c8c1ac1637e0a403",
 }
 `;
 
@@ -3991,7 +3991,7 @@ exports[`style snapshots > bossa-form in samba, swing 0.6 1`] = `
     "guitar": 678,
     "piano": 190,
   },
-  "hash": "48ccdd3f94877fda",
+  "hash": "0f3952bcf2244105",
 }
 `;
 
@@ -4003,7 +4003,7 @@ exports[`style snapshots > bossa-form in samba, trading fours 1`] = `
     "guitar": 575,
     "piano": 167,
   },
-  "hash": "eb32b40b0db7678d",
+  "hash": "bfbeba0756570c5a",
 }
 `;
 
@@ -4015,7 +4015,7 @@ exports[`style snapshots > bossa-form in samba, transposed 1`] = `
     "guitar": 675,
     "piano": 247,
   },
-  "hash": "d5c7b9398fb936a1",
+  "hash": "ee395c6f2da8dfe5",
 }
 `;
 
@@ -4027,7 +4027,7 @@ exports[`style snapshots > bossa-form in samba, up tempo 1`] = `
     "guitar": 678,
     "piano": 190,
   },
-  "hash": "88a38a2869e548a3",
+  "hash": "68ba4fa469081a9c",
 }
 `;
 
@@ -4202,7 +4202,7 @@ exports[`style snapshots > bossa-form in swing 1`] = `
     "drums": 1059,
     "piano": 220,
   },
-  "hash": "86aabe16009079f0",
+  "hash": "10ffa528a5046557",
 }
 `;
 
@@ -4212,7 +4212,7 @@ exports[`style snapshots > bossa-form in swing, bass and drums 1`] = `
     "bass": 511,
     "drums": 1059,
   },
-  "hash": "817cfcaea2bb672a",
+  "hash": "30d5991500755098",
 }
 `;
 
@@ -4223,7 +4223,7 @@ exports[`style snapshots > bossa-form in swing, brushes 1`] = `
     "drums": 1059,
     "piano": 220,
   },
-  "hash": "39232d498d25274c",
+  "hash": "12e114b277f6596d",
 }
 `;
 
@@ -4234,7 +4234,7 @@ exports[`style snapshots > bossa-form in swing, comp blues 1`] = `
     "drums": 1051,
     "piano": 232,
   },
-  "hash": "fce423d043e21dc4",
+  "hash": "248db302e7c6f60b",
 }
 `;
 
@@ -4245,7 +4245,7 @@ exports[`style snapshots > bossa-form in swing, comp busy 1`] = `
     "drums": 1030,
     "piano": 243,
   },
-  "hash": "1185e65e566172c7",
+  "hash": "2aa6a403e9ad3c46",
 }
 `;
 
@@ -4256,7 +4256,7 @@ exports[`style snapshots > bossa-form in swing, comp sparse 1`] = `
     "drums": 1112,
     "piano": 115,
   },
-  "hash": "75e70588965e6141",
+  "hash": "b17cfad1a1f5e0bc",
 }
 `;
 
@@ -4267,7 +4267,7 @@ exports[`style snapshots > bossa-form in swing, density 0.7 1`] = `
     "drums": 1018,
     "piano": 222,
   },
-  "hash": "bf942d051c2e1e69",
+  "hash": "06291f047dbecbc7",
 }
 `;
 
@@ -4278,7 +4278,7 @@ exports[`style snapshots > bossa-form in swing, density 1.3 1`] = `
     "drums": 1007,
     "piano": 219,
   },
-  "hash": "38653e7a042adf3e",
+  "hash": "6fb13f15b918c091",
 }
 `;
 
@@ -4289,7 +4289,7 @@ exports[`style snapshots > bossa-form in swing, pedal 1`] = `
     "drums": 1059,
     "piano": 220,
   },
-  "hash": "86aabe16009079f0",
+  "hash": "10ffa528a5046557",
 }
 `;
 
@@ -4300,7 +4300,7 @@ exports[`style snapshots > bossa-form in swing, slow 1`] = `
     "drums": 1072,
     "piano": 213,
   },
-  "hash": "d5114af0c9d8c9c7",
+  "hash": "624585ff78539eac",
 }
 `;
 
@@ -4322,7 +4322,7 @@ exports[`style snapshots > bossa-form in swing, swing 0.6 1`] = `
     "drums": 1026,
     "piano": 218,
   },
-  "hash": "ffa2b9e19db379b4",
+  "hash": "d53d64cf1aa831c3",
 }
 `;
 
@@ -4333,7 +4333,7 @@ exports[`style snapshots > bossa-form in swing, trading fours 1`] = `
     "drums": 1044,
     "piano": 186,
   },
-  "hash": "9abdd8ac8641480a",
+  "hash": "a64ffe24a83bd3c1",
 }
 `;
 
@@ -4344,7 +4344,7 @@ exports[`style snapshots > bossa-form in swing, transposed 1`] = `
     "drums": 1051,
     "piano": 217,
   },
-  "hash": "1d227d284410e38d",
+  "hash": "0350b3629752de0c",
 }
 `;
 
@@ -4355,7 +4355,7 @@ exports[`style snapshots > bossa-form in swing, two-feel 1`] = `
     "drums": 1188,
     "piano": 183,
   },
-  "hash": "cdf7644b6017f859",
+  "hash": "2dc29b249c53924e",
 }
 `;
 
@@ -4366,7 +4366,7 @@ exports[`style snapshots > bossa-form in swing, up tempo 1`] = `
     "drums": 1052,
     "piano": 153,
   },
-  "hash": "61490955e0d235f5",
+  "hash": "7d17f9d367f0862a",
 }
 `;
 
@@ -4870,7 +4870,7 @@ exports[`style snapshots > latin-form in bossa 1`] = `
     "guitar": 641,
     "piano": 147,
   },
-  "hash": "a1b0760d2830d8ca",
+  "hash": "1166a8cc8888f49a",
 }
 `;
 
@@ -4880,7 +4880,7 @@ exports[`style snapshots > latin-form in bossa, bass and drums 1`] = `
     "bass": 438,
     "drums": 1228,
   },
-  "hash": "940d8e5421b7aaad",
+  "hash": "a7ca4f03fcb330ac",
 }
 `;
 
@@ -4892,7 +4892,7 @@ exports[`style snapshots > latin-form in bossa, brushes 1`] = `
     "guitar": 641,
     "piano": 147,
   },
-  "hash": "9dbc1c427acc9714",
+  "hash": "35b262c908514ce3",
 }
 `;
 
@@ -4904,7 +4904,7 @@ exports[`style snapshots > latin-form in bossa, comp blues 1`] = `
     "guitar": 641,
     "piano": 147,
   },
-  "hash": "a1b0760d2830d8ca",
+  "hash": "1166a8cc8888f49a",
 }
 `;
 
@@ -4916,19 +4916,19 @@ exports[`style snapshots > latin-form in bossa, comp busy 1`] = `
     "guitar": 641,
     "piano": 147,
   },
-  "hash": "a1b0760d2830d8ca",
+  "hash": "1166a8cc8888f49a",
 }
 `;
 
 exports[`style snapshots > latin-form in bossa, comp sparse 1`] = `
 {
   "count": {
-    "bass": 261,
-    "drums": 1240,
-    "guitar": 652,
-    "piano": 44,
+    "bass": 260,
+    "drums": 1293,
+    "guitar": 646,
+    "piano": 60,
   },
-  "hash": "88254db8437845f8",
+  "hash": "89467dc3d3c7de92",
 }
 `;
 
@@ -4940,7 +4940,7 @@ exports[`style snapshots > latin-form in bossa, density 0.7 1`] = `
     "guitar": 653,
     "piano": 110,
   },
-  "hash": "12bb73be09753bea",
+  "hash": "24000e2edfd02ff1",
 }
 `;
 
@@ -4952,7 +4952,7 @@ exports[`style snapshots > latin-form in bossa, density 1.3 1`] = `
     "guitar": 649,
     "piano": 164,
   },
-  "hash": "7656e4e3f700d812",
+  "hash": "039923c840beb832",
 }
 `;
 
@@ -4964,7 +4964,7 @@ exports[`style snapshots > latin-form in bossa, pedal 1`] = `
     "guitar": 641,
     "piano": 147,
   },
-  "hash": "a1b0760d2830d8ca",
+  "hash": "1166a8cc8888f49a",
 }
 `;
 
@@ -4976,7 +4976,7 @@ exports[`style snapshots > latin-form in bossa, slow 1`] = `
     "guitar": 641,
     "piano": 147,
   },
-  "hash": "931ad7ae7e6620c0",
+  "hash": "c609af3bbf06353e",
 }
 `;
 
@@ -5000,7 +5000,7 @@ exports[`style snapshots > latin-form in bossa, swing 0.6 1`] = `
     "guitar": 641,
     "piano": 147,
   },
-  "hash": "a1b0760d2830d8ca",
+  "hash": "1166a8cc8888f49a",
 }
 `;
 
@@ -5012,7 +5012,7 @@ exports[`style snapshots > latin-form in bossa, trading fours 1`] = `
     "guitar": 537,
     "piano": 130,
   },
-  "hash": "dd00a21a1bb04731",
+  "hash": "62f92350cddfa074",
 }
 `;
 
@@ -5024,7 +5024,7 @@ exports[`style snapshots > latin-form in bossa, transposed 1`] = `
     "guitar": 650,
     "piano": 165,
   },
-  "hash": "a3faa03fa31cab82",
+  "hash": "dd9fe8b420bd9cdd",
 }
 `;
 
@@ -5036,7 +5036,7 @@ exports[`style snapshots > latin-form in bossa, up tempo 1`] = `
     "guitar": 641,
     "piano": 147,
   },
-  "hash": "c7beaf27470a1b45",
+  "hash": "5e15b2b4c841e6ee",
 }
 `;
 
@@ -5717,7 +5717,7 @@ exports[`style snapshots > latin-form in latin 1`] = `
     "drums": 1182,
     "piano": 237,
   },
-  "hash": "8a58bc561c5cdfaa",
+  "hash": "d973272d346582a9",
 }
 `;
 
@@ -5727,7 +5727,7 @@ exports[`style snapshots > latin-form in latin, bass and drums 1`] = `
     "bass": 332,
     "drums": 1182,
   },
-  "hash": "8a5687deeca6a188",
+  "hash": "2ae1f61c235c96ce",
 }
 `;
 
@@ -5738,7 +5738,7 @@ exports[`style snapshots > latin-form in latin, brushes 1`] = `
     "drums": 1182,
     "piano": 237,
   },
-  "hash": "799830d9b4067b3d",
+  "hash": "da955ae9baf0b662",
 }
 `;
 
@@ -5749,7 +5749,7 @@ exports[`style snapshots > latin-form in latin, comp blues 1`] = `
     "drums": 1173,
     "piano": 244,
   },
-  "hash": "1fcc5d36c25ec53c",
+  "hash": "a2ae227568733d6a",
 }
 `;
 
@@ -5760,7 +5760,7 @@ exports[`style snapshots > latin-form in latin, comp busy 1`] = `
     "drums": 1170,
     "piano": 228,
   },
-  "hash": "395fe60bce601de5",
+  "hash": "fa63605046b04f02",
 }
 `;
 
@@ -5771,7 +5771,7 @@ exports[`style snapshots > latin-form in latin, comp sparse 1`] = `
     "drums": 1175,
     "piano": 90,
   },
-  "hash": "20067a7d59a47c3a",
+  "hash": "9b5ff96299b27420",
 }
 `;
 
@@ -5782,7 +5782,7 @@ exports[`style snapshots > latin-form in latin, density 0.7 1`] = `
     "drums": 1165,
     "piano": 165,
   },
-  "hash": "158e2d2e52c2cfb4",
+  "hash": "e7690de74308e084",
 }
 `;
 
@@ -5793,7 +5793,7 @@ exports[`style snapshots > latin-form in latin, density 1.3 1`] = `
     "drums": 1177,
     "piano": 286,
   },
-  "hash": "5052f1f6b2a4b14a",
+  "hash": "cfd343b302f0a263",
 }
 `;
 
@@ -5804,7 +5804,7 @@ exports[`style snapshots > latin-form in latin, pedal 1`] = `
     "drums": 1182,
     "piano": 237,
   },
-  "hash": "8a58bc561c5cdfaa",
+  "hash": "d973272d346582a9",
 }
 `;
 
@@ -5815,7 +5815,7 @@ exports[`style snapshots > latin-form in latin, slow 1`] = `
     "drums": 1165,
     "piano": 264,
   },
-  "hash": "966ee14876e7b78b",
+  "hash": "348faef5ee0c272a",
 }
 `;
 
@@ -5837,7 +5837,7 @@ exports[`style snapshots > latin-form in latin, swing 0.6 1`] = `
     "drums": 1170,
     "piano": 237,
   },
-  "hash": "3123322972672159",
+  "hash": "bb0dd8ec38dbd947",
 }
 `;
 
@@ -5848,7 +5848,7 @@ exports[`style snapshots > latin-form in latin, trading fours 1`] = `
     "drums": 1248,
     "piano": 181,
   },
-  "hash": "e0eebeca9255d3ff",
+  "hash": "2624d5fa7b68749d",
 }
 `;
 
@@ -5859,7 +5859,7 @@ exports[`style snapshots > latin-form in latin, transposed 1`] = `
     "drums": 1185,
     "piano": 249,
   },
-  "hash": "7b36e332abd34a8b",
+  "hash": "a6544b5ac52ed86e",
 }
 `;
 
@@ -5870,7 +5870,7 @@ exports[`style snapshots > latin-form in latin, up tempo 1`] = `
     "drums": 1167,
     "piano": 233,
   },
-  "hash": "bc4ab2f094fdc833",
+  "hash": "9a363db8856720e0",
 }
 `;
 
@@ -6210,7 +6210,7 @@ exports[`style snapshots > latin-form in samba 1`] = `
     "guitar": 609,
     "piano": 213,
   },
-  "hash": "ac52385f830c950d",
+  "hash": "d612588ef18cdb26",
 }
 `;
 
@@ -6220,7 +6220,7 @@ exports[`style snapshots > latin-form in samba, bass and drums 1`] = `
     "bass": 413,
     "drums": 3537,
   },
-  "hash": "324b24e6efb307ef",
+  "hash": "868a5736d0942470",
 }
 `;
 
@@ -6232,7 +6232,7 @@ exports[`style snapshots > latin-form in samba, brushes 1`] = `
     "guitar": 609,
     "piano": 213,
   },
-  "hash": "c8824a63f40c90d6",
+  "hash": "930ca8efb0fb6d80",
 }
 `;
 
@@ -6244,7 +6244,7 @@ exports[`style snapshots > latin-form in samba, comp blues 1`] = `
     "guitar": 609,
     "piano": 213,
   },
-  "hash": "ac52385f830c950d",
+  "hash": "d612588ef18cdb26",
 }
 `;
 
@@ -6256,7 +6256,7 @@ exports[`style snapshots > latin-form in samba, comp busy 1`] = `
     "guitar": 609,
     "piano": 213,
   },
-  "hash": "ac52385f830c950d",
+  "hash": "d612588ef18cdb26",
 }
 `;
 
@@ -6268,7 +6268,7 @@ exports[`style snapshots > latin-form in samba, comp sparse 1`] = `
     "guitar": 624,
     "piano": 73,
   },
-  "hash": "0ee5208450e5917a",
+  "hash": "5e9d0eade063d03b",
 }
 `;
 
@@ -6280,7 +6280,7 @@ exports[`style snapshots > latin-form in samba, density 0.7 1`] = `
     "guitar": 619,
     "piano": 175,
   },
-  "hash": "ab00faf0d9635ce2",
+  "hash": "2f3ad5a714509365",
 }
 `;
 
@@ -6292,7 +6292,7 @@ exports[`style snapshots > latin-form in samba, density 1.3 1`] = `
     "guitar": 615,
     "piano": 206,
   },
-  "hash": "344fd8507f076191",
+  "hash": "fe56a875614be8a7",
 }
 `;
 
@@ -6304,7 +6304,7 @@ exports[`style snapshots > latin-form in samba, pedal 1`] = `
     "guitar": 609,
     "piano": 213,
   },
-  "hash": "ac52385f830c950d",
+  "hash": "d612588ef18cdb26",
 }
 `;
 
@@ -6316,7 +6316,7 @@ exports[`style snapshots > latin-form in samba, slow 1`] = `
     "guitar": 609,
     "piano": 213,
   },
-  "hash": "659323170cd9d1f2",
+  "hash": "40031c8c8f8be544",
 }
 `;
 
@@ -6340,7 +6340,7 @@ exports[`style snapshots > latin-form in samba, swing 0.6 1`] = `
     "guitar": 609,
     "piano": 213,
   },
-  "hash": "ac52385f830c950d",
+  "hash": "d612588ef18cdb26",
 }
 `;
 
@@ -6352,7 +6352,7 @@ exports[`style snapshots > latin-form in samba, trading fours 1`] = `
     "guitar": 511,
     "piano": 174,
   },
-  "hash": "fa89cedee87ad3ea",
+  "hash": "a04e1851fa6c18b7",
 }
 `;
 
@@ -6364,7 +6364,7 @@ exports[`style snapshots > latin-form in samba, transposed 1`] = `
     "guitar": 616,
     "piano": 195,
   },
-  "hash": "9c9b39f44682f0f3",
+  "hash": "79e12c9973c81199",
 }
 `;
 
@@ -6376,7 +6376,7 @@ exports[`style snapshots > latin-form in samba, up tempo 1`] = `
     "guitar": 609,
     "piano": 213,
   },
-  "hash": "0e2447fc255b85d7",
+  "hash": "d81fd08ca64eeb21",
 }
 `;
 
@@ -6551,7 +6551,7 @@ exports[`style snapshots > latin-form in swing 1`] = `
     "drums": 1008,
     "piano": 89,
   },
-  "hash": "e891ae47711a6d4d",
+  "hash": "f0503b2aed4da4de",
 }
 `;
 
@@ -6561,7 +6561,7 @@ exports[`style snapshots > latin-form in swing, bass and drums 1`] = `
     "bass": 427,
     "drums": 1008,
   },
-  "hash": "4ea4c1d7c516d771",
+  "hash": "c7c2dc797cc060e1",
 }
 `;
 
@@ -6572,7 +6572,7 @@ exports[`style snapshots > latin-form in swing, brushes 1`] = `
     "drums": 1008,
     "piano": 89,
   },
-  "hash": "2cddc66299c20081",
+  "hash": "b15ebc42d78b4efc",
 }
 `;
 
@@ -6583,7 +6583,7 @@ exports[`style snapshots > latin-form in swing, comp blues 1`] = `
     "drums": 966,
     "piano": 112,
   },
-  "hash": "d551bf80aad6640d",
+  "hash": "5b87262ae5513dfd",
 }
 `;
 
@@ -6594,7 +6594,7 @@ exports[`style snapshots > latin-form in swing, comp busy 1`] = `
     "drums": 1013,
     "piano": 89,
   },
-  "hash": "da726904c06d1cc8",
+  "hash": "88bc610b2b0cd710",
 }
 `;
 
@@ -6605,7 +6605,7 @@ exports[`style snapshots > latin-form in swing, comp sparse 1`] = `
     "drums": 1013,
     "piano": 89,
   },
-  "hash": "da726904c06d1cc8",
+  "hash": "88bc610b2b0cd710",
 }
 `;
 
@@ -6616,7 +6616,7 @@ exports[`style snapshots > latin-form in swing, density 0.7 1`] = `
     "drums": 999,
     "piano": 102,
   },
-  "hash": "2dbb2703cfdf8011",
+  "hash": "1b4ccae63fa672ee",
 }
 `;
 
@@ -6627,7 +6627,7 @@ exports[`style snapshots > latin-form in swing, density 1.3 1`] = `
     "drums": 999,
     "piano": 94,
   },
-  "hash": "cf300bbaed10ce76",
+  "hash": "c3063ade323bd783",
 }
 `;
 
@@ -6638,7 +6638,7 @@ exports[`style snapshots > latin-form in swing, pedal 1`] = `
     "drums": 1008,
     "piano": 89,
   },
-  "hash": "e891ae47711a6d4d",
+  "hash": "f0503b2aed4da4de",
 }
 `;
 
@@ -6649,7 +6649,7 @@ exports[`style snapshots > latin-form in swing, slow 1`] = `
     "drums": 967,
     "piano": 206,
   },
-  "hash": "b83a9e37135462b4",
+  "hash": "91f71c11c8352f2b",
 }
 `;
 
@@ -6671,7 +6671,7 @@ exports[`style snapshots > latin-form in swing, swing 0.6 1`] = `
     "drums": 998,
     "piano": 124,
   },
-  "hash": "a9fc65a9ebef83ca",
+  "hash": "82e6b5ede8b6ed5d",
 }
 `;
 
@@ -6682,7 +6682,7 @@ exports[`style snapshots > latin-form in swing, trading fours 1`] = `
     "drums": 986,
     "piano": 74,
   },
-  "hash": "f4c1ca527ee8bdf4",
+  "hash": "41c909f9aa4abcee",
 }
 `;
 
@@ -6693,7 +6693,7 @@ exports[`style snapshots > latin-form in swing, transposed 1`] = `
     "drums": 977,
     "piano": 102,
   },
-  "hash": "c119eb0959e26a43",
+  "hash": "6dbc1ab07fa3ec7e",
 }
 `;
 
@@ -6704,7 +6704,7 @@ exports[`style snapshots > latin-form in swing, two-feel 1`] = `
     "drums": 1063,
     "piano": 82,
   },
-  "hash": "3eafefac3ab94092",
+  "hash": "6ee74d565adfa6ed",
 }
 `;
 
@@ -6715,7 +6715,7 @@ exports[`style snapshots > latin-form in swing, up tempo 1`] = `
     "drums": 1003,
     "piano": 101,
   },
-  "hash": "6f9bfaeae70064ad",
+  "hash": "dc74332aaab4dac4",
 }
 `;
 
@@ -7055,7 +7055,7 @@ exports[`style snapshots > swing-form in bossa 1`] = `
     "guitar": 663,
     "piano": 178,
   },
-  "hash": "a6ec985039c471d5",
+  "hash": "33963a7b07348c40",
 }
 `;
 
@@ -7065,7 +7065,7 @@ exports[`style snapshots > swing-form in bossa, bass and drums 1`] = `
     "bass": 420,
     "drums": 1224,
   },
-  "hash": "7f6c266279a9c76e",
+  "hash": "d668f5ae3dc069a9",
 }
 `;
 
@@ -7077,7 +7077,7 @@ exports[`style snapshots > swing-form in bossa, brushes 1`] = `
     "guitar": 663,
     "piano": 178,
   },
-  "hash": "e2f8f10169f7578e",
+  "hash": "3707e38e5b47883a",
 }
 `;
 
@@ -7089,7 +7089,7 @@ exports[`style snapshots > swing-form in bossa, comp blues 1`] = `
     "guitar": 663,
     "piano": 178,
   },
-  "hash": "a6ec985039c471d5",
+  "hash": "33963a7b07348c40",
 }
 `;
 
@@ -7101,19 +7101,19 @@ exports[`style snapshots > swing-form in bossa, comp busy 1`] = `
     "guitar": 663,
     "piano": 178,
   },
-  "hash": "a6ec985039c471d5",
+  "hash": "33963a7b07348c40",
 }
 `;
 
 exports[`style snapshots > swing-form in bossa, comp sparse 1`] = `
 {
   "count": {
-    "bass": 268,
-    "drums": 1240,
-    "guitar": 646,
-    "piano": 37,
+    "bass": 273,
+    "drums": 1295,
+    "guitar": 648,
+    "piano": 31,
   },
-  "hash": "0e0a79eb210c6159",
+  "hash": "97b06e7f4eb47af5",
 }
 `;
 
@@ -7125,7 +7125,7 @@ exports[`style snapshots > swing-form in bossa, density 0.7 1`] = `
     "guitar": 645,
     "piano": 152,
   },
-  "hash": "49765cc1962b0576",
+  "hash": "a586b9addc7ee6c2",
 }
 `;
 
@@ -7137,7 +7137,7 @@ exports[`style snapshots > swing-form in bossa, density 1.3 1`] = `
     "guitar": 662,
     "piano": 176,
   },
-  "hash": "dc6b062abd8d52ee",
+  "hash": "5eb680f13884248e",
 }
 `;
 
@@ -7149,7 +7149,7 @@ exports[`style snapshots > swing-form in bossa, pedal 1`] = `
     "guitar": 663,
     "piano": 178,
   },
-  "hash": "a6ec985039c471d5",
+  "hash": "33963a7b07348c40",
 }
 `;
 
@@ -7161,7 +7161,7 @@ exports[`style snapshots > swing-form in bossa, slow 1`] = `
     "guitar": 663,
     "piano": 178,
   },
-  "hash": "be4afa77310168fc",
+  "hash": "1333a7383596e86d",
 }
 `;
 
@@ -7185,7 +7185,7 @@ exports[`style snapshots > swing-form in bossa, swing 0.6 1`] = `
     "guitar": 663,
     "piano": 178,
   },
-  "hash": "a6ec985039c471d5",
+  "hash": "33963a7b07348c40",
 }
 `;
 
@@ -7197,7 +7197,7 @@ exports[`style snapshots > swing-form in bossa, trading fours 1`] = `
     "guitar": 551,
     "piano": 166,
   },
-  "hash": "26a0ecf73ac31f83",
+  "hash": "9cf99074c04312b4",
 }
 `;
 
@@ -7209,7 +7209,7 @@ exports[`style snapshots > swing-form in bossa, transposed 1`] = `
     "guitar": 634,
     "piano": 161,
   },
-  "hash": "4884cafa7e4f5aa6",
+  "hash": "b068bc7fd7dfed55",
 }
 `;
 
@@ -7221,7 +7221,7 @@ exports[`style snapshots > swing-form in bossa, up tempo 1`] = `
     "guitar": 663,
     "piano": 178,
   },
-  "hash": "cbe1c697146a056f",
+  "hash": "c0e2b6144cd93436",
 }
 `;
 
@@ -8395,7 +8395,7 @@ exports[`style snapshots > swing-form in samba 1`] = `
     "guitar": 623,
     "piano": 202,
   },
-  "hash": "9ee5cdaedba53cb7",
+  "hash": "503944142e5194a0",
 }
 `;
 
@@ -8405,7 +8405,7 @@ exports[`style snapshots > swing-form in samba, bass and drums 1`] = `
     "bass": 382,
     "drums": 3532,
   },
-  "hash": "c2e77cf95f089378",
+  "hash": "52167b4d055e928a",
 }
 `;
 
@@ -8417,7 +8417,7 @@ exports[`style snapshots > swing-form in samba, brushes 1`] = `
     "guitar": 623,
     "piano": 202,
   },
-  "hash": "5b0ec02a7302f547",
+  "hash": "274569a30920c819",
 }
 `;
 
@@ -8429,7 +8429,7 @@ exports[`style snapshots > swing-form in samba, comp blues 1`] = `
     "guitar": 623,
     "piano": 202,
   },
-  "hash": "9ee5cdaedba53cb7",
+  "hash": "503944142e5194a0",
 }
 `;
 
@@ -8441,7 +8441,7 @@ exports[`style snapshots > swing-form in samba, comp busy 1`] = `
     "guitar": 623,
     "piano": 202,
   },
-  "hash": "9ee5cdaedba53cb7",
+  "hash": "503944142e5194a0",
 }
 `;
 
@@ -8453,7 +8453,7 @@ exports[`style snapshots > swing-form in samba, comp sparse 1`] = `
     "guitar": 614,
     "piano": 72,
   },
-  "hash": "89baf69d56aae943",
+  "hash": "b5fed3df91424787",
 }
 `;
 
@@ -8465,7 +8465,7 @@ exports[`style snapshots > swing-form in samba, density 0.7 1`] = `
     "guitar": 625,
     "piano": 174,
   },
-  "hash": "9eb27fa00fffa42b",
+  "hash": "dd634099a5b5232d",
 }
 `;
 
@@ -8477,7 +8477,7 @@ exports[`style snapshots > swing-form in samba, density 1.3 1`] = `
     "guitar": 622,
     "piano": 261,
   },
-  "hash": "2d29bb948e2d7de7",
+  "hash": "27f28dfc44c586e0",
 }
 `;
 
@@ -8489,7 +8489,7 @@ exports[`style snapshots > swing-form in samba, pedal 1`] = `
     "guitar": 623,
     "piano": 202,
   },
-  "hash": "9ee5cdaedba53cb7",
+  "hash": "503944142e5194a0",
 }
 `;
 
@@ -8501,7 +8501,7 @@ exports[`style snapshots > swing-form in samba, slow 1`] = `
     "guitar": 623,
     "piano": 202,
   },
-  "hash": "27e4c593dc5f98d4",
+  "hash": "7b2fcba8bd77367d",
 }
 `;
 
@@ -8525,7 +8525,7 @@ exports[`style snapshots > swing-form in samba, swing 0.6 1`] = `
     "guitar": 623,
     "piano": 202,
   },
-  "hash": "9ee5cdaedba53cb7",
+  "hash": "503944142e5194a0",
 }
 `;
 
@@ -8537,7 +8537,7 @@ exports[`style snapshots > swing-form in samba, trading fours 1`] = `
     "guitar": 520,
     "piano": 174,
   },
-  "hash": "461fcd75ad19559f",
+  "hash": "461275487ed27227",
 }
 `;
 
@@ -8549,7 +8549,7 @@ exports[`style snapshots > swing-form in samba, transposed 1`] = `
     "guitar": 611,
     "piano": 205,
   },
-  "hash": "66d30094e818e57f",
+  "hash": "406095c310fcdbef",
 }
 `;
 
@@ -8561,7 +8561,7 @@ exports[`style snapshots > swing-form in samba, up tempo 1`] = `
     "guitar": 623,
     "piano": 202,
   },
-  "hash": "9a79f7c80a300b13",
+  "hash": "5be25b287cd02a7b",
 }
 `;
 
@@ -8736,7 +8736,7 @@ exports[`style snapshots > swing-form in swing 1`] = `
     "drums": 992,
     "piano": 203,
   },
-  "hash": "e6dffd863a29c59f",
+  "hash": "adc7bd589cae971c",
 }
 `;
 
@@ -8746,7 +8746,7 @@ exports[`style snapshots > swing-form in swing, bass and drums 1`] = `
     "bass": 487,
     "drums": 992,
   },
-  "hash": "0d63a3f7f410b915",
+  "hash": "306ec3b7b7d5d027",
 }
 `;
 
@@ -8757,7 +8757,7 @@ exports[`style snapshots > swing-form in swing, brushes 1`] = `
     "drums": 992,
     "piano": 203,
   },
-  "hash": "18a1052c3a49f96d",
+  "hash": "eba3bc8050b1be1f",
 }
 `;
 
@@ -8768,7 +8768,7 @@ exports[`style snapshots > swing-form in swing, comp blues 1`] = `
     "drums": 994,
     "piano": 225,
   },
-  "hash": "b65c21c2559096bc",
+  "hash": "fe747af0509cc4e3",
 }
 `;
 
@@ -8779,7 +8779,7 @@ exports[`style snapshots > swing-form in swing, comp busy 1`] = `
     "drums": 981,
     "piano": 206,
   },
-  "hash": "4fd82e42952ce9dc",
+  "hash": "1e0f0ce5d83cc428",
 }
 `;
 
@@ -8790,7 +8790,7 @@ exports[`style snapshots > swing-form in swing, comp sparse 1`] = `
     "drums": 975,
     "piano": 115,
   },
-  "hash": "75cf7f277839a34f",
+  "hash": "ea52f33e23723247",
 }
 `;
 
@@ -8801,7 +8801,7 @@ exports[`style snapshots > swing-form in swing, density 0.7 1`] = `
     "drums": 1000,
     "piano": 204,
   },
-  "hash": "36e72bc48194ebf2",
+  "hash": "cf959f55efce8105",
 }
 `;
 
@@ -8812,7 +8812,7 @@ exports[`style snapshots > swing-form in swing, density 1.3 1`] = `
     "drums": 993,
     "piano": 203,
   },
-  "hash": "e8cfd516eb15e14d",
+  "hash": "e12908415b680e22",
 }
 `;
 
@@ -8823,7 +8823,7 @@ exports[`style snapshots > swing-form in swing, pedal 1`] = `
     "drums": 992,
     "piano": 203,
   },
-  "hash": "e6dffd863a29c59f",
+  "hash": "adc7bd589cae971c",
 }
 `;
 
@@ -8834,7 +8834,7 @@ exports[`style snapshots > swing-form in swing, slow 1`] = `
     "drums": 992,
     "piano": 203,
   },
-  "hash": "82ef56e1170a8507",
+  "hash": "265db5fc0af02bbc",
 }
 `;
 
@@ -8856,7 +8856,7 @@ exports[`style snapshots > swing-form in swing, swing 0.6 1`] = `
     "drums": 952,
     "piano": 204,
   },
-  "hash": "7c61d8c401f42d06",
+  "hash": "7d88bfcee4b48daf",
 }
 `;
 
@@ -8867,7 +8867,7 @@ exports[`style snapshots > swing-form in swing, trading fours 1`] = `
     "drums": 977,
     "piano": 171,
   },
-  "hash": "f765a7d711a55113",
+  "hash": "d757b733f97b4c68",
 }
 `;
 
@@ -8878,7 +8878,7 @@ exports[`style snapshots > swing-form in swing, transposed 1`] = `
     "drums": 1001,
     "piano": 202,
   },
-  "hash": "8b0d09be7cb68feb",
+  "hash": "41075390df330ddb",
 }
 `;
 
@@ -8889,7 +8889,7 @@ exports[`style snapshots > swing-form in swing, two-feel 1`] = `
     "drums": 1024,
     "piano": 165,
   },
-  "hash": "82113f8d35760ea2",
+  "hash": "b6c169328c800417",
 }
 `;
 
@@ -8900,7 +8900,7 @@ exports[`style snapshots > swing-form in swing, up tempo 1`] = `
     "drums": 990,
     "piano": 63,
   },
-  "hash": "0b29029c01b53dd7",
+  "hash": "77a7900e451a5cc3",
 }
 `;
 

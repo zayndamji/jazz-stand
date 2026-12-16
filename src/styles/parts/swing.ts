@@ -757,7 +757,10 @@ export function swingDrums(o: SwingDrumsOptions): Part {
       if (study && !straight && bar.ref?.part !== "ending" && !bar.tonic) {
         // Half the record's soloist arc: with no soloist on the site, a full drop at each imagined one sounded like the
         // band fading for no reason (the maintainer, 2026-12-15).
-        const db = (place.solo ? 0.5 * soloDb(place, together) + chorusDb(place) : -3 + 0.5 * chorusDb(place)) + (together ? 0.4 * breath(run.seed, i, inPhrase) : 0);
+        // Solos build about half as much again (the maintainer, 2026-12-16: the drums grew into the centerpiece in the
+        // solos; a record's soloist sits on top of that build, the site has none): A-weighted against bass and piano the
+        // solos now sit 1 to 3 dB over the head (before 3 to 5, peaks about 5).
+        const db = (place.solo ? 0.25 * soloDb(place, together) + 0.6 * chorusDb(place) - 2.5 : -3 + 0.5 * chorusDb(place)) + (together ? 0.4 * breath(run.seed, i, inPhrase) : 0);
         kit.drumLevel = 10 ** (db / 20);
       }
       const inTwo = m.inTwo as boolean;

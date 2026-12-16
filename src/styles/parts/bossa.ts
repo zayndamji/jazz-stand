@@ -162,6 +162,13 @@ export interface BossaMomentOptions {
   /** The jazz band's bass and piano on their own methods (each defaults to `jazz`). */
   jazzBass?: Method;
   jazzPiano?: Method;
+  /**
+   * dB the bass and guitar drop behind a soloist, easing in over a solo's first two bars, back up for the out-head (Byrd
+   * and Betts 6 to 7 dB behind the solos on Desafinado, 1962; Gilberto 3 to 5 late in Getz's solo on Ipanema).
+   */
+  backOff?: number;
+  /** dB the drums come down in the solos (Varied only). */
+  soloTrim?: number;
 }
 
 /**
@@ -275,6 +282,9 @@ export function bossaMoment(o: BossaMomentOptions) {
       const cycle = i % 2;
       const { intensity: lift, plan, shout, phraseEnd } = shapes[i];
       kit.drumLevel = drumGain(bar, plan);
+      // Varied: the drums 4 dB down in the solos, so they don't grow into the lead with no soloist on top (the
+      // maintainer, 2026-12-16; on Ipanema the solos had come within 1 to 2 dB of the bass, the record 7 to 10 under).
+      if (!straight && o.soloTrim && (plan.role === "solo" || plan.role === "peak")) kit.drumLevel *= 10 ** (-o.soloTrim / 20);
       kit.clock.bar();
       const solo = plan.role === "solo" || plan.role === "peak";
       if (cycle === 0 && straight) {
@@ -348,10 +358,17 @@ export function bossaMoment(o: BossaMomentOptions) {
             ? tynerBook.grooveFor(bar.chorus, bar.label, (avoid) => weighted(TYNER_PAIRS, random, avoid))[(bar.ref.bar ?? i) % 2]
             : weighted(TYNER_BARS, random);
       }
+      // Behind a soloist the bass and guitar give room (Varied only).
+      let room = 1;
+      if (!straight && o.backOff && places[i].solo) {
+        const place = places[i];
+        const depth = o.backOff * (place.chorus === 0 ? Math.min(1, (place.inChorus + 1) / 2) : 1);
+        room = 10 ** (-depth / 20);
+      }
       return {
         jazzBass, jazzNext, jazzPiano,
         bar, i, t: bar.startBeat, next: music[i + 1], prev: music[i - 1], lift, plan, inPhrase, phraseEnd, shout, solo, sw: 0.5,
-        cycle, figure, guitarFigure, hatFigure, layOut, shift, pianoGain, guitarGain, bassGain: bassLevel, bassFigure, recordBass, guitarCenter, place: places[i],
+        cycle, figure, guitarFigure, hatFigure, layOut, shift, pianoGain, guitarGain: guitarGain * room, bassGain: bassLevel * room, room, soloDrums: 1.05 * 10 ** (-(o.soloTrim ?? 0) / 20), bassFigure, recordBass, guitarCenter, place: places[i],
         range: shifted(PIANO_RANGE, shift), barBass: [] as NoteEvent[], bassMains: [null, null] as (NoteEvent | null)[],
       };
     };
@@ -659,6 +676,8 @@ export interface BossaDrumsOptions {
   jazz?: Method;
   /** The out-head as strong as the solos, with or without a guitar (Ipanema and Blue Bossa both end loudest). */
   outheadUp?: boolean;
+  /** The cross-stick's velocity (0.5 unless given). */
+  rimLevel?: number;
 }
 
 /**
@@ -692,7 +711,7 @@ export function bossaDrums(o: BossaDrumsOptions): Part {
     return (m) => {
       const { bar, t, next, prev, i, lift, solo, plan, shout, phraseEnd, inPhrase } = m;
       // The out-head as strong as the solos (both records' loudest part).
-      if ((jazz || (o.outheadUp && !straight)) && plan.role === "outhead") kit.drumLevel = Math.max(kit.drumLevel, 1.05);
+      if ((jazz || (o.outheadUp && !straight)) && plan.role === "outhead") kit.drumLevel = Math.max(kit.drumLevel, (m.soloDrums as number | undefined) ?? 1.05);
       const head = plan.role === "head" || plan.role === "outhead" || plan.role === "intro";
       if (study && bar.ref?.part !== "ending" && !bar.tonic) kit.drumLevel = 10 ** (bossaDrumDb(m.place as SoloPlace, plan.role, bar.chorus, together, seed, i, inPhrase) / 20);
       const cycle = m.cycle as number;
@@ -713,7 +732,7 @@ export function bossaDrums(o: BossaDrumsOptions): Part {
         : null;
       const hats = cymbal ?? (ride ? o.hat : plain ? o.hat : o.hats[hatFigure].bars[cycle]);
       const hatLevel = (plan.role === "head" && !(study && bar.chorus > 1)) || (plan.role === "outhead" && !study) || plan.role === "intro" ? 0.94 : 1;
-      for (let e = 0; e < hatEnd; e++) if (hats[e] > 0) drum(t + e * 0.5, ride ? "ride" : "hat", (hats[e] + (e % 2 ? o.ands : 0)) * lift * hatLevel * (ride ? 0.85 : 1), 0.22);
+      for (let e = 0; e < hatEnd; e++) if (hats[e] > 0) drum(t + e * 0.5, ride ? "ride" : "hat", (hats[e] + (e % 2 ? o.ands : 0)) * lift * hatLevel * (ride ? 0.62 : 1), 0.22);
       // The heads on brushes (B, C): soft eighths on the snare under the hats, as on the vocal choruses.
       // The out-head is the record's loudest part, eighths on the snare well up.
       const brushUp = plan.role === "outhead" ? 1.6 : 1;
@@ -730,9 +749,9 @@ export function bossaDrums(o: BossaDrumsOptions): Part {
       const kickAt = (beat: number) => barBass.some((e) => Math.abs(e.time - (t + beat)) < 0.1 && e.duration > 0.42);
       // B, C: little kick in the heads (almost none in the first), as under the record's voices.
       const kickLevel = study && head && plan.role !== "outhead" ? (plan.role === "head" && bar.chorus <= 1 ? 0.35 : 0.65) : 1;
-      for (const k of o.kick) if (!(bigFill && k.beat >= 3) && kickAt(k.beat)) drum(t + k.beat, "kick", k.velocity * lift * Math.sqrt(bassGain) * kickLevel);
+      for (const k of o.kick) if (!(bigFill && k.beat >= 3) && kickAt(k.beat)) drum(t + k.beat, "kick", k.velocity * lift * Math.sqrt(bassGain / ((m.room as number | undefined) ?? 1)) * kickLevel);
       // B, C keep the cross-stick into the out-head, so it stays as strong as the solos (the record's loudest part).
-      if (!sparse || solo || (study && plan.role === "outhead")) for (const beat of o.rim) if (beat < (bigFill ? 3 : fill ? 3.5 : 4)) drum(t + beat, "rim", 0.5 * lift);
+      if (!sparse || solo || ((study || (o.outheadUp && !straight)) && plan.role === "outhead")) for (const beat of o.rim) if (beat < (bigFill ? 3 : fill ? 3.5 : 4)) drum(t + beat, "rim", (straight ? 0.5 : (o.rimLevel ?? 0.5)) * lift);
       if (o.shaker) o.shaker.forEach((v, k) => v && k / 4 < hatEnd / 2 && drum(t + k / 4, "shaker", v * lift * hatLevel, 0.08));
       if (i > 0 && prev && marksSection(prev, bar) && (isFormEnd(prev, bar) || (!straight && random() < (solo ? 0.5 : 0.35)))) drum(t, "crash", isFormEnd(prev, bar) ? 0.6 : 0.46, 0.05);
       if (bigFill) {
