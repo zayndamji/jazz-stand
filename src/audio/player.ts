@@ -74,7 +74,8 @@ const CHANNELS: Record<Mixable, { volume: number; pan: number }> = {
  * Each channel's send to the room, as a gain: 0.25 is the wet share the old 16% wet crossfade gave (its
  * equal-power curve, sin(0.16 x 90 degrees)); the bass sends less, and the click stays dry.
  */
-const ROOM_SEND: Record<Mixable, number> = { bass: 0.1, piano: 0.25, guitar: 0.25, drums: 0.25, melody: 0.25, left: 0.25, guide: 0.25, metronome: 0 };
+// The piano a little wetter: between its chords a pianist's room and pedal keep it sounding (context/piano-sound.md).
+const ROOM_SEND: Record<Mixable, number> = { bass: 0.1, piano: 0.35, guitar: 0.25, drums: 0.25, melody: 0.25, left: 0.25, guide: 0.25, metronome: 0 };
 /** The room's send is high-passed here (Hz): the low end stays dry. */
 const ROOM_HIGHPASS = 220;
 

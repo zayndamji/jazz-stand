@@ -159,6 +159,11 @@ export interface SpriteSamplerOptions {
   damper?: { time: number };
 }
 
+/** The ring after a damper's drop falls 8.7 dB every `release / RING_TAU` seconds (about 40 dB over the release). */
+export const RING_TAU = 4.5;
+/** How long the source runs after the drop, in releases: about 40 dB further down by then. */
+export const RING_LENGTH = 1.6;
+
 /**
  * dB a piano's damper takes off a note when the key comes up: the bass strings' heavy dampers stop them slowest
  * (7 dB at E2), the middle most (13 dB around C4 to E5), the top less again (the highest strings have no dampers),
@@ -271,11 +276,16 @@ export class SpriteSampler {
     this.names = [...this.byMidi.keys()];
   }
 
-  /** The region a note plays: its velocity's layer when the note has layers. */
-  private regionFor(sampled: number, velocity: number): number[] {
+  /** The draw that picks between two layers, shared by the notes of one chord (struck within 30 ms of each other). */
+  private layerDraw = { time: -1, value: 0 };
+
+  /** The region a note plays: its velocity's layer when the note has layers, every note of a chord on the same side. */
+  private regionFor(sampled: number, velocity: number, time: number): number[] {
     const at = this.layered.get(sampled);
     if (!at) return this.byMidi.get(sampled)!;
-    return at.regions.get(chooseLayer(velocity, at.layers, this.random))!;
+    if (Math.abs(time - this.layerDraw.time) > 0.03) this.layerDraw = { time, value: this.random() };
+    const draw = this.layerDraw.value;
+    return at.regions.get(chooseLayer(velocity, at.layers, () => draw))!;
   }
 
   connect(node: Tone.InputNode): this {
@@ -300,7 +310,7 @@ export class SpriteSampler {
       skip = r() * vary.offset;
       tone = vary.tone ** (r() * 2 - 1);
     }
-    const region = this.regionFor(sampled, velocity);
+    const region = this.regionFor(sampled, velocity, time);
     const attack = this.options.speak !== undefined ? attackSkip(region, rate, this.options.speak) : 0;
     skip += attack;
     const span = voiceSpan(region, rate);
@@ -332,14 +342,19 @@ export class SpriteSampler {
     // fade; stopping it ourselves would be overridden by that later stop.) A note longer than the
     // region fades out over `CLAMP_FADE` before the region ends (about 2.7 s into a bass note).
     const damper = this.options.damper;
-    const { hold, fade } = noteSpan(duration, maxLen - (damper ? damper.time : 0), release);
-    source.fadeOut = fade;
+    // With a damper the ring after the drop decays smoothly, about 40 dB over the release (as strings do under a
+    // half-held pedal), and the source runs on until it is about 40 dB down; Tone's own fade-out falls 20 dB in its
+    // first third and cut the ring short.
+    const ring = damper ? release * RING_LENGTH : 0;
+    const { hold, fade } = noteSpan(duration, maxLen - (damper ? damper.time + ring : 0), release);
+    source.fadeOut = damper ? 0.05 : fade;
     if (damper) {
-      // The key comes up: the damper's quick drop, then the ring fading over the release from where the drop left it.
+      // The key comes up: the damper's quick drop, then the ring from where the drop left it.
       const up = snapTime(time + hold);
       amp.gain.setValueAtTime(gain, up);
       amp.gain.setTargetAtTime(gain * 10 ** (-damperDb(midi) / 20), up, damper.time / 3);
-      source.stop(snapTime(up + damper.time));
+      amp.gain.setTargetAtTime(0, snapTime(up + damper.time), release / RING_TAU);
+      source.stop(snapTime(up + damper.time + ring));
     } else source.stop(snapTime(time + hold));
     const vib = this.options.vibrato;
     if (vib && hold > vib.delay + 0.1) source.playbackRate.setValueCurveAtTime(vibratoCurve(rate, vib, hold - vib.delay), time + vib.delay, hold - vib.delay);

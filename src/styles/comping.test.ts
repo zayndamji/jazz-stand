@@ -121,8 +121,9 @@ describe("swing comping after Kelly (context/style-study.md)", () => {
       if (hits.some((t) => t < 0.1)) on1++;
       if (hits.some((t) => t > 3.5)) and4++;
     }
-    // Kelly on the 1959 record: beat 1 in 40% of bars, the and of 4 in 44%, a rhythm two bars on 3%.
-    expect(on1 / bars).toBeGreaterThan(0.2);
+    // Kelly on the 1959 record: beat 1 in 40% of bars, the and of 4 in 44%, a rhythm two bars on 3%; Garland, blended in
+    // from 135 BPM, plays 1 in 23% of bars, and a push into the bar takes its 1.
+    expect(on1 / bars).toBeGreaterThan(0.15);
     expect(and4 / bars).toBeGreaterThan(0.25);
     expect(m.jac2).toBeLessThan(0.35);
     expect(m.short).toBe(true);

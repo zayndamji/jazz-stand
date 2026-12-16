@@ -483,14 +483,15 @@ export function swingPiano(o: SwingPianoOptions): Part {
      * held about as long as the pianist holds one on that eighth.
      */
     const vocab = figuresAt(feel.tempo);
-    const studyCell = (plan: ChorusPlan): CompHit[] => {
+    let pending: { i: number; cell: CompHit[] } | null = null;
+    const studyCell = (plan: ChorusPlan, pushedIn: boolean): CompHit[] => {
       const head = plan.role === "head" || plan.role === "outhead" || plan.role === "intro";
       const perHit = (feel.comp === "sparse" ? 0.6 : feel.comp === "busy" ? 2.4 : 1) * (head ? (feel.comp === "busy" ? 0.85 : 1.15) : 1);
       const afterPush = 0.08 + 0.4 * Math.max(0, Math.min(1, (feel.tempo - 135) / 35));
       const options = vocab.figures.filter(([slots]) => !figures.includes(slots.join(",")))
         .map(([slots, n]) => {
           let w = n * perHit ** (slots.length - 2);
-          if (state.pushedIn && slots.includes(0)) w *= afterPush;
+          if (pushedIn && slots.includes(0)) w *= afterPush;
           if (feel.comp === "blues" && (slots.includes(3) || slots.includes(7))) w *= 1.4;
           if (lastCount >= 4 && slots.length >= 3) w *= 0.5;
           return { weight: w, value: slots };
@@ -503,7 +504,7 @@ export function swingPiano(o: SwingPianoOptions): Part {
     };
     return (m) => {
       help ??= harmony(run);
-      const { modalTune, after, vampAt } = help;
+      const { modalTune, after, vampAt, twoAt } = help;
       const { bar, t, next, i, lift, plan, inPhrase, sw } = m;
       const inTwo = m.inTwo as boolean;
       const bassFrom = (m.bassFrom as number | undefined) ?? events.length;
@@ -540,7 +541,7 @@ export function swingPiano(o: SwingPianoOptions): Part {
         : (state.strolling as boolean)
           ? []
           : study && !inTwo && !fast
-            ? studyCell(plan)
+            ? (pending?.i === i ? pending.cell : studyCell(plan, state.pushedIn as boolean))
             : grooveBar(groove, inPhrase, random, chances, { adds: ADDS, busier: density * 1.3, length: 0.4, velocity: 0.47 });
       // The register moves with the chorus and drifts by section, by voice leading in between
       // (no jumps from bar to bar: a hand that moves without a reason sounds unsure).
@@ -567,6 +568,15 @@ export function swingPiano(o: SwingPianoOptions): Part {
         for (const c of bar.chords)
           if (c.attack && c.beat >= 1 && !cell.some(([slot]) => Math.abs(slot - c.beat * 2) <= 1)) cell.push([Math.round(c.beat * 2), 0.45, 0.46]);
       cell.sort((a, b) => a[0] - b[0]);
+      // B, C: the next bar's figure is picked now, so this bar's last chord rings until the next bar's first one lands
+      // (not only to the barline, which left a gap whenever the next bar started late).
+      let nextFirst: number | null = null;
+      if (study && !straight && !fast && !inTwo && cell.length && next && !next.final && !twoAt(i + 1)) {
+        const willPush = cell.some(([slot]) => slot === 7) && changes;
+        pending = { i: i + 1, cell: studyCell(shapesOf(run)[i + 1].plan, willPush) };
+        const first = pending.cell.find(([slot]) => !(willPush && slot === 0));
+        if (first) nextFirst = 4 + eighth(first[0]);
+      }
       const barBass = events.slice(Math.max(0, bassFrom - 40)).filter((e) => e.track === "bass");
       const pianoBeats: number[] = [];
       let pushes = false;
@@ -583,17 +593,13 @@ export function swingPiano(o: SwingPianoOptions): Part {
         const change = ahead ? 4 + nextChord!.length : (bar.chords.find((x) => x.beat > Math.max(beat, c.beat) + 0.01)?.beat ?? (changes ? (pushes ? 3.5 : 4) : beat + 4));
         // Held until about the next hit (or a little past the barline, the chord change stops it first); stabs stay short.
         // An anticipation rings into the bar it belongs to.
-        const gap = (ahead ? 5.5 : h + 1 < cell.length ? eighth(cell[h + 1][0]) : 4.25) - beat;
+        const gap = (h + 1 < cell.length ? eighth(cell[h + 1][0]) : (nextFirst ?? (ahead ? 5.5 : 4.25))) - beat;
         // B, C: a chord rings until the next one lands and a tenth of a beat into it, so its release hides under the new
-        // attack (a pianist changing the pedal just after the new chord); with the next hit far off it holds a little
-        // over a beat and fades. Kelly's and Garland's keys come up sooner, but their room and pedal carry the sound on:
+        // attack (a pianist changing the pedal just after the new chord), however far off, fading as a piano does; a
+        // chord change ends it a tenth of a beat in, and its ring carries on under the bass. Kelly's and Garland's keys come up sooner, but their room and pedal carry the sound on:
         // held to their lengths ours sounded cut off (the maintainer, 2026-12-15).
         const studyHold = study && !inTwo && !fast;
-        const held = studyHold
-          ? gap <= 1.75
-            ? gap + 0.1
-            : Math.max(1.1, length * 1.5) * (0.95 + random() * 0.1)
-          : holdLength(length, gap, legato) * (straight ? 1 : 0.94 + random() * 0.06);
+        const held = studyHold ? Math.min(HOLD_MOST, gap + 0.1) : holdLength(length, gap, legato) * (straight ? 1 : 0.94 + random() * 0.06);
         const duration = Math.max(0.25, Math.min(held, 2.5, change - beat + (studyHold ? 0.1 : -0.05)));
         // The highest bass note sounding while the chord rings (the next bar's first note when it rings over the barline).
         const struck = bassUnder(barBass, t + beat - 0.06, t + beat + duration + 0.06);
@@ -658,6 +664,9 @@ export function swingPiano(o: SwingPianoOptions): Part {
     };
   };
 }
+
+/** The most a record-based (B, C) comping chord is held before the key comes up, in beats; its ring carries it on. */
+const HOLD_MOST = 1.6;
 
 /** Ride cells over one bar, as [beat, where in the beat, velocity]: 0 on the beat, 1 the swung skip, 2 the middle triplet. */
 export type RideCell = { id: string; hits: [number, 0 | 1 | 2, number][] };
