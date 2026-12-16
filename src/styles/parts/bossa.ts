@@ -308,7 +308,7 @@ export function bossaBass(): Part {
         const struck = half === 0 || bassFigure.strike3;
         const pickup = bassFigure.pickups[half] ? pickups[half] : null;
         const mainEvent: NoteEvent | null =
-          main === null || !struck ? null : { track: "bass", time: t + half * 2 + clock.at("bass"), duration: pickup === null && (half === 0 || m.recordBass) ? 1.85 : 1.4, velocity: human(0.85 * (0.94 + 0.06 * lift) * bassGain, 0.1), notes: [main] };
+          main === null || !struck ? null : { track: "bass", time: t + half * 2 + clock.at("bass"), duration: pickup === null && (half === 0 || (m.recordBass && !m.push)) ? 1.85 : 1.4, velocity: human(0.85 * (0.94 + 0.06 * lift) * bassGain, 0.1), notes: [main] };
         if (mainEvent) play(mainEvent);
         bassMains[half] = mainEvent;
         if (pickup === null) continue;

@@ -204,11 +204,22 @@ describe("bossa style", () => {
   });
 
   it("plays eight hi-hats, 2 and 4 accented, and cross-stick on 2 and 4", () => {
-    const drums = inBar(3, "drums");
-    const hats = drums.filter((e) => e.drum === "hat");
-    expect(hats.length).toBe(8);
-    expect(hats[2].velocity).toBeGreaterThan(hats[1].velocity);
-    expect(drums.filter((e) => e.drum === "rim").map((e) => Math.round(e.time % 4))).toEqual([1, 3]);
+    // Over the head, the hats on the eighths (the drummer drops one or adds a sixteenth in some bars, and some
+    // figures lean on the offbeats): most eighths play, and 2 and 4 are the strongest on average.
+    const bars = Array.from({ length: 16 }, (_, k) => k + 3);
+    const eighths = bars.map((b) => {
+      const v = new Array<number | null>(8).fill(null);
+      for (const e of inBar(b, "drums").filter((x) => x.drum === "hat")) {
+        const pos = (((e.time % 4) + 4) % 4) * 2;
+        if (Math.abs(pos - Math.round(pos)) < 0.1 && Math.round(pos) < 8) v[Math.round(pos)] = e.velocity;
+      }
+      return v;
+    });
+    expect(eighths.flat().filter((v) => v !== null).length).toBeGreaterThan(bars.length * 6.5); // fills at section ends stop the hats early
+    const mean = (k: number) => { const vs = eighths.map((v) => v[k]).filter((v): v is number => v !== null); return vs.reduce((a, b) => a + b, 0) / vs.length; };
+    expect(mean(2)).toBeGreaterThan(mean(1));
+    expect(mean(6)).toBeGreaterThan(mean(5));
+    expect(inBar(3, "drums").filter((e) => e.drum === "rim").map((e) => Math.round(e.time % 4))).toEqual([1, 3]);
   });
 
   it("plays guitar on every bar and a light fill at the end of the form", () => {

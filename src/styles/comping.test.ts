@@ -72,7 +72,8 @@ function shape(style: Style, chart: typeof swingForm, straightAnds: boolean, bea
     const key = `${b.chorus}.${b.ref!.section}`;
     sections.set(key, [...(sections.get(key) ?? []), sets[i]]);
   });
-  const anchors = [...sections.values()].map((group) => {
+  // Over the bars the piano plays: the bossa piano lays out a cycle in three behind the soloists, as Jobim does.
+  const anchors = [...sections.values()].map((all) => all.filter((set) => set.size > 0)).filter((group) => group.length > 0).map((group) => {
     const count = new Array(beats * 2).fill(0);
     group.forEach((set) => set.forEach((slot) => count[slot]++));
     const top = count.indexOf(Math.max(...count));
