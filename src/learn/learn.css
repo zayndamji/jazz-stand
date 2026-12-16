@@ -266,6 +266,32 @@
   }
 }
 
+/* The learning hub: two parts, Topics and Tunes, under larger headings, each with the library's groups and lists. */
+.learn-hub .hub-show {
+  margin-top: 0;
+}
+
+.learn-hub .part-title {
+  margin: 40px 0 0;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--ink);
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+
+.learn-hub .hub-part .group {
+  margin-top: 24px;
+}
+
+/* A group's name is a small muted label, like the library's "Recently opened", so it doesn't read as a row. */
+.learn-hub .group-head h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
 /* The learning hub: the library's lists, each row a title, its record and when. */
 .learn-hub .tunes a {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) 6em;
@@ -285,6 +311,10 @@
 }
 
 @media (max-width: 760px) {
+  /* Three links fit a phone, so they stay links (the library swaps its many styles for a menu). */
+  .learn-hub .style-links {
+    display: flex;
+  }
   .learn-hub .tunes a {
     grid-template-columns: minmax(0, 1fr);
     gap: 2px;
