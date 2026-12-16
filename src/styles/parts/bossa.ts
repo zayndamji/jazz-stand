@@ -8,6 +8,7 @@ import { drumGain, gauss, pianoTouch } from "../feel";
 import type { Moment, Part, Run } from "../parts";
 import { seededRandom } from "../random";
 import { shapeBars, steadyBars, weighted } from "../shape";
+import { breath, soloDb, soloPlaces, type Method, type SoloPlace } from "../study";
 import type { DrumSound, NoteEvent } from "../types";
 
 /**
@@ -149,7 +150,21 @@ export interface BossaMomentOptions {
   hats: HatFigure[];
   bass: BassFigures;
   bassVariations: { weight: number; value: BassFigure }[];
+  /** The record-based methods (study.ts, context/style-study.md); A (or none) is the band as it was. */
+  method?: Method;
+  /** B: two-bar guitar figures drawn fresh each cycle, as Gilberto varies on Ipanema (1964). */
+  guitarB?: GuitarFigure[];
+  /** C: a two-bar guitar figure kept through each section, and the figures for its last two bars. */
+  guitarC?: GuitarFigure[];
+  guitarTurn?: GuitarFigure[];
 }
+
+/** The bass's pickups (the and of 2, the and of 4) for the record-based methods. */
+const RECORD_BASS: { weight: number; value: [boolean, boolean] }[] = [
+  { weight: 0.5, value: [false, false] },
+  { weight: 0.3, value: [false, true] },
+  { weight: 0.2, value: [true, false] },
+];
 
 /**
  * A bossa bar. Each two-bar cycle picks the guitar's figure (one per section through the chorus, another now and
@@ -179,6 +194,15 @@ export function bossaMoment(o: BossaMomentOptions) {
     let lastBassFigure: BassFigure = "both";
     let bassDb = 0;
     let guitarCenter = TOP_CENTER;
+    const study = (o.method ?? "A") !== "A" && !straight;
+    const together = o.method === "C";
+    const withGuitar = !feel?.band || feel.band.includes("guitar");
+    // Where each bar sits among the imagined soloists (study.ts; draws nothing).
+    const places = (state.places = soloPlaces(music, shapes)) as SoloPlace[];
+    let guitarFigure: GuitarFigure | null = null;
+    const homeBook = new GrooveBook<GuitarFigure>(kit.random, 0.6);
+    const homeFigure = (chorus: number, label: string) => homeBook.grooveFor(chorus, label, (avoid) => weighted(o.guitarC!.map((f) => ({ weight: f.weight, value: f })), kit.random, avoid));
+    const bassBook = new GrooveBook<[boolean, boolean]>(kit.random, 0.6);
     return (bar: TimelineBar, i: number): Moment => {
       const { random } = kit;
       const cycle = i % 2;
@@ -192,6 +216,15 @@ export function bossaMoment(o: BossaMomentOptions) {
       } else if (cycle === 0) {
         figure = bar.ref?.part === "intro" ? o.sparseGuitar : pick(bar.chorus, bar.label, (bar.ref?.bar ?? i) % 4);
         layOut = sparse && !solo && random() < 0.65;
+        // Jobim behind the sax as sparse as in the heads (B, C): about one cycle in three laid out.
+        if (study && withGuitar && solo) layOut = random() < 0.35;
+        if (study && bar.ref?.part !== "intro") {
+          const section8 = (bar.ref?.bar ?? i) % 8;
+          if (!together) guitarFigure = weighted(o.guitarB!.map((f) => ({ weight: f.weight, value: f })), random);
+          else {
+            guitarFigure = section8 === 6 && random() < 0.6 ? weighted(o.guitarTurn!.map((f) => ({ weight: f.weight, value: f })), random) : homeFigure(bar.chorus, bar.label);
+          }
+        } else guitarFigure = null;
         if (!hatHome.has(bar.chorus)) hatHome.set(bar.chorus, weighted(o.hats.map((f, k) => ({ weight: k === 0 ? 0.45 : f.weight, value: k })), random));
         const home = hatHome.get(bar.chorus)!;
         hatFigure = bar.ref?.part === "intro" ? 0 : random() < 0.38 ? home : weighted(o.hats.map((f, k) => ({ weight: f.weight, value: k })), random, hatFigure === home ? home : hatFigure);
@@ -218,9 +251,26 @@ export function bossaMoment(o: BossaMomentOptions) {
       const intro = bar.ref?.part === "intro";
       const varyBass = !straight && !intro && random() < (solo ? 0.48 : 0.38) + (inPhrase === 3 ? 0.1 : 0);
       lastBassFigure = varyBass ? weighted(o.bassVariations, random, lastBassFigure) : "both";
+      let bassFigure = o.bass[lastBassFigure];
+      let recordBass = false;
+      let bassLevel = bassGain;
+      if (study && !intro) {
+        // Tommy Williams on Ipanema: half notes as home, the and of 2 in a quarter of bars and the and of 4 in a third,
+        // each on its own (B); C keeps one figure through a section and adds the and of 4 at a phrase's end.
+        const pickups: [boolean, boolean] = together
+          ? [...bassBook.grooveFor(bar.chorus, bar.label, (avoid) => weighted(RECORD_BASS, random, avoid))]
+          : [random() < 0.26, random() < 0.33];
+        if (together && inPhrase === 3) pickups[1] = true;
+        bassFigure = { pickups, strike3: true };
+        recordBass = true;
+        // The bass grows about 5 dB through the first chorus on the record, then holds: here 3 dB.
+        const place = places[i];
+        if (plan.role === "head" && bar.chorus <= 1) bassLevel *= 10 ** ((-3 + 3 * place.frac) / 20);
+        if (together) bassLevel *= 10 ** ((0.25 * soloDb(place) + 0.4 * breath(run.seed, i, inPhrase)) / 20);
+      }
       return {
         bar, i, t: bar.startBeat, next: music[i + 1], prev: music[i - 1], lift, plan, inPhrase, phraseEnd, shout, solo, sw: 0.5,
-        cycle, figure, hatFigure, layOut, shift, pianoGain, guitarGain, bassGain, bassFigure: o.bass[lastBassFigure], guitarCenter,
+        cycle, figure, guitarFigure, hatFigure, layOut, shift, pianoGain, guitarGain, bassGain: bassLevel, bassFigure, recordBass, guitarCenter, place: places[i],
         range: shifted(PIANO_RANGE, shift), barBass: [] as NoteEvent[], bassMains: [null, null] as (NoteEvent | null)[],
       };
     };
@@ -258,12 +308,23 @@ export function bossaBass(): Part {
         const struck = half === 0 || bassFigure.strike3;
         const pickup = bassFigure.pickups[half] ? pickups[half] : null;
         const mainEvent: NoteEvent | null =
-          main === null || !struck ? null : { track: "bass", time: t + half * 2 + clock.at("bass"), duration: pickup === null && half === 0 ? 1.85 : 1.4, velocity: human(0.85 * (0.94 + 0.06 * lift) * bassGain, 0.1), notes: [main] };
+          main === null || !struck ? null : { track: "bass", time: t + half * 2 + clock.at("bass"), duration: pickup === null && (half === 0 || m.recordBass) ? 1.85 : 1.4, velocity: human(0.85 * (0.94 + 0.06 * lift) * bassGain, 0.1), notes: [main] };
         if (mainEvent) play(mainEvent);
         bassMains[half] = mainEvent;
         if (pickup === null) continue;
         const newChord = half === 1 && nextMains[0] !== null && nextMains[0] !== mains[0];
         let into = pickup;
+        if (m.recordBass && main !== null) {
+          // The record's pickups: the root again on the and of 2, or a half step into beat 3; on the and of 4 the
+          // half step into the next bar's note, or beat 3's note again. Rarely the next note early.
+          const target = half === 0 ? (mains[1] ?? main) : (nextMains[0] ?? mains[0] ?? main);
+          const approach = target + (target > main ? -1 : 1);
+          const fits = (n: number) => n >= BASS_LOW && n <= BASS_HIGH;
+          into = random() < (half === 0 ? 0.4 : 0.5) && target !== main && fits(approach) ? approach : main;
+          const pickupEvent: NoteEvent = { track: "bass", time: t + half * 2 + 1.5 + clock.at("bass"), duration: 0.45, velocity: human(0.62 * (0.94 + 0.06 * lift) * bassGain, 0.1), notes: [into] };
+          play(pickupEvent);
+          continue;
+        }
         if (newChord && solo && !straight && random() < 0.2) {
           const side = random() < 0.5 ? -1 : 1;
           const fits = (n: number) => n >= BASS_LOW && n <= BASS_HIGH && (main === null || Math.abs(n - main) <= LEAP);
@@ -288,12 +349,14 @@ export function bossaBass(): Part {
  * Whether guitar and piano push the next bar's new chord to the and of 4 (and skip its downbeat), by the bar's place
  * in the phrase (`chances`, into a new phrase most). Tells the comping `push`, `pushTo` and `changesNext`.
  */
-export function bossaPush(chances: number[]): Part {
+export function bossaPush(chances: number[], method?: Method): Part {
   return ({ kit, music, straight }) =>
     (m) => {
       const { bar, next, i, inPhrase } = m;
       const nextChord = next?.chords[0];
-      const push = !!nextChord?.attack && !next?.final && nextChord.chord !== bar.chords.at(-1)?.chord && !straight && kit.random() < chances[inPhrase];
+      const can = !!nextChord?.attack && !next?.final && nextChord.chord !== bar.chords.at(-1)?.chord && !straight;
+      // C: a push only into a new phrase, so the comping's rhythm stays the same through the phrase.
+      const push = method === "C" ? can && inPhrase === 3 : can && kit.random() < chances[inPhrase];
       m.push = push;
       m.pushTo = push ? chordAfter(music, i + 1, 0) : null;
       m.changesNext = !!nextChord?.attack && nextChord.chord !== bar.chords.at(-1)?.chord;
@@ -336,7 +399,7 @@ export function bossaGuitar(o: { figures: GuitarFigure[] }): Part {
       const nextChord = next?.chords[0];
       const onsets = bassOnsets(barBass, t);
       const changeAfter = (beat: number) => bar.chords.find((c) => c.attack && c.beat > beat + 0.01)?.beat ?? (push ? 3.5 : changesNext ? 4 : 4.5);
-      const figureHits = o.figures[m.figure as number].bars[cycle].filter(([beat]) => !(push && beat >= 3) && !(state.pushedIn && beat < 1));
+      const figureHits = ((m.guitarFigure as GuitarFigure | null) ?? o.figures[m.figure as number]).bars[cycle].filter(([beat]) => !(push && beat >= 3) && !(state.pushedIn && beat < 1));
       const plucked: [number, number[], NoteEvent][] = [];
       for (const [beat, , velocity] of figureHits) {
         const slot = chordAt(bar, beat);
@@ -399,6 +462,9 @@ export interface BossaPianoOptions {
   grooves: Groove[];
   /** Where a varied bar may add a hit. */
   adds: { slot: number; weight: number }[];
+  method?: Method;
+  /** B, C with a guitar: Jobim's few chords behind a soloist (beat 1, the and of 2), as sparse as in the heads. */
+  sparse?: Groove[];
 }
 
 /** A groove's weight for the chorus: busier grooves when the band builds, sparser in the head. */
@@ -416,7 +482,10 @@ export function bossaPiano(o: BossaPianoOptions): Part {
     const { events, human, clock, random } = kit;
     const sparse = feel?.comp === "sparse";
     const book = new GrooveBook(random, 0.5);
+    const sparseBook = new GrooveBook(random, 0.5);
     const pianoHit = pianoHitter(run);
+    const study = (o.method ?? "A") !== "A" && !straight;
+    const withGuitar = !feel?.band || feel.band.includes("guitar");
     return (m) => {
       const { bar, t, next, i, lift, solo, plan, inPhrase } = m;
       const push = m.push as boolean;
@@ -429,12 +498,15 @@ export function bossaPiano(o: BossaPianoOptions): Part {
       const barBass = m.barBass as NoteEvent[];
       const under = (beat: number, length: number) => bassUnder(barBass, t + beat - 0.05, t + beat + length);
       const nextChord = next?.chords[0];
+      const jobim = study && withGuitar && solo && !!o.sparse;
       const groove = straight
         ? o.grooves[bar.ref?.part === "intro" ? 1 : 0]
         : bar.ref?.part === "intro"
           ? o.grooves[1]
-          : book.grooveFor(bar.chorus, bar.label, (avoid) => weighted(o.grooves.map((f) => ({ weight: forDensity(f, plan.density * (sparse ? 0.75 : 1)), value: f })), random, avoid));
-      const settled = straight || plan.role === "head" || plan.role === "outhead" || plan.role === "intro";
+          : jobim
+            ? sparseBook.grooveFor(bar.chorus, bar.label, (avoid) => weighted(o.sparse!.map((f) => ({ weight: f.weight, value: f })), random, avoid))
+            : book.grooveFor(bar.chorus, bar.label, (avoid) => weighted(o.grooves.map((f) => ({ weight: forDensity(f, plan.density * (sparse ? 0.75 : 1)), value: f })), random, avoid));
+      const settled = straight || jobim || plan.role === "head" || plan.role === "outhead" || plan.role === "intro";
       const chances = straight ? { first: 0, middle: 0, last: 0 } : settled ? { first: 0.04, middle: 0.12, last: 0.3 } : { first: 0.08, middle: 0.22, last: 0.4 };
       const hits = layOut ? [] : inBeats(grooveBar(groove, inPhrase, random, chances, { adds: o.adds, busier: plan.density * (sparse ? 0.85 : 1.1), length: 0.6, velocity: 0.42, last: 6 }));
       if (!layOut) for (const c of bar.chords) if (c.attack && c.beat > 0 && !hits.some(([b]) => Math.abs(b - c.beat) < 0.6)) hits.push([c.beat, Math.min(c.length, 0.9), 0.42]);
@@ -472,6 +544,23 @@ export interface BossaDrumsOptions {
   rim: number[];
   /** A shaker on every sixteenth, velocity per sixteenth of the bar (a samba's ganzá); none unless given. */
   shaker?: number[];
+  method?: Method;
+}
+
+/**
+ * The drums' level for the record-based methods, in dB, after Milton Banana on Ipanema (1964): barely there in the
+ * first head and growing through it, low as each soloist starts and building through the solo, the out-head as
+ * strong as the solos' end (the record's arc is about 28 dB; this is about 10, as half the swing record's arc was
+ * what sounded right without a real soloist). C adds the band's breath by phrase.
+ */
+function bossaDrumDb(place: SoloPlace, role: string, chorus: number, together: boolean, seed: number, i: number, inPhrase: number): number {
+  const base =
+    role === "intro" ? -6
+    : role === "head" ? (chorus <= 1 ? -7 + 3 * place.frac : -4 + 2 * place.frac)
+    : role === "outhead" ? 1 + place.frac
+    : place.solo ? 0.5 * soloDb(place, together) + 1.5 * place.frac
+    : 0;
+  return base + (together ? 0.4 * breath(seed, i, inPhrase) : 0);
 }
 
 /**
@@ -480,11 +569,15 @@ export interface BossaDrumsOptions {
  * sparse comping only in the solos), a soft crash into sections, short fills at section ends and the form's end.
  */
 export function bossaDrums(o: BossaDrumsOptions): Part {
-  return ({ kit, straight, feel }) => {
+  return ({ kit, straight, feel, seed }) => {
     const { events, drum, random } = kit;
     const sparse = feel?.comp === "sparse";
+    const study = (o.method ?? "A") !== "A" && !straight;
+    const together = o.method === "C";
     return (m) => {
-      const { bar, t, next, prev, i, lift, solo, plan, shout, phraseEnd } = m;
+      const { bar, t, next, prev, i, lift, solo, plan, shout, phraseEnd, inPhrase } = m;
+      const head = plan.role === "head" || plan.role === "outhead" || plan.role === "intro";
+      if (study && bar.ref?.part !== "ending" && !bar.tonic) kit.drumLevel = 10 ** (bossaDrumDb(m.place as SoloPlace, plan.role, bar.chorus, together, seed, i, inPhrase) / 20);
       const cycle = m.cycle as number;
       const hatFigure = m.hatFigure as number;
       const bassGain = m.bassGain as number;
@@ -494,11 +587,17 @@ export function bossaDrums(o: BossaDrumsOptions): Part {
       const bigFill = isFormEnd(bar, next) && !!next;
       const hatEnd = bigFill ? 6 : fill ? 7 : 8;
       const ride = !straight && ((bar.contrast && bar.chorus >= 2) || plan.role === "peak");
-      const hats = ride ? o.hat : o.hats[hatFigure].bars[cycle];
-      const hatLevel = plan.role === "head" || plan.role === "outhead" || plan.role === "intro" ? 0.94 : 1;
+      // C: plain eighths, the figure changing only at a phrase's end, as the record's hats barely change in a section.
+      const plain = together && study && !phraseEnd;
+      const hats = ride ? o.hat : plain ? o.hat : o.hats[hatFigure].bars[cycle];
+      const hatLevel = (plan.role === "head" && !(study && bar.chorus > 1)) || (plan.role === "outhead" && !study) || plan.role === "intro" ? 0.94 : 1;
       for (let e = 0; e < hatEnd; e++) if (hats[e] > 0) drum(t + e * 0.5, ride ? "ride" : "hat", (hats[e] + (e % 2 ? o.ands : 0)) * lift * hatLevel * (ride ? 0.85 : 1), 0.22);
-      if (!ride) for (const [beat, velocity] of o.hats[hatFigure].extra?.[cycle] ?? []) if (beat < hatEnd / 2) drum(t + beat, "hat", velocity * lift * hatLevel, 0.1);
-      for (let move = 0; move < 2 && !ride && !straight && hatEnd === 8 && random() < (move ? 0.25 : solo ? 0.55 : 0.42); move++) {
+      // The heads on brushes (B, C): soft eighths on the snare under the hats, as on the vocal choruses.
+      // The out-head is the record's loudest part, eighths on the snare well up.
+      const brushUp = plan.role === "outhead" ? 1.6 : 1;
+      if (study && head && !ride) for (let e = 0; e < hatEnd; e++) drum(t + e * 0.5, "brushTap", (e % 2 ? 0.17 : 0.22) * brushUp * lift, 0.18);
+      if (!ride && !plain) for (const [beat, velocity] of o.hats[hatFigure].extra?.[cycle] ?? []) if (beat < hatEnd / 2) drum(t + beat, "hat", velocity * lift * hatLevel, 0.1);
+      for (let move = 0; move < 2 && !ride && !straight && !plain && hatEnd === 8 && random() < (move ? 0.25 : solo ? 0.55 : 0.42); move++) {
         if (random() < 0.5) {
           const gone = weighted([{ weight: 1, value: 1 }, { weight: 1, value: 5 }, { weight: 0.6, value: 3 }, { weight: 0.4, value: 7 }], random);
           const k = events.findIndex((e) => e.drum === "hat" && Math.abs(e.time - (t + gone * 0.5)) < 0.12);
@@ -507,8 +606,11 @@ export function bossaDrums(o: BossaDrumsOptions): Part {
       }
       if (ride) [1, 3].forEach((b) => drum(t + b, "pedal", 0.4));
       const kickAt = (beat: number) => barBass.some((e) => Math.abs(e.time - (t + beat)) < 0.1 && e.duration > 0.42);
-      for (const k of o.kick) if (!(bigFill && k.beat >= 3) && kickAt(k.beat)) drum(t + k.beat, "kick", k.velocity * lift * Math.sqrt(bassGain));
-      if (!sparse || solo) for (const beat of o.rim) if (beat < (bigFill ? 3 : fill ? 3.5 : 4)) drum(t + beat, "rim", 0.5 * lift);
+      // B, C: little kick in the heads (almost none in the first), as under the record's voices.
+      const kickLevel = study && head && plan.role !== "outhead" ? (plan.role === "head" && bar.chorus <= 1 ? 0.35 : 0.65) : 1;
+      for (const k of o.kick) if (!(bigFill && k.beat >= 3) && kickAt(k.beat)) drum(t + k.beat, "kick", k.velocity * lift * Math.sqrt(bassGain) * kickLevel);
+      // B, C keep the cross-stick into the out-head, so it stays as strong as the solos (the record's loudest part).
+      if (!sparse || solo || (study && plan.role === "outhead")) for (const beat of o.rim) if (beat < (bigFill ? 3 : fill ? 3.5 : 4)) drum(t + beat, "rim", 0.5 * lift);
       if (o.shaker) o.shaker.forEach((v, k) => v && k / 4 < hatEnd / 2 && drum(t + k / 4, "shaker", v * lift * hatLevel, 0.08));
       if (i > 0 && prev && marksSection(prev, bar) && (isFormEnd(prev, bar) || (!straight && random() < (solo ? 0.5 : 0.35)))) drum(t, "crash", isFormEnd(prev, bar) ? 0.6 : 0.46, 0.05);
       if (bigFill) {

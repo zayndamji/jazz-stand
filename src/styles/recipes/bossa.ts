@@ -81,6 +81,29 @@ export const GUITAR_FIGURES: GuitarFigure[] = [
 ];
 export const SPARSE = 2; // the figure for the intro
 
+/**
+ * Gilberto's finger rhythms on Ipanema (Getz/Gilberto, 1964; context/style-study.md), as eighth words ("x" struck, 0 =
+ * beat 1 ... 7 = the and of 4) with how common each is: the first bar of a two-bar cycle and the second. His commonest
+ * pair is 1 2 3 &3 &4 then 1 &1 &2 &3 &4; he plays the and of 1 in a quarter of bars and the and of 3 in most.
+ */
+const word = (w: string): [number, number, number][] => [...w].flatMap((c, e) => (c === "x" ? [[e / 2, 0.45, e % 2 ? 0.74 : 0.8] as [number, number, number]] : []));
+const GILBERTO_ONE: [string, number][] = [["x.x.xx.x", 6], ["x.x.x..x", 2], ["x.x.xx..", 1.5], ["..x.xx.x", 1.5], ["x.x..x.x", 1], ["x.x.xxxx", 0.8]];
+const GILBERTO_TWO: [string, number][] = [["xx.x.x.x", 3], ["xx.xxx.x", 3], ["x.x.xx.x", 2], ["..x..x.x", 1.5], ["x..xxx.x", 1], ["xx.x.x..", 0.7]];
+/** B: any first bar with any second, drawn fresh each cycle, so the guitar changes about as often as Gilberto's. */
+export const GUITAR_B: GuitarFigure[] = GILBERTO_ONE.flatMap(([a, wa]) => GILBERTO_TWO.map(([b, wb]) => ({ weight: wa * wb, bars: [word(a), word(b)] })));
+/** C: one of these kept through a section (Gilberto's commonest pairs), every cycle the same. */
+export const GUITAR_C: GuitarFigure[] = [
+  { weight: 1, bars: [word("x.x.xx.x"), word("xx.x.x.x")] },
+  { weight: 0.8, bars: [word("x.x.xx.x"), word("xx.xxx.x")] },
+  { weight: 0.5, bars: [word("x.x.x..x"), word("x..xxx.x")] },
+];
+/** C: the last two bars of an eight-bar section, now and then: a lighter bar or a lead into the next section. */
+export const GUITAR_TURN: GuitarFigure[] = [
+  { weight: 1, bars: [word("x.x.xx.x"), word("..x..x.x")] },
+  { weight: 0.8, bars: [word("xx.xxx.x"), word("x.x..x.x")] },
+  { weight: 0.6, bars: [word("x.x.xx.x"), word("..x.xx.x")] },
+];
+
 /** Chance that guitar and piano push a chord change to the and of 4, by the bar's place in the phrase: into a new phrase most. */
 export const PUSH = [0.12, 0.25, 0.12, 0.6];
 
@@ -153,6 +176,17 @@ export const PIANO_GROOVES: Groove[] = [
   g("three", 0.2, [[0, 0.8, 0.46], [4, 0.8, 0.44]], [[1, 0.6, 0.42], [4, 0.8, 0.44]]),
   g("ands", 0.15, [[3, 0.7, 0.44], [6, 0.7, 0.42]], [[1, 0.6, 0.42], [3, 0.6, 0.42], [6, 0.6, 0.42]]),
   g("busy", 0.13, [[0, 0.6, 0.44], [3, 0.6, 0.42], [6, 0.6, 0.42]], [[1, 0.6, 0.42], [4, 0.6, 0.44], [6, 0.5, 0.4]]),
+];
+
+/**
+ * Jobim behind the sax on Ipanema (B, C, with a guitar): a chord on beat 1 or the and of 2 every bar or two, held,
+ * about 0.7 hits a bar with a cycle in three laid out (`bossaMoment`).
+ */
+export const PIANO_SPARSE: Groove[] = [
+  g("one", 1, [[0, 1.8, 0.44]], [[3, 1.4, 0.42]]),
+  g("and-two", 0.8, [[3, 1.6, 0.42]], []),
+  g("held", 0.7, [[0, 2.6, 0.44]], []),
+  g("lead", 0.4, [[0, 1.4, 0.44]], [[3, 1.2, 0.42], [7, 0.9, 0.4]]),
 ];
 
 /** Where a varied bar may add a hit (the and of 4 is the push's). */
