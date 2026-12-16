@@ -7,6 +7,28 @@ import type { Moment, Part, Run } from "../parts";
 import { weighted } from "../shape";
 import { landing, nearest, twoBeat, walk } from "../lines";
 import type { NoteEvent } from "../types";
+import type { Method } from "../study";
+
+/**
+ * The record-based methods (context/style-study.md, after Garner's Misty, 1954): where a chorus's bridge starts (its
+ * first contrasting bar), or halfway through a chorus without one.
+ */
+function bridgeOf(music: TimelineBar[]): Map<number, number> {
+  const out = new Map<number, number>();
+  const byChorus = new Map<number, TimelineBar[]>();
+  for (const b of music) if (b.ref?.part === "form") byChorus.set(b.chorus, [...(byChorus.get(b.chorus) ?? []), b]);
+  for (const [c, bars] of byChorus) {
+    const at = bars.findIndex((b) => b.contrast);
+    out.set(c, at > 0 ? at : Math.floor(bars.length / 2));
+  }
+  return out;
+}
+/** A bar's place in its chorus (0 for the chorus's first bar). */
+const inChorusOf = (music: TimelineBar[], i: number) => {
+  let k = 0;
+  while (i - k - 1 >= 0 && music[i - k - 1].chorus === music[i].chorus && music[i - k - 1].ref?.part === "form") k++;
+  return k;
+};
 
 /**
  * The parts of a slow ballad in a triplet feel (context/style-ballad.md): bass in half notes that starts walking,
@@ -97,13 +119,18 @@ export function balladEnding(): Part {
  * chord's first note is worked out once, its octave moving a little chorus to chorus. Tells the piano where the
  * next bar's bass starts (`nextFirst`).
  */
-export function balladBass(): Part {
-  return ({ kit, music, state, straight }) =>
-    (m) => {
+export function balladBass(o: { method?: Method } = {}): Part {
+  return ({ kit, music, state, straight }) => {
+    const study = (o.method ?? "A") !== "A" && !straight;
+    const together = o.method === "C";
+    return (m) => {
       const { events, place, human, random } = kit;
       const { bar, t, next, i } = m;
       m.bassFrom = events.length;
-      const twoFeel = bar.chorus <= 1 && !bar.contrast;
+      // B, C: Ruther stays in two through the whole first chorus, the bridge included; the bass a little softer in
+      // the first eight bars (2 dB up from there on the record).
+      const twoFeel = bar.chorus <= 1 && (study ? bar.ref?.part !== "ending" : !bar.contrast);
+      const level = study && bar.chorus <= 1 && bar.ref?.part === "form" && inChorusOf(music, i) < 8 ? 0.89 : 1;
       const land = (pc: number, from: number, beats = 4) => {
         if (((from % 12) + 12) % 12 === pc) return from;
         const reach = beats <= 2 ? 7 : 9;
@@ -135,11 +162,18 @@ export function balladBass(): Part {
               }
             }
           }
-          const pickup = !straight && changing && target !== null && c.length >= 4 && line.length === 2 && random() < 0.22;
+          // An approach on the last triplet before the next chord: A now and then into a one-chord bar's change; B about
+          // once in five bars, before any change; C only into a new phrase (the bar's last chord, the phrase's last bar).
+          const lastOfPhrase = k === bar.chords.length - 1 && ((bar.ref?.bar ?? i) % 4) === 3;
+          const pickup = study
+            ? changing && target !== null && (together ? lastOfPhrase : random() < 0.15)
+            : !straight && changing && target !== null && c.length >= 4 && line.length === 2 && random() < 0.22;
+          const end = c.length;
+          const from = line.at(-1)!;
           line.forEach(([beat, n], j) =>
-            events.push({ track: "bass", time: place(t + c.beat + beat, "bass"), duration: j === 0 ? Math.min(c.length, 2) - 0.1 : pickup ? 1.55 : 1.9, velocity: human(j === 0 ? 0.8 : 0.72), notes: [n] }),
+            events.push({ track: "bass", time: place(t + c.beat + beat, "bass"), duration: j === 0 ? (pickup && line.length === 1 ? end - 0.45 : Math.min(c.length, 2) - 0.1) : pickup ? 1.55 : 1.9, velocity: human((j === 0 ? 0.8 : 0.72) * level), notes: [n] }),
           );
-          if (pickup) events.push({ track: "bass", time: place(t + c.beat + 3 + 2 * TRIPLET, "bass"), duration: TRIPLET - 0.03, velocity: human(0.56), notes: [target! + (target! > line[1][1] ? -1 : 1)] });
+          if (pickup) events.push({ track: "bass", time: place(t + c.beat + end - 1 + 2 * TRIPLET, "bass"), duration: TRIPLET - 0.03, velocity: human(0.56 * level), notes: [target! + (target! > from[1] ? -1 : 1)] });
           state.bassNote = line.at(-1)![1];
           return;
         }
@@ -154,6 +188,7 @@ export function balladBass(): Part {
       state.planned = nextFirst;
       m.nextFirst = nextFirst;
     };
+  };
 }
 
 /**
@@ -161,15 +196,18 @@ export function balladBass(): Part {
  * above the bass sounding, counting both instruments' release). A held-over chord is touched again softly or left
  * to ring; a one-chord bar now and then takes a triplet arpeggio, a soft re-attack, or its top notes answered lower.
  */
-export function rolledPiano(): Part {
+export function rolledPiano(o: { method?: Method } = {}): Part {
   return ({ kit, music, state, straight }) => {
     const { events, place, human, random } = kit;
+    const study = (o.method ?? "A") !== "A" && !straight;
     const roll = roller(kit);
     const beats = (seconds: number) => (seconds * kit.tempo) / 60;
     /** The last bass notes of the bar before, which may still ring under the next chord. */
     let recentBass: NoteEvent[] = [];
     return (m) => {
-      const { bar, t, next, i, lift } = m;
+      const { bar, t, next, i } = m;
+      // B, C: the head builds as Garner's does, the first eight bars 3 dB under the rest.
+      const lift = m.lift * (study && bar.chorus <= 1 && bar.ref?.part === "form" && inChorusOf(music, i) < 8 ? 0.71 : 1);
       // How busy the chart asks for (`Moment.busier`): more or fewer of the added touches below.
       const busy = m.busier ?? 1;
       const range = m.range as VoicingRange;
@@ -210,11 +248,24 @@ export function rolledPiano(): Part {
 }
 
 /** Brushes: a sweep on 1 and 3, a stroke and the hi-hat foot on 2 and 4, a barely-there kick, a swung tap now and then, a triplet of strokes at section ends. */
-export function brushes(): Part {
-  return ({ kit, music, straight }) =>
-    (m) => {
-      const { bar, t, next, i, lift } = m;
+export function brushes(o: { method?: Method } = {}): Part {
+  return ({ kit, music, straight }) => {
+    const study = (o.method ?? "A") !== "A" && !straight;
+    const together = o.method === "C";
+    const bridges = bridgeOf(music);
+    return (m) => {
+      const { bar, t, next, i } = m;
       const { drum, random } = kit;
+      const lift = m.lift;
+      if (study && bar.ref?.part === "form") {
+        // Garner's Misty: the brushes almost silent through the first two A sections, in for their last two bars, up
+        // from the bridge on (about 25 dB on the record; here 18). C: each later chorus builds to its bridge the same way, 6 dB.
+        const k = inChorusOf(music, i);
+        const bridge = bridges.get(bar.chorus) ?? 16;
+        const db = bar.chorus <= 1 ? (k >= bridge ? 0 : k >= bridge - 2 ? -6 + 3 * (k - bridge + 2) : -18) : together && k < bridge ? -6 + (6 * k) / bridge : 0;
+        // On the level, so the hi-hat foot and kick drop with the brushes.
+        kit.drumLevel *= 10 ** (db / 20);
+      }
       const fill = marksSection(bar, next) && !next?.final && (!straight || isFormEnd(bar, next));
       for (const b of [0, 2]) drum(t + b, "brush", 0.5 * lift);
       for (const b of [1, 3]) {
@@ -232,4 +283,5 @@ export function brushes(): Part {
       const prev = music[i - 1];
       if (prev && isFormEnd(prev, bar) && bar.chorus > 1) drum(t, "crash", 0.22, 0.03);
     };
+  };
 }

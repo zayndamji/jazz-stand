@@ -28,6 +28,9 @@ const BRUSH_POCKETS: Record<DrumSound, PocketName> = {
   conga: "snare", congaLow: "snare", congaSlap: "snare", shaker: "snare", cowbell: "snare", guiro: "snare", claves: "snare",
 };
 
+/** The band's setup, shared with the style study's methods (local/style-study/harness). */
+export const BALLAD_SETUP = { tempo: 62, spread: 0.06, clamp: true, drumLength: 0.5, pocket: BRUSH_POCKETS };
+
 export const ballad = partStyle({
   id: "ballad",
   name: "Ballad",
@@ -37,7 +40,7 @@ export const ballad = partStyle({
   // Overall level from measured loudness (local/measure/style_loudness.py), so styles play about equally loud.
   level: -1.5,
   // The brushes follow the chorus arc at half the swing's depth (the head 2 dB under the solos, the out-head about 1).
-  setup: { tempo: 62, spread: 0.06, clamp: true, drumLength: 0.5, pocket: BRUSH_POCKETS },
+  setup: BALLAD_SETUP,
   state: { bassNote: 39 },
   moment: balladMoment(),
   ending: balladEnding(),
