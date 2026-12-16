@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { allCharts } from "../charts/imported";
+import { tuneChords } from "../learn/tuneChords";
 import { SectionNav, TopRow } from "../components/SectionNav";
 import { MUTE_KEY, playSound, preloadPiano, stopNotes } from "../learn/ear";
 import { readTopicProgress, recordTopicAnswer, topicTotals } from "../learn/progress";
 import { Staff } from "../learn/Staff";
-import { makeQuestion, parseSettings, type ClefChoice, type KeyChoice, type Mode, type Option, type Question, type Sound, type TopicDef, type TopicSettings } from "../learn/topics";
+import { makeQuestion, minItemsOf, parseSettings, type ClefChoice, type KeyChoice, type Mode, type Option, type Question, type Sound, type TopicDef, type TopicSettings } from "../learn/topics";
 import { href } from "../route";
 import { readStored, store } from "./storage";
 import "../learn/learn.css";
@@ -50,6 +52,9 @@ export function TopicPage({ topic }: { topic: TopicDef }) {
   const [progress, setProgress] = useState(() => readTopicProgress());
   const [muted, setMuted] = useState(() => readStored(MUTE_KEY) === "1");
 
+  // Roman numerals can ask about the library's own chords.
+  const context = useMemo(() => (topic.id === "numerals" ? { tuneChords: tuneChords(allCharts()) } : {}), [topic.id]);
+
   useEffect(() => {
     preloadPiano();
     return stopNotes;
@@ -68,7 +73,7 @@ export function TopicPage({ topic }: { topic: TopicDef }) {
   };
   const toggleItem = (id: string, on: boolean) => {
     const items = topic.items.map((i) => i.id).filter((x) => (x === id ? on : settings.items.includes(x)));
-    if (items.length >= 2) setSettings({ items });
+    if (items.length >= minItemsOf(topic)) setSettings({ items });
   };
   const toggleMute = () => {
     store(MUTE_KEY, muted ? "0" : "1");
@@ -79,7 +84,7 @@ export function TopicPage({ topic }: { topic: TopicDef }) {
   const play = (sound: Sound | null | undefined) => sound && void playSound(sound).catch(() => {});
 
   const ask = () => {
-    const q = makeQuestion(topic, settings);
+    const q = makeQuestion(topic, settings, Math.random, context);
     setQuestion(q);
     setPicked(null);
     setPhase("asking");
@@ -128,6 +133,7 @@ export function TopicPage({ topic }: { topic: TopicDef }) {
   const said = q && (q.kind === "spell" || q.reveal.startsWith(rightLabel) ? q.reveal : `${rightLabel} · ${q.reveal}`);
   const result = answered ? `${picked === q.answer ? "Right" : "Not quite"}: ${said}` : "";
   const all = topicTotals(progress, topic.id, settings.mode);
+  const bare = settings.mode === "read" && !!topic.bare?.includes(settings.read);
   const options = (label: string, value: string, opts: readonly Option[], set: (v: string) => void) => (
     <Field label={label}>
       <Segmented label={label} value={value} options={opts} onChange={set} />
@@ -162,11 +168,12 @@ export function TopicPage({ topic }: { topic: TopicDef }) {
           )}
           {settings.mode === "hear" && topic.played && options(topic.played.label, settings.played, topic.played.options, (played) => setSettings({ played }))}
           {settings.mode === "read" && topic.read.length > 1 && options("Question", settings.read, topic.read, (read) => setSettings({ read }))}
-          {settings.mode === "read" && topic.clef && (
+          {settings.mode === "read" && topic.clef && !bare && (
             <Field label="Clef">
               <Segmented<ClefChoice> label="Clef" value={settings.clef} options={[["treble", "Treble"], ["bass", "Bass"], ["both", "Both"]]} onChange={(clef) => setSettings({ clef })} />
             </Field>
           )}
+          {topic.variant && !bare && options(topic.variant.label, settings.variant, topic.variant.options, (variant) => setSettings({ variant }))}
           {topic.keys && (
             <Field label="Keys">
               <Segmented<KeyChoice> label="Keys" value={settings.keys} options={[["major", "Major"], ["minor", "Minor"], ["both", "Both"]]} onChange={(keys) => setSettings({ keys })} />
@@ -176,9 +183,10 @@ export function TopicPage({ topic }: { topic: TopicDef }) {
             <div className="topic-items" role="group" aria-label={`${topic.itemsLabel} asked`}>
               {topic.items.map((i) => {
                 const on = settings.items.includes(i.id);
+                const last = on && settings.items.length <= minItemsOf(topic);
                 return (
-                  <label key={i.id} className="check" title={on && settings.items.length <= 2 ? "At least two stay on" : undefined}>
-                    <input type="checkbox" checked={on} disabled={on && settings.items.length <= 2} onChange={(e) => toggleItem(i.id, e.target.checked)} />
+                  <label key={i.id} className="check" title={last ? (minItemsOf(topic) === 1 ? "At least one stays on" : "At least two stay on") : undefined}>
+                    <input type="checkbox" checked={on} aria-disabled={last || undefined} onChange={(e) => toggleItem(i.id, e.target.checked)} />
                     {i.name}
                     {i.symbol && <span className="topic-symbol">{i.symbol}</span>}
                   </label>

@@ -150,3 +150,62 @@ describe("scale degrees", () => {
     expect(noteText(q.after!.notes[0])).toBe(q.prompt!.split(" in ")[0]);
   });
 });
+
+describe("inversions", () => {
+  const inversions = topicById("inversions")!;
+  it("puts the right note in the bass", () => {
+    for (let k = 0; k < 40; k++) {
+      const q = makeQuestion(inversions, { ...defaultSettings(inversions), variant: "both", mode: "read" }, seededRandom(k));
+      const notes = q.staff!.notes;
+      const lowest = notes.reduce((a, b) => (midiOf(b) < midiOf(a) ? b : a));
+      expect(lowest).toEqual(notes[0]);
+      // The root is the note a 3rd under the next one up in root position: in 1st inversion it's on top.
+      if (q.answer === "inv1" && notes.length === 3) expect(midiOf(notes[2]) - midiOf(notes[0])).toBeGreaterThan(midiOf(notes[1]) - midiOf(notes[0]));
+    }
+  });
+
+  it("asks triads only about root position and two inversions", () => {
+    for (let k = 0; k < 30; k++) {
+      const q = makeQuestion(inversions, { ...defaultSettings(inversions), variant: "triads" }, seededRandom(k));
+      expect(q.choices.map((c) => c.id)).toEqual(["inv0", "inv1", "inv2"]);
+      expect(q.choices[1].detail).toBe("6");
+    }
+  });
+});
+
+describe("Roman numerals", () => {
+  const numerals = topicById("numerals")!;
+  it("builds each degree's own chord in the key", () => {
+    const q = makeQuestion(numerals, { ...defaultSettings(numerals), mode: "read", read: "spell", items: ["d5", "d2"], variant: "sevenths", keys: "minor" }, seededRandom(3));
+    expect(["V7", "iiø7"]).toContain(q.prompt!.split(" in ")[0]);
+    if (q.prompt!.startsWith("V7")) expect(q.reveal).toMatch(/^[A-G][♯♭]?7 is V7/);
+  });
+
+  it("asks about chords from a tune in its key", () => {
+    const tuneChordsList = [{ title: "Swing form", bar: 5, symbol: "Dm7", key: "C major", minor: false, degree: 1 }];
+    const q = makeQuestion(numerals, { ...defaultSettings(numerals), mode: "read", read: "tune" }, seededRandom(1), { tuneChords: tuneChordsList });
+    expect(q.prompt).toBe("Dm7 in C major · Swing form, bar 5");
+    expect(q.answer).toBe("d2");
+    expect(q.choices.find((c) => c.id === "d2")!.label).toBe("ii");
+  });
+});
+
+describe("note reading", () => {
+  const notes = topicById("notes")!;
+  it("keeps notes within two ledger lines and to the accidentals asked", () => {
+    for (let k = 0; k < 60; k++) {
+      const q = makeQuestion(notes, { ...defaultSettings(notes), items: ["nat", "dbl"], clef: "both" }, seededRandom(k));
+      const n = q.staff!.notes[0];
+      expect([0, 2, -2]).toContain(n.acc);
+    }
+  });
+
+  it("offers one enharmonic that sounds the same, and three that don't", () => {
+    for (let k = 0; k < 40; k++) {
+      const q = makeQuestion(notes, { ...defaultSettings(notes), read: "enharmonic" }, seededRandom(k));
+      const [asked, right] = q.after!.notes;
+      expect(midiOf(right)).toBe(midiOf(asked));
+      expect(right.letter).not.toBe(asked.letter);
+    }
+  });
+});

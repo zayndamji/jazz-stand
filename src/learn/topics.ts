@@ -30,9 +30,11 @@ import {
   type Note,
   type Quality,
   type ScaleDef,
+  staffPosition,
 } from "./theory";
+import { DIATONIC_TRIADS, type TuneChord } from "./tuneChords";
 
-export type TopicId = "intervals" | "triads" | "sevenths" | "scales" | "keys" | "degrees";
+export type TopicId = "intervals" | "triads" | "sevenths" | "scales" | "keys" | "degrees" | "inversions" | "numerals" | "notes";
 export type Mode = "hear" | "read";
 export type ClefChoice = Clef | "both";
 export type KeyChoice = "major" | "minor" | "both";
@@ -64,7 +66,15 @@ export interface TopicDef {
   clef: boolean;
   /** Whether the questions are in major keys, minor keys or both. */
   keys: boolean;
+  /** One more choice of the topic's own, in either mode ("Chords": triads or seventh chords). */
+  variant?: { label: string; options: Option[] };
+  /** Read questions that use neither the clef nor the variant (a tune's own chords). */
+  bare?: string[];
+  /** The fewest items that can be on: 2 where the items are the answers, 1 where they only pick the questions. */
+  minItems?: number;
 }
+
+export const minItemsOf = (t: TopicDef) => t.minItems ?? 2;
 
 /** To the ear the tritone is one interval; written, it is an augmented 4th or a diminished 5th. */
 const HEARD_INTERVALS: TopicItem[] = INTERVALS.filter((i) => i.id !== "d5").map((i) => (i.id === "A4" ? { id: "TT", name: "Tritone" } : { id: i.id, name: i.name }));
@@ -74,6 +84,14 @@ const NAME_SPELL: Option[] = [
   ["name", "Name it"],
   ["spell", "Spell it"],
 ];
+
+const INVERSIONS = ["Root position", "1st inversion", "2nd inversion", "3rd inversion"];
+/** Roman numerals of each degree's triad, and its seventh chord, in major and minor (the minor 7th raised). */
+const MAJOR_NUMERALS = ["I", "ii", "iii", "IV", "V", "vi", "vii°"];
+const MINOR_NUMERALS = ["i", "ii°", "III", "iv", "V", "VI", "vii°"];
+const MAJOR_SEVENTH_NUMERALS = ["Imaj7", "ii7", "iii7", "IVmaj7", "V7", "vi7", "viiø7"];
+const MINOR_SEVENTH_NUMERALS = ["i7", "iiø7", "IIImaj7", "iv7", "V7", "VImaj7", "vii°7"];
+const DIATONIC_SEVENTHS = { major: ["maj7", "m7", "m7", "maj7", "7", "m7", "m7b5"], minor: ["m7", "m7b5", "maj7", "m7", "7", "maj7", "dim7"] };
 
 const KEY_COUNTS: TopicItem[] = Array.from({ length: 8 }, (_, n) => ({ id: `k${n}`, name: n === 0 ? "None" : String(n) }));
 const DEGREES: TopicItem[] = DEGREE_NAMES.map((name, i) => ({ id: `d${i + 1}`, name: String(i + 1), symbol: name }));
@@ -161,6 +179,7 @@ export const TOPICS: TopicDef[] = [
     itemsLabel: "Sharps or flats",
     items: KEY_COUNTS,
     defaults: ["k0", "k1", "k2", "k3", "k4"],
+    minItems: 1,
     modes: ["read"],
     read: [
       ["name", "Name it"],
@@ -191,6 +210,74 @@ export const TOPICS: TopicDef[] = [
     clef: false,
     keys: true,
   },
+  {
+    id: "inversions",
+    name: "Inversions",
+    itemsLabel: "Positions",
+    items: INVERSIONS.map((name, i) => ({ id: `inv${i}`, name })),
+    defaults: ["inv0", "inv1", "inv2", "inv3"],
+    modes: ["hear", "read"],
+    played: {
+      label: "Played",
+      options: [
+        ["together", "Together"],
+        ["both", "Both"],
+      ],
+    },
+    read: NAME_SPELL,
+    clef: true,
+    keys: false,
+    variant: {
+      label: "Chords",
+      options: [
+        ["triads", "Triads"],
+        ["sevenths", "Seventh chords"],
+        ["both", "Both"],
+      ],
+    },
+  },
+  {
+    id: "numerals",
+    name: "Roman numerals",
+    itemsLabel: "Degrees",
+    items: MAJOR_NUMERALS.map((n, i) => ({ id: `d${i + 1}`, name: String(i + 1), symbol: `${n} · ${MINOR_NUMERALS[i]}` })),
+    defaults: ["d1", "d2", "d4", "d5", "d6"],
+    modes: ["hear", "read"],
+    read: [
+      ["name", "Name it"],
+      ["spell", "Spell it"],
+      ["tune", "In a tune"],
+    ],
+    bare: ["tune"],
+    clef: true,
+    keys: true,
+    variant: {
+      label: "Chords",
+      options: [
+        ["triads", "Triads"],
+        ["sevenths", "Seventh chords"],
+      ],
+    },
+  },
+  {
+    id: "notes",
+    name: "Note reading",
+    itemsLabel: "Notes",
+    items: [
+      { id: "nat", name: "Naturals" },
+      { id: "acc", name: "Sharps and flats" },
+      { id: "dbl", name: "Double sharps and flats" },
+    ],
+    defaults: ["nat", "acc"],
+    minItems: 1,
+    modes: ["read"],
+    read: [
+      ["name", "Name it"],
+      ["enharmonic", "Enharmonics"],
+    ],
+    clef: true,
+    keys: false,
+  },
 ];
 
 export const topicById = (id: string) => TOPICS.find((t) => t.id === id);
@@ -205,6 +292,8 @@ export interface TopicSettings {
   read: string;
   clef: ClefChoice;
   keys: KeyChoice;
+  /** One of the topic's `variant` options. */
+  variant: string;
 }
 
 export const defaultSettings = (t: TopicDef): TopicSettings => ({
@@ -214,9 +303,10 @@ export const defaultSettings = (t: TopicDef): TopicSettings => ({
   read: t.read[0][0],
   clef: "treble",
   keys: "major",
+  variant: t.variant?.options[0][0] ?? "",
 });
 
-/** Settings read back from storage: anything unknown falls back to the default, and at least two items stay on. */
+/** Settings read back from storage: anything unknown falls back to the default, and at least `minItems` stay on. */
 export function parseSettings(t: TopicDef, raw: string | null): TopicSettings {
   const d = defaultSettings(t);
   let v: Record<string, unknown> = {};
@@ -231,7 +321,7 @@ export function parseSettings(t: TopicDef, raw: string | null): TopicSettings {
   const playedIds = t.played?.options.map((o) => o[0]) ?? [];
   return {
     mode: oneOf(v.mode, t.modes, d.mode),
-    items: known.length >= 2 ? known : d.items,
+    items: known.length >= minItemsOf(t) ? known : d.items,
     // Before 2026-12-16 the intervals kept this as `direction` and the chords as `spread`.
     played: oneOf(v.played ?? v.direction ?? v.spread, playedIds, d.played),
     read: oneOf(
@@ -241,6 +331,11 @@ export function parseSettings(t: TopicDef, raw: string | null): TopicSettings {
     ),
     clef: oneOf(v.clef, ["treble", "bass", "both"], d.clef),
     keys: oneOf(v.keys, ["major", "minor", "both"], d.keys),
+    variant: oneOf(
+      v.variant,
+      t.variant?.options.map((o) => o[0]) ?? [],
+      d.variant,
+    ),
   };
 }
 
@@ -293,8 +388,13 @@ const clefOf = (notes: Note[]): Clef => (Math.min(...notes.map(midiOf)) >= 57 ? 
 const staffOf = (notes: Note[], together: boolean, clef: Clef = clefOf(notes), fifths = 0): StaffSpec => ({ notes, together, clef, fifths });
 const minorOf = (s: TopicSettings, rand: () => number) => (s.keys === "both" ? rand() < 0.5 : s.keys === "minor");
 
+/** What a question can draw on besides its settings: the library's chords that belong to their key (`tuneChords`). */
+export interface QuestionContext {
+  tuneChords?: TuneChord[];
+}
+
 /** The next question for a topic and its settings. */
-export function makeQuestion(topic: TopicDef, s: TopicSettings, rand: () => number = Math.random): Question {
+export function makeQuestion(topic: TopicDef, s: TopicSettings, rand: () => number = Math.random, ctx: QuestionContext = {}): Question {
   const itemId = choose(s.items, rand);
   switch (topic.id) {
     case "intervals":
@@ -308,6 +408,12 @@ export function makeQuestion(topic: TopicDef, s: TopicSettings, rand: () => numb
       return keyQuestion(s, itemId, rand);
     case "degrees":
       return degreeQuestion(s, itemId, rand);
+    case "inversions":
+      return inversionQuestion(s, rand);
+    case "numerals":
+      return numeralQuestion(s, itemId, rand, ctx);
+    case "notes":
+      return noteQuestion(s, itemId, rand);
   }
 }
 
@@ -508,4 +614,140 @@ function degreeQuestion(s: TopicSettings, itemId: string, rand: () => number): Q
   }
   const choices = shuffled([target, ...wrongNotes(target, rand, 3)], rand).map((n) => ({ id: noteText(n), label: noteText(n) }));
   return { kind: "spell", prompt: `${DEGREE_NAMES[d]} of ${keyText(key)}`, staff: null, after, sound, choices, answer: noteText(target), item: itemId, reveal };
+}
+
+// Inversions
+
+/** A chord's notes in an inversion: its lowest `k` notes moved up an octave. */
+const invert = (notes: Note[], k: number) => [...notes.slice(k), ...notes.slice(0, k).map((n) => ({ ...n, octave: n.octave + 1 }))];
+/** The figures under an inversion: a triad's 6 and 6/4, a seventh chord's 7, 6/5, 4/3 and 4/2. */
+const FIGURES = { triad: ["5/3", "6", "6/4"], seventh: ["7", "6/5", "4/3", "4/2"] };
+const INVERSION_TRIADS = TRIADS.filter((q) => q.id !== "aug");
+const INVERSION_SEVENTHS = SEVENTHS.filter((q) => ["maj7", "7", "m7", "m7b5"].includes(q.id));
+
+function inversionQuestion(s: TopicSettings, rand: () => number): Question {
+  const seventh = s.variant === "sevenths" || (s.variant === "both" && rand() < 0.5);
+  const quality = choose(seventh ? INVERSION_SEVENTHS : INVERSION_TRIADS, rand);
+  const all = seventh ? ["inv0", "inv1", "inv2", "inv3"] : ["inv0", "inv1", "inv2"];
+  const on = s.items.filter((id) => all.includes(id));
+  const asked = on.length >= 2 ? on : all;
+  const itemId = choose(asked, rand);
+  const k = Number(itemId.slice(3));
+  const clef = clefFor(s, rand);
+  const onStaff = s.mode === "read";
+  const root = pickRoot((r) => invert(chordNotes(r, quality), k), rand, onStaff ? clef : null)!;
+  const rootPosition = chordNotes(root, quality);
+  const notes = invert(rootPosition, k);
+  const figures = FIGURES[seventh ? "seventh" : "triad"];
+  const choices = asked.map((id) => ({ id, label: INVERSIONS[Number(id.slice(3))], detail: figures[Number(id.slice(3))] }));
+  const reveal = `${chordName(root, quality)}, ${INVERSIONS[k].toLowerCase()}: ${spellingText(notes)}`;
+  if (s.mode === "hear") {
+    const choiceSounds = Object.fromEntries(asked.map((id) => [id, chordSound(invert(rootPosition, Number(id.slice(3))), s.played)]));
+    return { kind: "hear", staff: null, after: staffOf(notes, true), sound: chordSound(notes, s.played), choiceSounds, choices, answer: itemId, item: itemId, reveal };
+  }
+  const written = staffOf(notes, true, clef);
+  const sound = chordSound(notes, "both");
+  if (s.read === "name") return { kind: "name", staff: written, after: written, sound, choices, answer: itemId, item: itemId, reveal };
+  // Spell it from the bottom up: the other positions of the same chord look most like the right one.
+  const others = asked.filter((id) => id !== itemId).map((id) => invert(rootPosition, Number(id.slice(3))));
+  const wrong = [...shuffled(others, rand), ...wrongSpellings(notes, rand, 3)];
+  const options = withWrong(spellingText(notes), wrong.map(spellingText), 3, rand);
+  return { kind: "spell", prompt: `${noteText(root)} ${quality.name.toLowerCase()}, ${INVERSIONS[k].toLowerCase()}`, staff: null, after: written, sound, choices: options, answer: spellingText(notes), item: itemId, reveal };
+}
+
+// Roman numerals
+
+/** Notes moved by octaves to sit on the staff, between the ledger lines just under and over it. */
+function onStaff(notes: Note[], clef: Clef): Note[] {
+  let out = notes;
+  const by = (d: number) => out.map((n) => ({ ...n, octave: n.octave + d }));
+  while (Math.max(...out.map((n) => staffPosition(n, clef))) > 10) out = by(-1);
+  while (Math.min(...out.map((n) => staffPosition(n, clef))) < -2) out = by(1);
+  return out;
+}
+
+function numeralQuestion(s: TopicSettings, itemId: string, rand: () => number, ctx: QuestionContext): Question {
+  const seventh = s.variant === "sevenths";
+  if (s.mode === "read" && s.read === "tune") {
+    const wanted = (c: TuneChord) => s.items.includes(`d${c.degree + 1}`) && (s.keys === "both" || c.minor === (s.keys === "minor"));
+    const pool = (ctx.tuneChords ?? []).filter(wanted);
+    if (pool.length) {
+      const c = choose(pool, rand);
+      const numerals = c.minor ? MINOR_NUMERALS : MAJOR_NUMERALS;
+      const choices = s.items.map((id) => ({ id, label: numerals[Number(id.slice(1)) - 1] }));
+      const answer = `d${c.degree + 1}`;
+      return { kind: "spell", prompt: `${c.symbol} in ${c.key} · ${c.title}, bar ${c.bar}`, staff: null, after: null, sound: null, choices, answer, item: answer, reveal: `${c.symbol} is ${numerals[c.degree]} in ${c.key}` };
+    }
+  }
+  const d = Number(itemId.slice(1)) - 1;
+  const minor = minorOf(s, rand);
+  const mode = minor ? "minor" : "major";
+  const hear = s.mode === "hear";
+  const key = degreeKey({ ...s, keys: minor ? "minor" : "major" }, rand, hear ? 4 : 6);
+  const qualities = seventh ? SEVENTHS : TRIADS;
+  const qualityAt = (i: number) => qualities.find((q) => q.id === (seventh ? DIATONIC_SEVENTHS : DIATONIC_TRIADS)[mode][i])!;
+  const degrees = keyDegrees(key);
+  /** The chord on degree i, its root under G4 so the chord stays in the piano's middle. */
+  const chordAt = (i: number) => {
+    const root = midiOf(degrees[i]) > 67 ? { ...degrees[i], octave: degrees[i].octave - 1 } : degrees[i];
+    return chordNotes(root, qualityAt(i));
+  };
+  const numerals = seventh ? (minor ? MINOR_SEVENTH_NUMERALS : MAJOR_SEVENTH_NUMERALS) : minor ? MINOR_NUMERALS : MAJOR_NUMERALS;
+  const choices = s.items.map((id) => ({ id, label: numerals[Number(id.slice(1)) - 1] }));
+  const notes = chordAt(d);
+  const name = `${noteText(degrees[d])}${qualityAt(d).symbol}`;
+  const reveal = `${name} is ${numerals[d]} in ${keyText(key)}: ${spellingText(notes)}`;
+  const tonic = cadence(key)[0];
+  if (hear) {
+    const sound = { steps: [...cadence(key), [], notes], pace: 0.8 };
+    const choiceSounds = Object.fromEntries(choices.map((c) => [c.id, { steps: [tonic, [], chordAt(Number(c.id.slice(1)) - 1)], pace: 0.8 }]));
+    return { kind: "hear", staff: null, after: staffOf(notes, true, clefOf(notes), key.fifths), sound, choiceSounds, choices, answer: itemId, item: itemId, reveal };
+  }
+  const clef = clefFor(s, rand);
+  const written = staffOf(onStaff(notes, clef), true, clef, key.fifths);
+  const sound = { steps: [tonic, [], notes], pace: 0.8 };
+  if (s.read === "spell") {
+    const options = withWrong(spellingText(notes), wrongSpellings(notes, rand, 3).map(spellingText), 3, rand);
+    return { kind: "spell", prompt: `${numerals[d]} in ${keyText(key)}`, staff: null, after: written, sound, choices: options, answer: spellingText(notes), item: itemId, reveal };
+  }
+  return { kind: "name", prompt: keyText(key), staff: written, after: written, sound, choices, answer: itemId, item: itemId, reveal };
+}
+
+// Note reading
+
+const ACCS: Record<string, number[]> = { nat: [0], acc: [1, -1], dbl: [2, -2] };
+
+/** A note for a staff, within two ledger lines of it. */
+function staffNote(category: string, clef: Clef, rand: () => number): Note {
+  const acc = choose(ACCS[category], rand);
+  const bottom = clef === "treble" ? { letter: 2, octave: 4 } : { letter: 4, octave: 2 };
+  const pos = Math.floor(rand() * 17) - 4;
+  const total = bottom.letter + pos;
+  return { letter: ((total % 7) + 7) % 7, octave: bottom.octave + Math.floor(total / 7), acc };
+}
+
+function noteQuestion(s: TopicSettings, itemId: string, rand: () => number): Question {
+  const clef = clefFor(s, rand);
+  const n = staffNote(itemId, clef, rand);
+  const sound = { steps: [[n]], pace: 0.75 };
+  const shown = staffOf([n], false, clef);
+  if (s.read === "name") {
+    const near = shuffled([{ ...n, acc: n.acc + 1 }, { ...n, acc: n.acc - 1 }, moveBy(n, 1, 0), moveBy(n, -1, 0), { ...moveBy(n, 1, 0), acc: n.acc }, { ...moveBy(n, -1, 0), acc: n.acc }], rand);
+    const choices = withWrong(
+      noteText(n),
+      near.filter((x) => Math.abs(x.acc) <= 2).map(noteText),
+      3,
+      rand,
+    );
+    return { kind: "name", staff: shown, after: shown, sound, choices, answer: noteText(n), item: itemId, reveal: noteText(n) };
+  }
+  // Enharmonics: the same key on the piano, spelled with the next letter or the one after, up or down.
+  const spellings = [-2, -1, 1, 2].map((d) => moveBy(n, d, 0)).filter((x) => Math.abs(x.acc) <= 2);
+  const right = choose(spellings, rand);
+  const wrong = shuffled(
+    [-1, 1].flatMap((d) => [-1, 1].map((off) => ({ ...moveBy(n, d, off) }))).filter((x) => Math.abs(x.acc) <= 2 && midiOf(x) !== midiOf(n)),
+    rand,
+  );
+  const choices = withWrong(noteText(right), wrong.map(noteText), 3, rand);
+  return { kind: "spell", prompt: `Enharmonic of ${noteText(n)}`, staff: null, after: staffOf([n, right], false, clef), sound, choices, answer: noteText(right), item: itemId, reveal: `${noteText(n)} and ${noteText(right)}` };
 }
