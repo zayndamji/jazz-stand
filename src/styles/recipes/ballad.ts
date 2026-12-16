@@ -13,8 +13,10 @@ export { BASS_RELEASE, PIANO_RELEASE } from "../parts/ballad";
  *   quarter of changes; walks in quarters behind the solos (after Garner's Misty, 1954, and Morgan's
  *   I Remember Clifford, 1957; Straight keeps the old rule: walking from the head's bridge).
  * - The head builds: its first eight bars a little softer in the bass and 3 dB softer in the piano.
- * - Piano: the only chord instrument. Rolled rootless voicings held through each
- *   chord, a soft re-attack or a short triplet arpeggio in bars with one chord.
+ * - Piano: the only chord instrument. Rootless voicings on the beats as Kelly comps a ballad
+ *   (I Remember Clifford, 1957; Garland on Stardust and the pianist on Getz's 'Tis Autumn play the
+ *   same bars): 1 and 3 nearly every bar, 2, the and of 2, 4 or a push added, each bar fresh, every
+ *   chord ringing into the next. Straight keeps rolled chords held through each change.
  * - Drums: brushes. A sweep every two beats, a brush stroke and the hi-hat foot
  *   on 2 and 4, a barely-there kick; a triplet of strokes at section ends.
  * - Breathing (whole-take measurements against the three references): every part in its
@@ -48,7 +50,9 @@ export const ballad = partStyle({
   moment: balladMoment(),
   ending: balladEnding(),
   // The varied groove plays the record-based bass and piano (method B, after Garner's Misty and Morgan's I Remember
-  // Clifford) with the brushes as they were: the maintainer's pick from the style study's demo, 2026-12-16.
-  parts: [balladBass({ method: "B" }), rolledPiano({ method: "B" }), brushes()],
+  // Clifford) with the brushes as they were: the maintainer's pick from the style study's demo, 2026-12-16. The piano
+  // comps by Kelly's ballad rules (chords on the beats, a fresh bar of his each time): picked from the ballad piano
+  // demo, 2026-12-16.
+  parts: [balladBass({ method: "B" }), rolledPiano({ method: "B", pianist: "rules" }), brushes()],
   finish: ({ kit }) => kit.events.sort((a, b) => a.time - b.time),
 });

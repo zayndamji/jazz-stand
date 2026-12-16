@@ -238,6 +238,20 @@ export function rolledPiano(o: RolledPianoOptions = {}): Part {
       );
     /** The chord sounding last: each chord rings until the next is struck (Kelly holds his to about 0.9 of the gap). */
     let lastHit: { event: NoteEvent; at: number } | null = null;
+    /**
+     * The chord sounding last rings on `longer` beats (to the next one struck), unless it (with its release) would run
+     * into a bass note it wasn't voiced clear of: the next bar's bass is known only now. Then it lets go in time.
+     */
+    const letGo = (bass: NoteEvent[], longer: number) => {
+      const { event, at } = lastHit!;
+      const low = Math.min(...event.notes!);
+      const clear = (d: number) => {
+        const under = bassUnder(bass, at - 0.05 - beats(BASS_RELEASE), at + d + beats(PIANO_RELEASE));
+        return under === null || low > under + 2;
+      };
+      if (longer > event.duration && clear(longer)) event.duration = longer;
+      else while (event.duration > 0.3 && !clear(event.duration)) event.duration -= 0.1;
+    };
     const figures = new Map<string, number[]>();
     const roll = roller(kit);
     const beats = (seconds: number) => (seconds * kit.tempo) / 60;
@@ -278,7 +292,8 @@ export function rolledPiano(o: RolledPianoOptions = {}): Part {
           const chord = push ? next!.chords[0].chord : chordAt(bar, beat)?.chord;
           if (!chord) return;
           const toNext = (h + 1 < slots.length ? beatOf(slots[h + 1]) : 4) - beat;
-          const sounding = bassUnder(barBass, t + beat - 0.05 - beats(BASS_RELEASE), t + beat + toNext + beats(PIANO_RELEASE));
+          // Held 0.1 beat into the next chord, then the sampler's release.
+          const sounding = bassUnder(barBass, t + beat - 0.05 - beats(BASS_RELEASE), t + beat + toNext + 0.1 + beats(PIANO_RELEASE));
           const voiced = voiceClear(chord, state.piano, range, push ? chordAfter(music, i + 1, 0) : chordAfter(music, i, beat), sounding);
           const changed = voiced.join() !== state.piano?.join();
           state.piano = voiced;
@@ -291,11 +306,12 @@ export function rolledPiano(o: RolledPianoOptions = {}): Part {
             offsets: notes.map((_, k) => k * 0.003), levels: notes.map((_, k) => (k === notes.length - 1 ? 1.08 : 0.94)), release: DAMPER,
           };
           events.push(event);
-          if (lastHit) lastHit.event.duration = Math.min(2.6, t + beat - lastHit.at + 0.1);
+          if (lastHit) letGo(barBass, Math.min(2.6, t + beat - lastHit.at + 0.1));
           lastHit = { event, at: t + beat };
         });
         return;
       }
+      if (lastHit) letGo(barBass, 0);
       lastHit = null;
       if (kelly && bar.ref?.part === "form") {
         const key = `${bar.chorus}:${bar.label}`;

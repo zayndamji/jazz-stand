@@ -26,12 +26,39 @@ describe("ballad style", () => {
     expect(schedule.events.some((e) => e.track === "guitar")).toBe(false);
   });
 
-  it("rolls each chord change on the piano from the bottom up", () => {
-    const bar = formBar(1, 0, 1); // Gm7 C7
-    const onThree = inBar(bar.index, "piano").filter((e) => Math.abs((e.time % 4) - 2) < 0.2);
+  it("Straight rolls each chord change on the piano from the bottom up", () => {
+    const straight = buildSchedule(chart, ballad, { choruses: 2, countIn: false, transpose: 0, variation: "straight" });
+    const bar = straight.bars.find((b) => b.chorus === 1 && b.ref?.part === "form" && b.ref.section === 0 && b.ref.bar === 1)!; // Gm7 C7
+    const onThree = straight.events.filter((e) => e.track === "piano" && e.time >= bar.startBeat + 1.8 && e.time < bar.startBeat + 2.2);
     const notes = onThree.slice(0, 4).map((e) => e.notes![0]);
     expect(notes).toEqual([...notes].sort((a, b) => a - b));
     expect(onThree[3].time).toBeGreaterThan(onThree[0].time);
+  });
+
+  it("comps on the beats as Kelly does, 1 and 3 in most bars, each chord ringing into the next", () => {
+    const form = schedule.bars.filter((b) => b.ref?.part === "form");
+    const piano = schedule.events.filter((e) => e.track === "piano");
+    let rings = 0;
+    let hits = 0;
+    let ones = 0;
+    let threes = 0;
+    for (const b of form) {
+      const at = piano.filter((e) => e.time >= b.startBeat - 0.1 && e.time < b.startBeat + 3.9);
+      const beat = (n: number) => at.some((e) => Math.abs(e.time - b.startBeat - n) < 0.1);
+      if (beat(0)) ones++;
+      if (beat(2)) threes++;
+      for (const e of at) {
+        expect(e.notes!.length).toBeGreaterThanOrEqual(3); // a chord at once, not rolled note by note
+        const next = piano.find((x) => x.time > e.time + 0.2);
+        hits++;
+        if (next && e.time + e.duration >= next.time) rings++;
+      }
+    }
+    // Kelly on I Remember Clifford: beat 1 in 90% of bars, 3 in 88%.
+    expect(ones / form.length).toBeGreaterThan(0.8);
+    expect(threes / form.length).toBeGreaterThan(0.8);
+    // Only a chord that would run into the next bar's bass lets go early.
+    expect(rings / hits).toBeGreaterThan(0.9);
   });
 
   it("sweeps on 1 and 3 and strokes 2 and 4 with brushes", () => {
