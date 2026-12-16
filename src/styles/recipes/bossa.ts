@@ -9,7 +9,10 @@ export { otherPc, overGuitar, placeBass } from "../parts/bossa";
  * Getz/Gilberto Ipanema record (1964, method B in parts/bossa.ts; the maintainer's pick, 2026-12-16): the bass in half
  * notes with a pickup on the and of 2 or the and of 4 now and then (the root again or a half step in), the guitar in
  * Gilberto's bar rhythms drawn fresh every two bars (`GUITAR_B`, the and of 1 among them), the piano as sparse behind
- * the soloists as in the heads (`PIANO_SPARSE`, with a guitar). The descriptions below are the straight feel's and
+ * the soloists as in the heads (`PIANO_SPARSE`, with a guitar). A chart without a guitar (Blue Bossa, Autumn Serenade)
+ * plays a jazz band after Henderson's Blue Bossa (1963): Butch Warren's busier bass with the and of 4 tied over the
+ * barline, McCoy Tyner's comping on beat 1 and the and of 2 kept per section, Pete La Roca's cymbal (1 2 &2 3 4 &4).
+ * Every bossa keeps its out-head as strong as the solos. The descriptions below are the straight feel's and
  * the drums', which follow a measured Band-in-a-Box bossa track (context/reference-backing-track.md):
  * - Bass: 1, and of 2, 3, and of 4. The eighths anticipate the next note. About four bars in ten
  *   vary it (`BASS_VARIATIONS`), and the kick plays with the bass's attacks.
@@ -209,7 +212,10 @@ export const bossa = partStyle({
   setup: { tempo: 150 },
   // The varied groove plays the record-based bass, guitar and piano (method B, after Getz/Gilberto's Ipanema) with the
   // drums as they were: the maintainer's pick from the style study's demo, 2026-12-16 (context/style-study.md).
-  moment: bossaMoment({ guitar: GUITAR_FIGURES, sparseGuitar: SPARSE, hats: HAT_FIGURES, bass: BASS_FIGURES, bassVariations: BASS_VARIATIONS, method: "B", guitarB: GUITAR_B, guitarC: GUITAR_C, guitarTurn: GUITAR_TURN }),
+  moment: bossaMoment({ guitar: GUITAR_FIGURES, sparseGuitar: SPARSE, hats: HAT_FIGURES, bass: BASS_FIGURES, bassVariations: BASS_VARIATIONS, method: "B", guitarB: GUITAR_B, guitarC: GUITAR_C, guitarTurn: GUITAR_TURN,
+    // A chart without a guitar plays the jazz band after Henderson's Blue Bossa (1963): Warren's bass as the record,
+    // Tyner's comping kept to one figure per section (the maintainer's pick, 2026-12-16).
+    jazzBass: "B", jazzPiano: "C" }),
   ending: bossaEnding(),
   parts: [
     // The push first, so the bass knows not to ring its beat-3 half note into a pushed chord.
@@ -217,7 +223,8 @@ export const bossa = partStyle({
     bossaBass(),
     bossaGuitar({ figures: GUITAR_FIGURES }),
     bossaPiano({ grooves: PIANO_GROOVES, adds: ADDS, method: "B", sparse: PIANO_SPARSE }),
-    bossaDrums({ hat: HAT, hats: HAT_FIGURES, ands: ANDS, kick: KICK, rim: RIM }),
+    // Without a guitar La Roca's cymbal (1 2 &2 3 4 &4, steady); in every bossa the out-head as strong as the solos.
+    bossaDrums({ hat: HAT, hats: HAT_FIGURES, ands: ANDS, kick: KICK, rim: RIM, jazz: "C", outheadUp: true }),
   ],
   finish: ringGuitar,
 });

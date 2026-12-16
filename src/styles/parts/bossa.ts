@@ -159,6 +159,9 @@ export interface BossaMomentOptions {
   guitarTurn?: GuitarFigure[];
   /** The jazz bossa band for a chart without a guitar (Henderson's Blue Bossa, 1963): B as the record, C steady. */
   jazz?: Method;
+  /** The jazz band's bass and piano on their own methods (each defaults to `jazz`). */
+  jazzBass?: Method;
+  jazzPiano?: Method;
 }
 
 /**
@@ -244,8 +247,10 @@ export function bossaMoment(o: BossaMomentOptions) {
     const homeFigure = (chorus: number, label: string) => homeBook.grooveFor(chorus, label, (avoid) => weighted(o.guitarC!.map((f) => ({ weight: f.weight, value: f })), kit.random, avoid));
     const bassBook = new GrooveBook<[boolean, boolean]>(kit.random, 0.6);
     // The jazz band (no guitar): each bar's bass figure, worked out a bar ahead so the and of 4 knows whether it ties over.
-    const jazz = (o.jazz ?? "A") !== "A" && !straight && !withGuitar;
-    const jazzSteady = o.jazz === "C";
+    const bassMode = o.jazzBass ?? o.jazz ?? "A";
+    const pianoMode = o.jazzPiano ?? o.jazz ?? "A";
+    const jazzBassOn = bassMode !== "A" && !straight && !withGuitar;
+    const jazzPianoOn = pianoMode !== "A" && !straight && !withGuitar;
     const warrenBook = new GrooveBook<[number[], number[]]>(kit.random, 0.6);
     const tynerBook = new GrooveBook<[number[], number[]]>(kit.random, 0.6);
     const warren: number[][] = [];
@@ -256,7 +261,7 @@ export function bossaMoment(o: BossaMomentOptions) {
         const tied = !!warren[j - 1]?.includes(7);
         let fig: number[];
         if (!b || b.ref?.part !== "form") fig = [0, 4];
-        else if (jazzSteady) fig = warrenBook.grooveFor(b.chorus, b.label, (avoid) => weighted(WARREN_PAIRS, kit.random, avoid))[(b.ref.bar ?? j) % 2];
+        else if (bassMode === "C") fig = warrenBook.grooveFor(b.chorus, b.label, (avoid) => weighted(WARREN_PAIRS, kit.random, avoid))[(b.ref.bar ?? j) % 2];
         else fig = weighted(WARREN_BARS.filter((f) => tied || f.value.includes(0)), kit.random);
         if (!tied && !fig.includes(0)) fig = [0, ...fig];
         // The bar before the ending or a non-form bar strikes the next downbeat fresh.
@@ -333,11 +338,13 @@ export function bossaMoment(o: BossaMomentOptions) {
       let jazzBass: number[] | null = null;
       let jazzNext: number[] | null = null;
       let jazzPiano: number[] | null = null;
-      if (jazz && !intro) {
+      if (jazzBassOn && !intro) {
         jazzBass = warrenAt(i);
         jazzNext = warrenAt(i + 1);
+      }
+      if (jazzPianoOn && !intro) {
         if (bar.ref?.part === "form")
-          jazzPiano = jazzSteady
+          jazzPiano = pianoMode === "C"
             ? tynerBook.grooveFor(bar.chorus, bar.label, (avoid) => weighted(TYNER_PAIRS, random, avoid))[(bar.ref.bar ?? i) % 2]
             : weighted(TYNER_BARS, random);
       }
@@ -650,6 +657,8 @@ export interface BossaDrumsOptions {
   method?: Method;
   /** The jazz band without a guitar (Blue Bossa, 1963): the cymbal's 1 2 &2 3 4 &4, the out-head kept up. */
   jazz?: Method;
+  /** The out-head as strong as the solos, with or without a guitar (Ipanema and Blue Bossa both end loudest). */
+  outheadUp?: boolean;
 }
 
 /**
@@ -683,7 +692,7 @@ export function bossaDrums(o: BossaDrumsOptions): Part {
     return (m) => {
       const { bar, t, next, prev, i, lift, solo, plan, shout, phraseEnd, inPhrase } = m;
       // The out-head as strong as the solos (both records' loudest part).
-      if (jazz && plan.role === "outhead") kit.drumLevel = Math.max(kit.drumLevel, 1.05);
+      if ((jazz || (o.outheadUp && !straight)) && plan.role === "outhead") kit.drumLevel = Math.max(kit.drumLevel, 1.05);
       const head = plan.role === "head" || plan.role === "outhead" || plan.role === "intro";
       if (study && bar.ref?.part !== "ending" && !bar.tonic) kit.drumLevel = 10 ** (bossaDrumDb(m.place as SoloPlace, plan.role, bar.chorus, together, seed, i, inPhrase) / 20);
       const cycle = m.cycle as number;
