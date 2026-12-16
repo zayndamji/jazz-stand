@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { seededRandom } from "../styles/random";
-import { INTERVALS, SEVENTHS, TRIADS, above, below, chordNotes, intervalById, midiOf, noteText, pickRoot, spellingText, staffPosition, wrongNotes, wrongSpellings, type Note } from "./theory";
+import { INTERVALS, SEVENTHS, TRIADS, above, below, cadence, chordNotes, intervalById, keyAccidental, keyDegrees, keyFor, keyText, midiOf, noteText, pickRoot, scaleById, scaleNotes, signatureText, spellingText, staffPosition, wrongNotes, wrongSpellings, type Note } from "./theory";
+import { staffXml } from "./staffXml";
 
 const n = (name: string, octave = 4): Note => {
   const letter = "CDEFGAB".indexOf(name[0]);
@@ -88,5 +89,50 @@ describe("wrong answers", () => {
     expect(wrong).toHaveLength(3);
     expect(wrong).not.toContain("C");
     expect(wrong.some((w) => w === "B♯" || w === "D𝄫")).toBe(true);
+  });
+});
+
+describe("keys", () => {
+  it("finds the key of a signature and its relative minor", () => {
+    expect(keyText(keyFor(-3, false))).toBe("E♭ major");
+    expect(keyText(keyFor(-3, true))).toBe("C minor");
+    expect(keyText(keyFor(3, true))).toBe("F♯ minor");
+    expect(keyText(keyFor(7, false))).toBe("C♯ major");
+    expect(keyText(keyFor(-7, true))).toBe("A♭ minor");
+  });
+
+  it("writes a signature in order", () => {
+    expect(signatureText(-3)).toBe("3 flats: B♭ E♭ A♭");
+    expect(signatureText(1)).toBe("1 sharp: F♯");
+    expect(signatureText(0)).toBe("No sharps or flats");
+    expect(keyAccidental(6, -1)).toBe(-1);
+    expect(keyAccidental(2, -1)).toBe(0);
+    expect(keyAccidental(0, 2)).toBe(1);
+  });
+
+  it("spells a minor key's degrees with the raised 7th", () => {
+    expect(spellingText(keyDegrees(keyFor(0, true)))).toBe("A B C D E F G♯");
+    expect(spellingText(scaleNotes(n("D"), scaleById("dorian")))).toBe("D E F G A B C");
+  });
+
+  it("sets the key with I IV V I, each chord over its root", () => {
+    const chords = cadence(keyFor(0, false, 4));
+    expect(chords.map((c) => spellingText(c))).toEqual(["C C E G", "F C F A", "G B D G", "C C E G"]);
+    expect(midiOf(chords[0][0])).toBe(48);
+  });
+});
+
+describe("staff bars", () => {
+  it("prints only the accidentals the signature doesn't give", () => {
+    const xml = staffXml([n("Bb"), n("B")], false, "treble", -1);
+    expect(xml).toContain("<fifths>-1</fifths>");
+    expect(xml.match(/<accidental>/g)).toHaveLength(1);
+    expect(xml).toContain("<accidental>natural</accidental>");
+  });
+
+  it("draws just the clef and signature with no notes", () => {
+    const xml = staffXml([], false, "bass", 4);
+    expect(xml).toContain('<note print-object="no"><rest/>');
+    expect(xml).toContain("<sign>F</sign>");
   });
 });

@@ -187,3 +187,88 @@ export function wrongNotes(right: Note, rand: () => number, count: number): Note
   for (const d of shuffled([1, -1], rand)) add({ ...right, acc: right.acc + d });
   return shuffled(out, rand);
 }
+
+/** A scale: half steps from its root to each of its seven degrees (degree i is i letters up). */
+export interface ScaleDef {
+  id: string;
+  name: string;
+  semis: number[];
+}
+
+export const SCALE_DEFS: ScaleDef[] = [
+  { id: "major", name: "Major", semis: [0, 2, 4, 5, 7, 9, 11] },
+  { id: "natural", name: "Natural minor", semis: [0, 2, 3, 5, 7, 8, 10] },
+  { id: "harmonic", name: "Harmonic minor", semis: [0, 2, 3, 5, 7, 8, 11] },
+  { id: "melodic", name: "Melodic minor", semis: [0, 2, 3, 5, 7, 9, 11] },
+  { id: "dorian", name: "Dorian", semis: [0, 2, 3, 5, 7, 9, 10] },
+  { id: "phrygian", name: "Phrygian", semis: [0, 1, 3, 5, 7, 8, 10] },
+  { id: "lydian", name: "Lydian", semis: [0, 2, 4, 6, 7, 9, 11] },
+  { id: "mixolydian", name: "Mixolydian", semis: [0, 2, 4, 5, 7, 9, 10] },
+  { id: "locrian", name: "Locrian", semis: [0, 1, 3, 5, 6, 8, 10] },
+];
+export const scaleById = (id: string) => SCALE_DEFS.find((s) => s.id === id)!;
+
+/** A scale's seven notes from its root, spelled one letter each. */
+export const scaleNotes = (root: Note, s: Pick<ScaleDef, "semis">): Note[] => s.semis.map((semis, i) => moveBy(root, i, semis));
+/** The same with the octave on top, as it's played or written up. */
+export const scaleWithOctave = (root: Note, s: Pick<ScaleDef, "semis">): Note[] => [...scaleNotes(root, s), moveBy(root, 7, 12)];
+
+/** A key: its tonic, major or minor, and its signature (sharps as +, flats as −). */
+export interface Key {
+  tonic: Note;
+  minor: boolean;
+  fifths: number;
+}
+
+/** The major keys by signature, from 7 flats (C♭) to 7 sharps (C♯): each a 5th above the one before. */
+const MAJOR_TONICS: [letter: number, acc: number][] = [
+  [0, -1], [4, -1], [1, -1], [5, -1], [2, -1], [6, -1], [3, 0],
+  [0, 0], [4, 0], [1, 0], [5, 0], [2, 0], [6, 0], [3, 1], [0, 1],
+];
+
+/** The key with a signature of `fifths` (−7 to 7), major or minor (its relative minor, a minor 3rd under). */
+export function keyFor(fifths: number, minor: boolean, octave = 4): Key {
+  const [letter, acc] = MAJOR_TONICS[fifths + 7];
+  const major: Note = { letter, acc, octave };
+  return { tonic: minor ? moveBy(major, -2, -3) : major, minor, fifths };
+}
+
+/** "E♭ major", "C minor". */
+export const keyText = (k: Key) => `${noteText(k.tonic)} ${k.minor ? "minor" : "major"}`;
+
+/** The sharps and flats in signature order: sharps F C G D A E B, flats the other way round (as letters, C = 0). */
+const SHARP_ORDER = [3, 0, 4, 1, 5, 2, 6];
+const FLAT_ORDER = [6, 2, 5, 1, 4, 0, 3];
+
+/** The notes a signature sharpens or flattens, in order: "B♭ E♭ A♭". */
+export const signatureNotes = (fifths: number): Note[] =>
+  fifths >= 0 ? SHARP_ORDER.slice(0, fifths).map((letter) => ({ letter, acc: 1, octave: 4 })) : FLAT_ORDER.slice(0, -fifths).map((letter) => ({ letter, acc: -1, octave: 4 }));
+
+/** How a signature changes a letter: +1, −1 or 0. */
+export const keyAccidental = (letter: number, fifths: number) => (fifths > 0 && SHARP_ORDER.indexOf(letter) < fifths ? 1 : fifths < 0 && FLAT_ORDER.indexOf(letter) < -fifths ? -1 : 0);
+
+/** "3 flats: B♭ E♭ A♭", "1 sharp: F♯", "No sharps or flats". */
+export function signatureText(fifths: number): string {
+  if (fifths === 0) return "No sharps or flats";
+  const n = Math.abs(fifths);
+  const kind = fifths > 0 ? (n === 1 ? "sharp" : "sharps") : n === 1 ? "flat" : "flats";
+  return `${n} ${kind}: ${signatureNotes(fifths).map(noteText).join(" ")}`;
+}
+
+/** The degrees' names, from the tonic. A minor key's 7th is raised, as its dominant chord has it: the leading tone. */
+export const DEGREE_NAMES = ["Tonic", "Supertonic", "Mediant", "Subdominant", "Dominant", "Submediant", "Leading tone"];
+
+/** A key's seven degrees, spelled: major, or harmonic minor (the raised 7th). */
+export const keyDegrees = (k: Key): Note[] => scaleNotes(k.tonic, scaleById(k.minor ? "harmonic" : "major"));
+
+/** The key's I, IV, V and I chords (i, iv, V, i in minor), close triads over the tonic, to set the key by ear. */
+export function cadence(k: Key): Note[][] {
+  const d = keyDegrees(k);
+  const up = (n: Note, octaves: number) => ({ ...n, octave: n.octave + octaves });
+  const tonic = [d[0], d[2], d[4]];
+  // IV and V voiced near the tonic chord: IV as 1 4 6 (second inversion), V as 7 2 5 (first inversion, the 7 below the tonic).
+  const four = [d[0], d[3], d[5]];
+  const five = [{ ...d[6], octave: d[6].octave - 1 }, d[1], d[4]];
+  const withBass = (chord: Note[], bass: Note) => [up(bass, -1), ...chord];
+  return [withBass(tonic, d[0]), withBass(four, d[3]), withBass(five, d[4]), withBass(tonic, d[0])];
+}

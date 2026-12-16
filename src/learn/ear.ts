@@ -3,7 +3,8 @@ import { buildDesk, roomBuffer, wakeAudio } from "../audio/player";
 import { SpriteSampler, loadSprite } from "../audio/sprite";
 import sprites from "../audio/sprites.json";
 import { readStored } from "../pages/storage";
-import { midiOf, type Note } from "./theory";
+import { midiOf } from "./theory";
+import type { Sound } from "./topics";
 
 const BASE = import.meta.env.BASE_URL + "samples/";
 /** The site's Mute and Volume, shared with the tune pages. */
@@ -38,32 +39,26 @@ const level = () => {
   return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 1;
 };
 
-/** Seconds between the notes of a broken interval or chord, and how long a note or chord rings. */
-const STEP = 0.75;
+/** How long the last step rings. */
 const RING = 1.6;
 
 /**
- * Play notes on the piano: one after another (`together` false), all at once, or one after another and then all at
- * once (`thenTogether`). Stops whatever was sounding. Call it from a click: the browser only starts sound from one.
- * Resolves with the seconds it lasts.
+ * Play a sound on the piano: each step's notes struck together, `pace` seconds apart (an empty step is a rest), the
+ * last step left ringing. Stops whatever was sounding. Call it from a click: the browser only starts sound from one.
  */
-export async function playNotes(notes: Note[], together: boolean, thenTogether = false): Promise<number> {
+export async function playSound(sound: Sound): Promise<void> {
   wakeAudio();
   const p = await loadPiano();
   p.master.gain.value = level();
   p.sampler.releaseAll(0.08);
   const start = Tone.now() + 0.08;
-  const midis = notes.map(midiOf);
-  let t = start;
-  if (!together) {
-    midis.forEach((m, i) => p.sampler.triggerAttackRelease(m, thenTogether ? STEP : i === midis.length - 1 ? RING : STEP * 1.2, start + i * STEP, 0.6));
-    t = start + midis.length * STEP + (thenTogether ? 0.25 : RING - STEP);
-  }
-  if (together || thenTogether) {
-    for (const m of midis) p.sampler.triggerAttackRelease(m, RING, t, 0.55);
-    t += RING;
-  }
-  return t - start;
+  const last = sound.steps.length - 1;
+  sound.steps.forEach((notes, i) => {
+    const length = i === last ? RING : sound.pace * 1.15;
+    // A chord a little softer per note than a single one, so both sound at about one level.
+    const velocity = notes.length > 1 ? 0.55 : 0.6;
+    for (const n of notes) p.sampler.triggerAttackRelease(midiOf(n), length, start + i * sound.pace, velocity);
+  });
 }
 
 /** Stop the piano (leaving a page). */

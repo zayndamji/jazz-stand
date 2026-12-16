@@ -1,24 +1,34 @@
 import { useEffect, useRef, useState } from "react";
 import type { OpenSheetMusicDisplay } from "opensheetmusicdisplay";
 import { staffXml } from "./staffXml";
-import { noteText, type Clef, type Note } from "./theory";
+import { noteText, signatureText } from "./theory";
+import type { StaffSpec } from "./topics";
 
 const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
 
-/** One bar of whole notes on a treble or bass staff, drawn by the lead sheet's notation code; empty while `notes` is null. */
-export function Staff({ notes, together, clef }: { notes: Note[] | null; together: boolean; clef: Clef }) {
+/** What the staff shows, for screen readers. */
+function describe({ notes, together, clef, fifths }: StaffSpec) {
+  const parts = [`${clef === "treble" ? "Treble" : "Bass"} clef`];
+  if (fifths) parts.push(signatureText(fifths).toLowerCase());
+  if (notes.length) parts.push(notes.map(noteText).join(together ? " and " : ", then "));
+  return parts.join(": ");
+}
+
+/**
+ * One bar on a treble or bass staff, drawn by the lead sheet's notation code: whole notes one after another or
+ * stacked, after a key signature. A bar of many notes (a scale) gets a wider staff.
+ */
+export function Staff({ spec }: { spec: StaffSpec }) {
   const host = useRef<HTMLDivElement>(null);
   const osmd = useRef<OpenSheetMusicDisplay | null>(null);
   const [failed, setFailed] = useState(false);
+  const { notes, together, clef, fifths } = spec;
+  const key = staffXml(notes, together, clef, fifths);
 
   useEffect(() => {
     let cancelled = false;
     const el = host.current;
     if (!el) return;
-    if (!notes) {
-      el.replaceChildren();
-      return;
-    }
     (async () => {
       try {
         if (!osmd.current) {
@@ -45,7 +55,7 @@ export function Staff({ notes, together, clef }: { notes: Note[] | null; togethe
           o.EngravingRules.PageBottomMargin = 0;
           osmd.current = o;
         }
-        await osmd.current.load(staffXml(notes, together, clef));
+        await osmd.current.load(key);
         if (cancelled) return;
         osmd.current.Zoom = 1.6;
         osmd.current.render();
@@ -57,13 +67,13 @@ export function Staff({ notes, together, clef }: { notes: Note[] | null; togethe
     return () => {
       cancelled = true;
     };
-  }, [notes, together, clef]);
+  }, [key]);
 
-  const label = notes ? `${clef === "treble" ? "Treble" : "Bass"} clef: ${notes.map(noteText).join(together ? " and " : ", then ")}` : undefined;
+  const wide = !together && notes.length > 3;
   return (
-    <div className="staff" role={notes ? "img" : undefined} aria-label={failed ? undefined : label}>
+    <div className={wide ? "staff wide" : "staff"} role="img" aria-label={failed ? undefined : describe(spec)}>
       <div ref={host} aria-hidden="true" />
-      {failed && notes && <p className="staff-text">{notes.map(noteText).join(" ")}</p>}
+      {failed && <p className="staff-text">{describe(spec)}</p>}
     </div>
   );
 }

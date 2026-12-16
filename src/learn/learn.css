@@ -349,6 +349,11 @@
   min-height: 130px;
 }
 
+/* A scale's eight notes need a longer bar. */
+.staff.wide {
+  width: 640px;
+}
+
 .staff-text {
   margin: 0;
   font-size: 22px;
@@ -358,9 +363,8 @@
   min-width: 64px;
 }
 
-.topic-notes {
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.02em;
+.topic-answer {
+  letter-spacing: 0.01em;
 }
 
 /* After an answer: the right one tinted like the bar playing, a wrong pick struck through. */

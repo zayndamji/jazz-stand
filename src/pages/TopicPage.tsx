@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { SectionNav, TopRow } from "../components/SectionNav";
-import { MUTE_KEY, playNotes, preloadPiano, stopNotes } from "../learn/ear";
+import { MUTE_KEY, playSound, preloadPiano, stopNotes } from "../learn/ear";
 import { readTopicProgress, recordTopicAnswer, topicTotals } from "../learn/progress";
 import { Staff } from "../learn/Staff";
-import { makeQuestion, parseSettings, pickedNotes, type Mode, type Question, type TopicDef, type TopicSettings } from "../learn/topics";
+import { makeQuestion, parseSettings, type ClefChoice, type KeyChoice, type Mode, type Option, type Question, type Sound, type TopicDef, type TopicSettings } from "../learn/topics";
 import { href } from "../route";
 import { readStored, store } from "./storage";
 import "../learn/learn.css";
@@ -11,7 +11,7 @@ import "../learn/learn.css";
 const settingsKey = (id: string) => `jazz-stand.topic.${id}`;
 
 /** A row of two to four options, the chosen one pressed in. */
-function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
+function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void }) {
   return (
     <div className="segmented" role="group" aria-label={label}>
       {options.map(([v, text]) => (
@@ -37,8 +37,9 @@ type Phase = "idle" | "asking" | "answered";
 const ownKey = (t: EventTarget | null) => t instanceof HTMLElement && !!t.closest("input, select, textarea, button, a");
 
 /**
- * A Learn topic (intervals, triads, seventh chords): Hear plays a question on the piano, Read draws one on a staff or
- * names one to spell; either way the answers are buttons, and every answer goes into the topic's record.
+ * A Learn topic (intervals, chords, scales, keys, degrees): Hear plays a question on the piano, Read draws one on a
+ * staff or asks one in words; either way the answers are buttons, and every answer goes into the topic's record. Each
+ * topic declares which of these settings it has (`TopicDef`).
  */
 export function TopicPage({ topic }: { topic: TopicDef }) {
   const [settings, setSettingsState] = useState<TopicSettings>(() => parseSettings(topic, readStored(settingsKey(topic.id))));
@@ -75,16 +76,14 @@ export function TopicPage({ topic }: { topic: TopicDef }) {
     if (!muted) stopNotes();
   };
 
-  const play = (q: Question) => void playNotes(q.notes, q.together, q.thenTogether).catch(() => {});
-  /** The question as heard: a heard interval or chord, or a written one played back after its answer. */
-  const playBack = (q: Question) => (q.kind === "hear" ? play(q) : void playNotes(q.notes, false, topic.id !== "intervals").catch(() => {}));
+  const play = (sound: Sound | null | undefined) => sound && void playSound(sound).catch(() => {});
 
   const ask = () => {
     const q = makeQuestion(topic, settings);
     setQuestion(q);
     setPicked(null);
     setPhase("asking");
-    if (q.kind === "hear") play(q);
+    if (q.kind === "hear") play(q.sound);
   };
   const answer = (id: string) => {
     if (!question || phase !== "asking") return;
@@ -94,10 +93,6 @@ export function TopicPage({ topic }: { topic: TopicDef }) {
     setScore((s) => ({ right: s.right + (right ? 1 : 0), tries: s.tries + 1 }));
     setPicked(id);
     setPhase("answered");
-  };
-  const hearPicked = () => {
-    const notes = question && picked ? pickedNotes(topic, question, picked) : null;
-    if (notes && question) void playNotes(notes, question.together, question.thenTogether).catch(() => {});
   };
 
   // Keys: 1 to 9 answer, Space hears it again while asking and moves on after, Enter moves on, M mutes.
@@ -117,7 +112,7 @@ export function TopicPage({ topic }: { topic: TopicDef }) {
     if (ownKey(e.target)) return;
     if (e.key === " " || e.key === "Enter") {
       e.preventDefault();
-      if (e.key === " " && phase === "asking" && question?.kind === "hear") play(question);
+      if (e.key === " " && phase === "asking" && question?.kind === "hear") play(question.sound);
       else if (phase !== "asking") ask();
     }
   };
@@ -130,9 +125,18 @@ export function TopicPage({ topic }: { topic: TopicDef }) {
   const q = question;
   const answered = phase === "answered" && q;
   const rightLabel = q?.choices.find((c) => c.id === q.answer)?.label ?? "";
-  const result = answered ? `${picked === q.answer ? "Right" : "Not quite"}: ${q.kind === "spell" ? q.reveal : `${rightLabel} · ${q.reveal}`}` : "";
+  const said = q && (q.kind === "spell" || q.reveal.startsWith(rightLabel) ? q.reveal : `${rightLabel} · ${q.reveal}`);
+  const result = answered ? `${picked === q.answer ? "Right" : "Not quite"}: ${said}` : "";
   const all = topicTotals(progress, topic.id, settings.mode);
-  const isIntervals = topic.id === "intervals";
+  const options = (label: string, value: string, opts: readonly Option[], set: (v: string) => void) => (
+    <Field label={label}>
+      <Segmented label={label} value={value} options={opts} onChange={set} />
+    </Field>
+  );
+  // The staff over the answers: a written question's while asked, its answer's after. Otherwise the answer's, under the result.
+  const topStaff = q?.staff ? (answered ? q.after : q.staff) : null;
+  const lowStaff = answered && !q.staff ? q.after : null;
+  const yours = answered && q.kind === "hear" && picked !== q.answer ? q.choiceSounds?.[picked!] : undefined;
 
   return (
     <div className="app topic-app">
@@ -151,31 +155,25 @@ export function TopicPage({ topic }: { topic: TopicDef }) {
 
       <div className="drills topic">
         <div className="topic-settings">
-          <Field label="Practice">
-            <Segmented<Mode> label="Practice" value={settings.mode} options={[["hear", "Hear"], ["read", "Read"]]} onChange={(mode) => setSettings({ mode })} />
-          </Field>
-          {settings.mode === "hear" ? (
-            isIntervals ? (
-              <Field label="Played">
-                <Segmented label="Played" value={settings.direction} options={[["up", "Up"], ["down", "Down"], ["together", "Together"], ["mixed", "Mixed"]]} onChange={(direction) => setSettings({ direction })} />
-              </Field>
-            ) : (
-              <Field label="Played">
-                <Segmented label="Played" value={settings.spread} options={[["broken", "Broken"], ["together", "Together"], ["both", "Both"]]} onChange={(spread) => setSettings({ spread })} />
-              </Field>
-            )
-          ) : (
-            <>
-              <Field label="Question">
-                <Segmented label="Question" value={settings.read} options={[["name", "Name it"], ["spell", "Spell it"]]} onChange={(read) => setSettings({ read })} />
-              </Field>
-              <Field label="Clef">
-                <Segmented label="Clef" value={settings.clef} options={[["treble", "Treble"], ["bass", "Bass"], ["both", "Both"]]} onChange={(clef) => setSettings({ clef })} />
-              </Field>
-            </>
+          {topic.modes.length > 1 && (
+            <Field label="Practice">
+              <Segmented<Mode> label="Practice" value={settings.mode} options={[["hear", "Hear"], ["read", "Read"]]} onChange={(mode) => setSettings({ mode })} />
+            </Field>
           )}
-          <Field label={isIntervals ? "Intervals" : "Chords"}>
-            <div className="topic-items" role="group" aria-label={isIntervals ? "Intervals asked" : "Chords asked"}>
+          {settings.mode === "hear" && topic.played && options(topic.played.label, settings.played, topic.played.options, (played) => setSettings({ played }))}
+          {settings.mode === "read" && topic.read.length > 1 && options("Question", settings.read, topic.read, (read) => setSettings({ read }))}
+          {settings.mode === "read" && topic.clef && (
+            <Field label="Clef">
+              <Segmented<ClefChoice> label="Clef" value={settings.clef} options={[["treble", "Treble"], ["bass", "Bass"], ["both", "Both"]]} onChange={(clef) => setSettings({ clef })} />
+            </Field>
+          )}
+          {topic.keys && (
+            <Field label="Keys">
+              <Segmented<KeyChoice> label="Keys" value={settings.keys} options={[["major", "Major"], ["minor", "Minor"], ["both", "Both"]]} onChange={(keys) => setSettings({ keys })} />
+            </Field>
+          )}
+          <Field label={topic.itemsLabel}>
+            <div className="topic-items" role="group" aria-label={`${topic.itemsLabel} asked`}>
               {topic.items.map((i) => {
                 const on = settings.items.includes(i.id);
                 return (
@@ -191,15 +189,15 @@ export function TopicPage({ topic }: { topic: TopicDef }) {
         </div>
 
         <section className="topic-question" aria-label="Question">
-          {q?.kind === "spell" && <p className="drill-prompt topic-prompt">{q.prompt}</p>}
-          {q?.kind === "name" && <Staff notes={q.notes} together={q.together} clef={q.clef} />}
+          {q?.prompt && <p className="drill-prompt topic-prompt">{q.prompt}</p>}
+          {topStaff && <Staff spec={topStaff} />}
           {q && (
             <div className="drill-choices topic-choices" role="group" aria-label="Answer">
               {q.choices.map((c, i) => {
                 const state = answered ? (c.id === q.answer ? "right" : c.id === picked ? "wrong" : "") : "";
                 return (
                   <button key={c.id} type="button" className={state || undefined} disabled={!!answered} aria-keyshortcuts={i < 9 ? String(i + 1) : undefined} onClick={() => answer(c.id)}>
-                    <span className={q.kind === "spell" ? "topic-notes" : undefined}>{c.label}</span>
+                    <span className="topic-answer">{c.label}</span>
                     {c.detail && <span className="topic-symbol">{c.detail}</span>}
                   </button>
                 );
@@ -209,23 +207,23 @@ export function TopicPage({ topic }: { topic: TopicDef }) {
           <p className={`drill-result${answered ? (picked === q.answer ? " right" : " wrong") : ""}`} aria-live="polite">
             {result}
           </p>
-          {answered && q.kind !== "name" && <Staff notes={q.notes} together={q.together} clef={q.clef} />}
+          {lowStaff && <Staff spec={lowStaff} />}
           <div className="drill-actions">
             <button type="button" className="primary" onClick={ask} aria-keyshortcuts="Enter">
               {phase === "idle" ? "Start" : phase === "asking" ? "Skip" : "Next"}
             </button>
             {q?.kind === "hear" && (
-              <button type="button" onClick={() => play(q)} aria-keyshortcuts="Space">
+              <button type="button" onClick={() => play(q.sound)} aria-keyshortcuts="Space">
                 Hear again
               </button>
             )}
-            {answered && q.kind !== "hear" && (
-              <button type="button" onClick={() => playBack(q)}>
+            {answered && q.kind !== "hear" && q.sound && (
+              <button type="button" onClick={() => play(q.sound)}>
                 Hear it
               </button>
             )}
-            {answered && q.kind === "hear" && picked !== q.answer && (
-              <button type="button" onClick={hearPicked}>
+            {yours && (
+              <button type="button" onClick={() => play(yours)}>
                 Hear yours
               </button>
             )}
