@@ -1,4 +1,5 @@
-import type { TimelineBar } from "../../engine/timeline";
+import { chordAt, type TimelineBar } from "../../engine/timeline";
+import { DAMPER } from "../comping";
 import { PIANO_RANGE, VOICING_LOW, type VoicingRange } from "../../engine/voicing";
 import type { Band } from "../band";
 import { BASS_HIGH, BASS_LOW, bassUnder, chordAfter, isFormEnd, marksSection, shifted, voiceClear } from "../context";
@@ -129,7 +130,8 @@ export function balladBass(o: { method?: Method } = {}): Part {
       m.bassFrom = events.length;
       // B, C: Ruther stays in two through the whole first chorus, the bridge included; the bass a little softer in
       // the first eight bars (2 dB up from there on the record).
-      const twoFeel = bar.chorus <= 1 && (study ? bar.ref?.part !== "ending" : !bar.contrast);
+      // And in the out-head, as on Morgan's I Remember Clifford (1957).
+      const twoFeel = study ? (bar.chorus <= 1 || m.plan.role === "outhead") && bar.ref?.part !== "ending" : bar.chorus <= 1 && !bar.contrast;
       const level = study && bar.chorus <= 1 && bar.ref?.part === "form" && inChorusOf(music, i) < 8 ? 0.89 : 1;
       const land = (pc: number, from: number, beats = 4) => {
         if (((from % 12) + 12) % 12 === pc) return from;
@@ -166,7 +168,7 @@ export function balladBass(o: { method?: Method } = {}): Part {
           // once in five bars, before any change; C only into a new phrase (the bar's last chord, the phrase's last bar).
           const lastOfPhrase = k === bar.chords.length - 1 && ((bar.ref?.bar ?? i) % 4) === 3;
           const pickup = study
-            ? changing && target !== null && (together ? lastOfPhrase : random() < 0.15)
+            ? changing && target !== null && (together ? lastOfPhrase : random() < 0.25)
             : !straight && changing && target !== null && c.length >= 4 && line.length === 2 && random() < 0.22;
           const end = c.length;
           const from = line.at(-1)!;
@@ -196,10 +198,22 @@ export function balladBass(o: { method?: Method } = {}): Part {
  * above the bass sounding, counting both instruments' release). A held-over chord is touched again softly or left
  * to ring; a one-chord bar now and then takes a triplet arpeggio, a soft re-attack, or its top notes answered lower.
  */
+/**
+ * Kelly's comping behind Morgan on I Remember Clifford (1957, method C): chords on the beats, about 2.4 a bar, 1 and 3
+ * with 4 added in most bars (1 3 4 his commonest bar, then 1 3); a section keeps one, all four beats now and then at
+ * a phrase's end.
+ */
+const KELLY_BEATS: { weight: number; value: number[] }[] = [
+  { weight: 0.55, value: [0, 2, 3] },
+  { weight: 0.45, value: [0, 2] },
+];
+
 export function rolledPiano(o: { method?: Method } = {}): Part {
   return ({ kit, music, state, straight }) => {
     const { events, place, human, random } = kit;
     const study = (o.method ?? "A") !== "A" && !straight;
+    const kelly = o.method === "C" && !straight;
+    const figures = new Map<string, number[]>();
     const roll = roller(kit);
     const beats = (seconds: number) => (seconds * kit.tempo) / 60;
     /** The last bass notes of the bar before, which may still ring under the next chord. */
@@ -216,6 +230,27 @@ export function rolledPiano(o: { method?: Method } = {}): Part {
       const barBass = [...recentBass, ...played];
       if (nextFirst !== null && next) barBass.push({ track: "bass", time: next.startBeat, duration: 1, velocity: 0, notes: [nextFirst] });
       recentBass = [...recentBass, ...played].slice(-4);
+      if (kelly && bar.ref?.part === "form") {
+        const key = `${bar.chorus}:${bar.label}`;
+        if (!figures.has(key)) figures.set(key, weighted(KELLY_BEATS, random));
+        const inPhrase = (bar.ref?.bar ?? i) % 4;
+        const beatsOf = inPhrase === 3 && random() < 0.4 ? [0, 1, 2, 3] : figures.get(key)!;
+        // Every chord change gets a hit too.
+        const at = [...new Set([...beatsOf, ...bar.chords.filter((c) => c.attack).map((c) => c.beat)])].sort((a, b) => a - b);
+        at.forEach((beat, h) => {
+          const slot = chordAt(bar, beat);
+          if (!slot) return;
+          const length = Math.min((at[h + 1] ?? 4) - beat - 0.1, 1.6);
+          const sounding = bassUnder(barBass, t + beat - 0.05 - beats(BASS_RELEASE), t + beat + length + beats(PIANO_RELEASE));
+          const voiced = voiceClear(slot.chord, state.piano, range, chordAfter(music, i, beat), sounding);
+          state.piano = voiced;
+          events.push({
+            track: "piano", time: place(t + beat, "piano"), duration: length, velocity: human((beat === 0 ? 0.42 : 0.37) * lift), notes: voiced,
+            offsets: voiced.map((_, k) => k * 0.002), levels: voiced.map((_, k) => (k === voiced.length - 1 ? 1.08 : 0.94)), release: DAMPER,
+          });
+        });
+        return;
+      }
       for (const c of bar.chords) {
         const sounding = bassUnder(barBass, t + c.beat - 0.05 - beats(BASS_RELEASE), t + c.beat + c.length + beats(PIANO_RELEASE));
         const voiced = voiceClear(c.chord, state.piano, range, chordAfter(music, i, c.beat), sounding);
