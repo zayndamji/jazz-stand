@@ -3,9 +3,14 @@ import type { Rhythm } from "./topics";
 
 const ACCIDENTAL: Record<number, string> = { [-2]: "flat-flat", [-1]: "flat", 0: "natural", 1: "sharp", 2: "double-sharp" };
 
-/** A whole note; its accidental is printed only where the key signature doesn't already give it. */
-function noteXml(n: Note, chord: boolean, fifths: number) {
-  const printed = n.acc !== keyAccidental(n.letter, fifths);
+/**
+ * A whole note; its accidental is printed only where the bar doesn't already give it: the key signature, or an earlier
+ * note on the same line or space in the bar (`current`, updated here), as engravers do (C bebop's B♭ then B♮).
+ */
+function noteXml(n: Note, chord: boolean, fifths: number, current: Map<string, number>) {
+  const place = `${n.letter}:${n.octave}`;
+  const printed = n.acc !== (current.get(place) ?? keyAccidental(n.letter, fifths));
+  current.set(place, n.acc);
   return (
     `<note>${chord ? "<chord/>" : ""}<pitch><step>${stepOf(n)}</step>${n.acc ? `<alter>${n.acc}</alter>` : ""}<octave>${n.octave}</octave></pitch>` +
     `<duration>4</duration><type>whole</type>${printed ? `<accidental>${ACCIDENTAL[n.acc]}</accidental>` : ""}</note>`
@@ -20,7 +25,8 @@ function noteXml(n: Note, chord: boolean, fifths: number) {
 export function staffXml(notes: Note[], together: boolean, clef: Clef, fifths = 0): string {
   const beats = together || notes.length === 0 ? 1 : notes.length;
   const sign = clef === "treble" ? "<sign>G</sign><line>2</line>" : "<sign>F</sign><line>4</line>";
-  const body = notes.length ? notes.map((n, i) => noteXml(n, together && i > 0, fifths)).join("") : `<note print-object="no"><rest/><duration>4</duration><type>whole</type></note>`;
+  const current = new Map<string, number>();
+  const body = notes.length ? notes.map((n, i) => noteXml(n, together && i > 0, fifths, current)).join("") : `<note print-object="no"><rest/><duration>4</duration><type>whole</type></note>`;
   return (
     `<?xml version="1.0" encoding="UTF-8"?>` +
     `<score-partwise version="3.1"><part-list><score-part id="P1"><part-name></part-name></score-part></part-list>` +

@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { seededRandom } from "../styles/random";
+import { staffXml } from "./staffXml";
 import { EXTENSIONS, chordNotes, midiOf, noteText, scaleById, scaleNotes, spellingText } from "./theory";
 import { TOPIC_LIST } from "./topicList";
-import { BLUES, PROGRESSIONS, TOPICS, defaultSettings, makeQuestion, melodySteps, parseSettings, specName, topicById, type TopicSettings } from "./topics";
+import { BLUES, PROGRESSIONS, TOPICS, progressionSound, defaultSettings, makeQuestion, melodySteps, parseSettings, specName, topicById, type TopicSettings } from "./topics";
 
 const intervals = topicById("intervals")!;
 const triads = topicById("triads")!;
@@ -297,13 +298,13 @@ describe("topic list", () => {
 });
 
 describe("jazz topics", () => {
-  it("spells the jazz scales a letter at a time where they can, the blues scale's raised 4th as F sharp", () => {
+  it("spells the jazz scales as they're usually written: the blue note a flat 5, the altered scale's sharp 11, whole tone's flat 7", () => {
     const C = { letter: 0, acc: 0, octave: 4 };
     const spell = (id: string) => spellingText(scaleNotes(C, scaleById(id)));
-    expect(spell("blues")).toBe("C E♭ F F♯ G B♭");
+    expect(spell("blues")).toBe("C E♭ F G♭ G B♭");
     expect(spell("bebop")).toBe("C D E F G A B♭ B");
-    expect(spell("altered")).toBe("C D♭ D♯ E G♭ A♭ B♭");
-    expect(spell("wholeTone")).toBe("C D E F♯ G♯ A♯");
+    expect(spell("altered")).toBe("C D♭ D♯ E F♯ A♭ B♭");
+    expect(spell("wholeTone")).toBe("C D E F♯ G♯ B♭");
     expect(spell("diminished")).toBe("C D♭ D♯ E F♯ G A B♭");
     expect(spell("lydianDominant")).toBe("C D E F♯ G A B♭");
   });
@@ -346,6 +347,76 @@ describe("jazz topics", () => {
       const [from, to] = q.prompt!.split(" → ");
       expect(from).not.toBe(to);
       if (q.item === "d1") expect(q.answer).toBe(to.split(" ")[0]);
+    }
+  });
+});
+
+describe("audit fixes", () => {
+  const rhythm = topicById("rhythm")!;
+  it("offers a lone meter among the usual ones, so it can be answered", () => {
+    for (const meter of ["9/8", "12/8", "2/4"]) {
+      const q = makeQuestion(rhythm, { ...defaultSettings(rhythm), played: "meter", items: [meter] }, seededRandom(1));
+      expect(q.choices.map((c) => c.id)).toContain(meter);
+      expect(q.choices.length).toBe(4);
+      for (const c of q.choices) expect(q.choiceSounds![c.id]).toBeTruthy();
+    }
+  });
+
+  it("says what the beat is when counting beats", () => {
+    const q = makeQuestion(rhythm, { ...defaultSettings(rhythm), mode: "read", read: "beats", items: ["6/8"] }, seededRandom(2));
+    expect(q.prompt).toMatch(/ · beat = dotted quarter$/);
+  });
+
+  it("never offers a rhythm that starts its notes in the same places as the right one", () => {
+    for (let k = 0; k < 200; k++) {
+      const meter = ["3/4", "6/8", "12/8"][k % 3];
+      const q = makeQuestion(rhythm, { ...defaultSettings(rhythm), played: "rhythm", items: [meter] }, seededRandom(k));
+      const onsets = (id: string) => {
+        let at = 0;
+        const out: number[] = [];
+        for (const e of id.split(" ")) {
+          if (!e.endsWith("r")) out.push(at);
+          at += parseInt(e);
+        }
+        return out.join(",");
+      };
+      expect(new Set(q.choices.map((c) => onsets(c.id))).size).toBe(q.choices.length);
+    }
+  });
+
+  it("offers only real keys as relative-key wrong answers", () => {
+    const keys = topicById("keys")!;
+    for (let k = 0; k < 100; k++) {
+      const q = makeQuestion(keys, { ...defaultSettings(keys), mode: "read", read: "relative", items: ["k6", "k7"], keys: "both" }, seededRandom(k));
+      for (const c of q.choices) expect(c.label).not.toMatch(/𝄫|𝄪|[EB]♯ |[CF]♭ minor/);
+    }
+  });
+
+  it("plays a transposed answer in the key it was moved to", () => {
+    const degrees = topicById("degrees")!;
+    const q = makeQuestion(degrees, { ...defaultSettings(degrees), mode: "read", read: "transpose", items: ["d1", "d3"] }, seededRandom(5));
+    const [chord, , [note]] = q.sound!.steps;
+    // The answer's degree 1 is the chord's root (its bass), an octave or two down.
+    if (q.item === "d1") expect((midiOf(note) - midiOf(chord[0]) + 120) % 12).toBe(0);
+  });
+
+  it("plays a progression in the other mode on the same tonic", () => {
+    const C = { tonic: { letter: 0, acc: 0, octave: 3 }, minor: false, fifths: 0 };
+    const minor = progressionSound(C, "iiVImin");
+    // Dm7♭5 G7 Cm7 over D, G, C in the bass.
+    expect(minor.steps.map(([bass]) => noteText(bass))).toEqual(["D", "G", "C"]);
+  });
+
+  it("prints a natural after a flat on the same line in a bar", () => {
+    const xml = staffXml([{ letter: 6, acc: -1, octave: 4 }, { letter: 6, acc: 0, octave: 4 }], false, "treble");
+    expect(xml.match(/<accidental>[a-z-]+<\/accidental>/g)).toEqual(["<accidental>flat</accidental>", "<accidental>natural</accidental>"]);
+  });
+
+  it("gives note reading's enharmonics single sharps and flats while doubles are off", () => {
+    const notes = topicById("notes")!;
+    for (let k = 0; k < 100; k++) {
+      const q = makeQuestion(notes, { ...defaultSettings(notes), read: "enharmonic", items: ["acc"] }, seededRandom(k));
+      expect(q.answer).not.toMatch(/𝄫|𝄪/);
     }
   });
 });

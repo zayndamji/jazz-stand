@@ -68,6 +68,8 @@ export interface Quality {
   name: string;
   /** How a chart writes it after the root ("m7♭5"); "" for a major triad. */
   symbol: string;
+  /** Voiced as players do, with tones left out (the 5th, a 13 chord's 11th): its tones aren't the whole chord. */
+  voicing?: boolean;
   tones: { steps: number; semis: number }[];
 }
 
@@ -85,14 +87,14 @@ export const EXTENSIONS: Quality[] = [
   { id: "maj9", name: "Major 9th", symbol: "maj9", tones: [T(2, 4), T(4, 7), T(6, 11), T(8, 14)] },
   { id: "9", name: "Dominant 9th", symbol: "9", tones: [T(2, 4), T(4, 7), T(6, 10), T(8, 14)] },
   { id: "m9", name: "Minor 9th", symbol: "m9", tones: [T(2, 3), T(4, 7), T(6, 10), T(8, 14)] },
-  { id: "13", name: "Dominant 13th", symbol: "13", tones: [T(2, 4), T(6, 10), T(8, 14), T(12, 21)] },
-  { id: "m11", name: "Minor 11th", symbol: "m11", tones: [T(2, 3), T(6, 10), T(8, 14), T(10, 17)] },
-  { id: "69", name: "Six-nine", symbol: "6/9", tones: [T(2, 4), T(5, 9), T(8, 14)] },
+  { id: "13", name: "Dominant 13th", voicing: true, symbol: "13", tones: [T(2, 4), T(6, 10), T(8, 14), T(12, 21)] },
+  { id: "m11", name: "Minor 11th", voicing: true, symbol: "m11", tones: [T(2, 3), T(6, 10), T(8, 14), T(10, 17)] },
+  { id: "69", name: "Six-nine", voicing: true, symbol: "6/9", tones: [T(2, 4), T(5, 9), T(8, 14)] },
   { id: "7b9", name: "Flat 9", symbol: "7♭9", tones: [T(2, 4), T(4, 7), T(6, 10), T(8, 13)] },
   { id: "7s9", name: "Sharp 9", symbol: "7♯9", tones: [T(2, 4), T(4, 7), T(6, 10), T(8, 15)] },
-  { id: "7s11", name: "Sharp 11", symbol: "7♯11", tones: [T(2, 4), T(6, 10), T(8, 14), T(10, 18)] },
-  { id: "7b13", name: "Flat 13", symbol: "7♭13", tones: [T(2, 4), T(6, 10), T(12, 20)] },
-  { id: "7alt", name: "Altered", symbol: "7alt", tones: [T(2, 4), T(6, 10), T(8, 15), T(12, 20)] },
+  { id: "7s11", name: "Sharp 11", voicing: true, symbol: "7♯11", tones: [T(2, 4), T(6, 10), T(8, 14), T(10, 18)] },
+  { id: "7b13", name: "Flat 13", voicing: true, symbol: "7♭13", tones: [T(2, 4), T(6, 10), T(12, 20)] },
+  { id: "7alt", name: "Altered", voicing: true, symbol: "7alt", tones: [T(2, 4), T(6, 10), T(8, 15), T(12, 20)] },
 ];
 
 export const SEVENTHS: Quality[] = [
@@ -142,7 +144,7 @@ export const staffPosition = (n: Note, clef: Clef) => n.letter + 7 * n.octave - 
  * A root for a question whose notes are `build(root)`: spelled with at most one sharp or flat each and, for a staff,
  * all within `ledgers` ledger lines under and over it. Null if no root fits (it always does for these topics).
  */
-export function pickRoot(build: (root: Note) => Note[], rand: () => number, clef: Clef | null, ledgers = 1): Note | null {
+export function pickRoot(build: (root: Note) => Note[], rand: () => number, clef: Clef | null, ledgers = 1, ok?: (notes: Note[]) => boolean): Note | null {
   const octaves = clef === "bass" ? [2, 3] : [3, 4, 5];
   const roots = shuffled(
     ROOT_NAMES.flatMap(([letter, acc]) => octaves.map((octave) => ({ letter, acc, octave }))),
@@ -150,7 +152,7 @@ export function pickRoot(build: (root: Note) => Note[], rand: () => number, clef
   );
   for (const root of roots) {
     const notes = build(root);
-    if (!plain(notes)) continue;
+    if (!plain(notes) || (ok && !ok(notes))) continue;
     if (clef) {
       if (notes.some((n) => staffPosition(n, clef) < -2 * ledgers || staffPosition(n, clef) > 8 + 2 * ledgers)) continue;
     } else {
@@ -165,7 +167,7 @@ export function pickRoot(build: (root: Note) => Note[], rand: () => number, clef
 }
 
 /** Spellings that look right and aren't, for "Spell it": the same sounds with a wrong letter, or one note off by a half step. */
-export function wrongSpellings(right: Note[], rand: () => number, count: number): Note[][] {
+export function wrongSpellings(right: Note[], rand: () => number, count: number, respell = true): Note[][] {
   const key = (ns: Note[]) => ns.map(noteText).join(" ");
   const seen = new Set([key(right)]);
   const out: Note[][] = [];
@@ -178,14 +180,15 @@ export function wrongSpellings(right: Note[], rand: () => number, count: number)
     right.flatMap((_, i) => (i === 0 ? [] : [i])),
     rand,
   );
-  // One note a half step off: the nearest wrong quality (a minor 3rd for a major one).
-  for (const i of others) for (const d of shuffled([1, -1], rand)) add(right.map((n, j) => (j === i ? { ...n, acc: n.acc + d } : n)));
-  // One note respelled on the next letter (B♯ for C, F♭ for E): the right sound, the wrong name.
-  for (const i of others)
-    for (const d of shuffled([1, -1], rand)) {
-      const n = right[i];
-      add(right.map((m, j) => (j === i ? moveBy(n, d, 0) : m)));
+  // One answer with a note respelled on the next letter (C E A♭ for C augmented): the right sound, the wrong name, so
+  // spelling can't be answered by sound alone. Left out where another spelling is also fair (a symmetric scale).
+  if (respell)
+    for (const i of others) {
+      for (const d of shuffled([1, -1], rand)) add(right.map((m, j) => (j === i ? moveBy(right[i], d, 0) : m)));
+      if (out.length) break;
     }
+  // The rest a note a half step off: the nearest wrong quality (a minor 3rd for a major one).
+  for (const i of others) for (const d of shuffled([1, -1], rand)) add(right.map((n, j) => (j === i ? { ...n, acc: n.acc + d } : n)));
   return shuffled(out, rand);
 }
 
@@ -223,12 +226,16 @@ export const SCALE_DEFS: ScaleDef[] = [
   { id: "mixolydian", name: "Mixolydian", semis: [0, 2, 4, 5, 7, 9, 10] },
   { id: "locrian", name: "Locrian", semis: [0, 1, 3, 5, 6, 8, 10] },
   // Jazz scales.
-  { id: "blues", name: "Blues", semis: [0, 3, 5, 6, 7, 10], steps: [0, 2, 3, 3, 4, 6] },
+  // The blue note as a ♭5 (G♭ in C), as it's most often written.
+  { id: "blues", name: "Blues", semis: [0, 3, 5, 6, 7, 10], steps: [0, 2, 3, 4, 4, 6] },
   { id: "bebop", name: "Bebop dominant", semis: [0, 2, 4, 5, 7, 9, 10, 11], steps: [0, 1, 2, 3, 4, 5, 6, 6] },
   { id: "lydianDominant", name: "Lydian dominant", semis: [0, 2, 4, 6, 7, 9, 10] },
-  { id: "altered", name: "Altered", semis: [0, 1, 3, 4, 6, 8, 10], steps: [0, 1, 1, 2, 4, 5, 6] },
-  { id: "wholeTone", name: "Whole tone", semis: [0, 2, 4, 6, 8, 10], steps: [0, 1, 2, 3, 4, 5] },
-  { id: "diminished", name: "Diminished", semis: [0, 1, 3, 4, 6, 7, 9, 10], steps: [0, 1, 1, 2, 3, 4, 5, 6] },
+  // As the dominant's alterations: 1 ♭9 ♯9 3 ♯11 ♭13 ♭7.
+  { id: "altered", name: "Altered", semis: [0, 1, 3, 4, 6, 8, 10], steps: [0, 1, 1, 2, 3, 5, 6] },
+  // 1 2 3 ♯4 ♯5 ♭7: the dominant's 9, ♯11, ♯5 and ♭7.
+  { id: "wholeTone", name: "Whole tone", semis: [0, 2, 4, 6, 8, 10], steps: [0, 1, 2, 3, 4, 6] },
+  // Half step first, for a 7♭9 chord (whole step first is the scale for a dim7 chord).
+  { id: "diminished", name: "Half-whole diminished", semis: [0, 1, 3, 4, 6, 7, 9, 10], steps: [0, 1, 1, 2, 3, 4, 5, 6] },
 ];
 export const scaleById = (id: string) => SCALE_DEFS.find((s) => s.id === id)!;
 

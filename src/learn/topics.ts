@@ -145,14 +145,14 @@ export const BLUES: { id: string; name: string; minor: boolean; bars: { numeral:
   const i7 = c("i7", 0, 0, "m7");
   const iv7 = c("iv7", 3, 5, "m7");
   return [
-    { id: "basic", name: "Basic blues", minor: false, bars: [[I7], [IV7], [I7], [I7], [IV7], [IV7], [I7], [I7], [V7], [IV7], [I7], [V7]] },
+    { id: "basic", name: "Basic blues", minor: false, bars: [[I7], [I7], [I7], [I7], [IV7], [IV7], [I7], [I7], [V7], [IV7], [I7], [V7]] },
     {
       id: "jazz",
       name: "Jazz blues",
       minor: false,
       bars: [[I7], [IV7], [I7], [c("v7", 4, 7, "m7"), I7], [IV7], [c("♯iv°7", 3, 6, "dim7")], [I7], [c("VI7", 5, 9, "7")], [c("ii7", 1, 2, "m7")], [V7], [I7, c("VI7", 5, 9, "7")], [c("ii7", 1, 2, "m7"), V7]],
     },
-    { id: "minor", name: "Minor blues", minor: true, bars: [[i7], [iv7], [i7], [i7], [iv7], [iv7], [i7], [i7], [c("♭VI7", 5, 8, "7")], [V7], [i7], [V7]] },
+    { id: "minor", name: "Minor blues", minor: true, bars: [[i7], [iv7], [i7], [i7], [iv7], [iv7], [i7], [i7], [c("VI7", 5, 8, "7")], [V7], [i7], [V7]] },
   ];
 })();
 
@@ -569,7 +569,8 @@ export interface Question {
 
 const clefFor = (s: TopicSettings, rand: () => number): Clef => (s.clef === "both" ? choose(["treble", "bass"] as const, rand) : s.clef);
 /** The clef a heard question's notes are drawn in once answered. */
-const clefOf = (notes: Note[]): Clef => (Math.min(...notes.map(midiOf)) >= 57 ? "treble" : "bass");
+const ledgerSpread = (notes: Note[], clef: Clef) => Math.max(0, ...notes.map((n) => Math.max(-staffPosition(n, clef), staffPosition(n, clef) - 8)));
+const clefOf = (notes: Note[]): Clef => (ledgerSpread(notes, "treble") <= ledgerSpread(notes, "bass") ? "treble" : "bass");
 const staffOf = (notes: Note[], together: boolean, clef: Clef = clefOf(notes), fifths = 0): StaffSpec => ({ notes, together, clef, fifths });
 const minorOf = (s: TopicSettings, rand: () => number) => (s.keys === "both" ? rand() < 0.5 : s.keys === "minor");
 
@@ -695,7 +696,9 @@ function scaleQuestion(s: TopicSettings, itemId: string, rand: () => number): Qu
   const scale = scaleById(itemId);
   const clef = clefFor(s, rand);
   const onStaff = s.mode === "read";
-  const root = pickRoot((r) => scaleWithOctave(r, scale), rand, onStaff ? clef : null)!;
+  // A jazz scale spelled from a root that would need E♯, B♯, F♭ or C♭ reads oddly (D whole tone's B♯ is a C): leave those roots out.
+  const odd = (n: Note) => (n.letter === 2 || n.letter === 6 ? n.acc === 1 : n.letter === 3 || n.letter === 0 ? n.acc === -1 : false);
+  const root = pickRoot((r) => scaleWithOctave(r, scale), rand, onStaff ? clef : null, 1, scale.steps ? (ns) => !ns.some(odd) : undefined)!;
   const notes = scaleWithOctave(root, scale);
   const reveal = `${noteText(root)} ${scale.name.toLowerCase()}: ${spellingText(notes.slice(0, -1))}`;
   const nameChoices = SCALE_DEFS.filter((x) => s.items.includes(x.id)).map((x) => ({ id: x.id, label: x.name }));
@@ -707,7 +710,8 @@ function scaleQuestion(s: TopicSettings, itemId: string, rand: () => number): Qu
   const sound = scaleSound(root, scale, "up");
   if (s.read === "name") return { kind: "name", staff: written, after: written, sound, choices: nameChoices, answer: itemId, item: itemId, reveal };
   const seven = notes.slice(0, -1);
-  const options = shuffled([seven, ...wrongSpellings(seven, rand, 3)], rand).map((ns) => ({ id: spellingText(ns), label: spellingText(ns) }));
+  // A symmetric scale has more than one fair spelling, so its wrong answers are only wrong notes.
+  const options = shuffled([seven, ...wrongSpellings(seven, rand, 3, !scale.steps)], rand).map((ns) => ({ id: spellingText(ns), label: spellingText(ns) }));
   return { kind: "spell", prompt: `${noteText(root)} ${scale.name.toLowerCase()}`, staff: null, after: written, sound, choices: options, answer: spellingText(seven), item: itemId, reveal };
 }
 
@@ -739,7 +743,8 @@ function keyQuestion(s: TopicSettings, itemId: string, rand: () => number): Ques
   const signature = staffOf([], false, clef, fifths);
   const withTonic = staffOf([key.tonic], false, clef, fifths);
   const sound = { steps: scaleWithOctave(placed(key, 55).tonic, scaleById(minor ? "natural" : "major")).map((x) => [x]), pace: 0.36 };
-  const near = [fifths + 1, fifths - 1, -fifths, fifths + 2, fifths - 2].filter(inRange);
+  // The wrong keys: neighbours on the circle and the other side's same count, in no fixed order.
+  const near = shuffled([fifths + 1, fifths - 1, -fifths, fifths + 2, fifths - 2].filter(inRange), rand);
   const reveal = `${keyText(key)}: ${signatureText(fifths)}`;
   if (s.read === "name") {
     const choices = withWrong(
@@ -754,10 +759,11 @@ function keyQuestion(s: TopicSettings, itemId: string, rand: () => number): Ques
     const choices = withWrong(signatureText(fifths), near.map(signatureText), 3, rand);
     return { kind: "spell", prompt: keyText(key), staff: null, after: withTonic, sound, choices, answer: signatureText(fifths), item: itemId, reveal };
   }
-  // Relative key: same signature, the other mode. The wrong ones: the parallel key, a minor 3rd the wrong way, a neighbour's relative.
+  // Relative key: same signature, the other mode. The wrong ones, all real keys: the parallel key (when a signature has
+  // it) and neighbours' relatives.
   const relative = keyFor(fifths, !minor);
-  const wrongWay = moveBy(key.tonic, minor ? -2 : 2, minor ? -3 : 3);
-  const candidates = [`${noteText(key.tonic)} ${minor ? "major" : "minor"}`, `${noteText(wrongWay)} ${minor ? "major" : "minor"}`, ...near.map((f) => keyText(keyFor(f, !minor)))];
+  const parallel = fifths + (minor ? 3 : -3);
+  const candidates = shuffled([...(inRange(parallel) ? [keyText(keyFor(parallel, !minor))] : []), ...near.map((f) => keyText(keyFor(f, !minor)))], rand);
   const choices = withWrong(keyText(relative), candidates, 3, rand);
   return {
     kind: "spell",
@@ -789,7 +795,7 @@ function degreeQuestion(s: TopicSettings, itemId: string, rand: () => number): Q
   const after = staffOf([target], false, "treble", key.fifths);
   const reveal = `${noteText(target)} in ${keyText(key)}: ${DEGREE_NAMES[d].toLowerCase()}`;
   const tonicChord = cadence(key)[0];
-  const answerSound = (note: Note): Sound => ({ steps: [tonicChord, [], [note]], pace: 0.8 });
+  const answerSound = (note: Note, k: Key = key): Sound => ({ steps: [k === key ? tonicChord : cadence(k)[0], [], [note]], pace: 0.8 });
   if (hear) {
     const cue =
       s.played === "scale"
@@ -814,7 +820,7 @@ function degreeQuestion(s: TopicSettings, itemId: string, rand: () => number): Q
     const moved = keyDegrees(other)[d];
     const choices = shuffled([moved, ...wrongNotes(moved, rand, 3)], rand).map((n) => ({ id: noteText(n), label: noteText(n) }));
     const reveal2 = `${noteText(target)} in ${keyText(key)} is ${noteText(moved)} in ${keyText(other)}: degree ${d + 1}`;
-    return { kind: "spell", prompt: `${noteText(target)} in ${keyText(key)} → ${keyText(other)}`, staff: null, after: staffOf([moved], false, "treble", other.fifths), sound: answerSound(moved), choices, answer: noteText(moved), item: itemId, reveal: reveal2 };
+    return { kind: "spell", prompt: `${noteText(target)} in ${keyText(key)} → ${keyText(other)}`, staff: null, after: staffOf([moved], false, "treble", other.fifths), sound: answerSound(moved, other), choices, answer: noteText(moved), item: itemId, reveal: reveal2 };
   }
   const choices = shuffled([target, ...wrongNotes(target, rand, 3)], rand).map((n) => ({ id: noteText(n), label: noteText(n) }));
   return { kind: "spell", prompt: `${DEGREE_NAMES[d]} of ${keyText(key)}`, staff: null, after, sound, choices, answer: noteText(target), item: itemId, reveal };
@@ -883,6 +889,8 @@ function numeralQuestion(s: TopicSettings, itemId: string, rand: () => number, c
       return { kind: "spell", prompt: `${c.symbol} in ${c.key} · ${c.title}, bar ${c.bar}`, staff: null, after: null, sound: null, choices, answer, item: answer, reveal: `${c.symbol} is ${numerals[c.degree]} in ${c.key}` };
     }
   }
+  // No library chord to ask about: a written question in treble clef with triads, the settings this question hides.
+  if (s.mode === "read" && s.read === "tune") return numeralQuestion({ ...s, read: "name", clef: "treble", variant: "triads" }, itemId, rand, ctx);
   const d = Number(itemId.slice(1)) - 1;
   const minor = minorOf(s, rand);
   const mode = minor ? "minor" : "major";
@@ -933,23 +941,27 @@ function staffNote(category: string, clef: Clef, rand: () => number): Note {
 function noteQuestion(s: TopicSettings, itemId: string, rand: () => number): Question {
   const clef = clefFor(s, rand);
   const n = staffNote(itemId, clef, rand);
+  /** The most sharps or flats an answer may have: doubles only when they're on. */
+  const most = s.items.includes("dbl") ? 2 : 1;
   const sound = { steps: [[n]], pace: 0.75 };
   const shown = staffOf([n], false, clef);
   if (s.read === "name") {
     const near = shuffled([{ ...n, acc: n.acc + 1 }, { ...n, acc: n.acc - 1 }, moveBy(n, 1, 0), moveBy(n, -1, 0), { ...moveBy(n, 1, 0), acc: n.acc }, { ...moveBy(n, -1, 0), acc: n.acc }], rand);
     const choices = withWrong(
       noteText(n),
-      near.filter((x) => Math.abs(x.acc) <= 2).map(noteText),
+      near.filter((x) => Math.abs(x.acc) <= most).map(noteText),
       3,
       rand,
     );
     return { kind: "name", staff: shown, after: shown, sound, choices, answer: noteText(n), item: itemId, reveal: noteText(n) };
   }
   // Enharmonics: the same key on the piano, spelled with the next letter or the one after, up or down.
+  // With doubles off, the plainer spelling where there is one (F♯ is G♭, not E𝄪).
   const spellings = [-2, -1, 1, 2].map((d) => moveBy(n, d, 0)).filter((x) => Math.abs(x.acc) <= 2);
-  const right = choose(spellings, rand);
+  const plainest = spellings.filter((x) => Math.abs(x.acc) <= most);
+  const right = choose(plainest.length ? plainest : spellings, rand);
   const wrong = shuffled(
-    [-1, 1].flatMap((d) => [-1, 1].map((off) => ({ ...moveBy(n, d, off) }))).filter((x) => Math.abs(x.acc) <= 2 && midiOf(x) !== midiOf(n)),
+    [-1, 1].flatMap((d) => [-1, 1].map((off) => ({ ...moveBy(n, d, off) }))).filter((x) => Math.abs(x.acc) <= Math.max(most, Math.abs(right.acc)) && midiOf(x) !== midiOf(n)),
     rand,
   );
   const choices = withWrong(noteText(right), wrong.map(noteText), 3, rand);
@@ -1073,17 +1085,29 @@ export const kindOf = (meter: string) => {
 function rhythmQuestion(s: TopicSettings, meter: string, rand: () => number): Question {
   const m = METERS[meter];
   if (s.mode === "hear" && s.played === "meter") {
-    const choices = s.items.map((id) => ({ id, label: id }));
-    const choiceSounds = Object.fromEntries(choices.map((c) => [c.id, meterSound(c.id)]));
-    // With one meter on, there'd be nothing to tell apart: offer the usual four.
-    const offered = choices.length >= 2 ? choices : ["2/4", "3/4", "4/4", "6/8"].map((id) => ({ id, label: id }));
+    // With one meter on there'd be nothing to tell apart: offer it with the usual ones (2/4, 3/4, 4/4, 6/8).
+    const ids = s.items.length >= 2 ? s.items : [...new Set([meter, "2/4", "3/4", "4/4", "6/8"])].slice(0, 4);
+    const offered = Object.keys(METERS)
+      .filter((id) => ids.includes(id))
+      .map((id) => ({ id, label: id }));
+    const choiceSounds = Object.fromEntries(offered.map((c) => [c.id, meterSound(c.id)]));
     return { kind: "hear", staff: null, after: null, sound: meterSound(meter), choiceSounds, choices: offered, answer: meter, item: meter, reveal: `${meter}, ${kindOf(meter).toLowerCase()}` };
   }
   if (s.mode === "hear") {
     const cells = rhythmCells(meter, rand);
     const right = rhythmOf(meter, cells);
     // The wrong ones: the same bar with one beat changed.
-    const seen = new Set([rhythmKey(right)]);
+    // A wrong one must start its notes somewhere else: a note held against one cut short by a rest sounds alike on a piano.
+    const onsets = (r: Rhythm) => {
+      let at = 0;
+      const out: number[] = [];
+      for (const e of r.events) {
+        if (!e.rest) out.push(at);
+        at += e.length;
+      }
+      return out.join(" ");
+    };
+    const seen = new Set([onsets(right)]);
     const wrong: Rhythm[] = [];
     const pool = m.compound ? COMPOUND_CELLS : SIMPLE_CELLS;
     const beat = m.compound ? 6 : 4;
@@ -1094,8 +1118,8 @@ function rhythmQuestion(s: TopicSettings, meter: string, rand: () => number): Qu
       const alt = [...cells.slice(0, at), ...(long ? [choose(pool, rand), choose(pool, rand)] : [choose(pool, rand)]), ...cells.slice(at + 1)];
       if (alt[0][0].rest) continue;
       const r = rhythmOf(meter, alt);
-      if (seen.has(rhythmKey(r))) continue;
-      seen.add(rhythmKey(r));
+      if (seen.has(onsets(r))) continue;
+      seen.add(onsets(r));
       wrong.push(r);
     }
     const staff = (r: Rhythm): StaffSpec => ({ notes: [], together: false, clef: "treble", fifths: 0, rhythm: r });
@@ -1117,7 +1141,8 @@ function rhythmQuestion(s: TopicSettings, meter: string, rand: () => number): Qu
     rand,
   ).slice(0, 3);
   const choices = [beats, ...others].sort((a, b) => beatValue(a) - beatValue(b)).map((b) => ({ id: b, label: b === "1" ? "1 beat" : `${b} beats` }));
-  return { kind: "spell", prompt: `${value} in ${meter}`, staff: null, after: null, sound: null, choices, answer: beats, item: meter, reveal: `${value.toLowerCase()} in ${meter}: ${beats === "1" ? "1 beat" : `${beats} beats`}` };
+  // Compound time can be counted in dotted quarters or in eighths: the prompt says which is the beat.
+  return { kind: "spell", prompt: `${value} in ${meter} · beat = ${m.compound ? "dotted quarter" : "quarter"}`, staff: null, after: null, sound: null, choices, answer: beats, item: meter, reveal: `${value.toLowerCase()} in ${meter}: ${beats === "1" ? "1 beat" : `${beats} beats`}` };
 }
 
 // Progressions
@@ -1150,9 +1175,9 @@ export function voicedChords(tonic: Note, chords: ChordSpec[]): Note[][] {
 }
 
 export function progressionSound(key: Key, id: string): Sound {
+  // A progression in the other mode plays on the same tonic (the parallel key), so answers compare on one tonic.
   const p = PROGRESSIONS.find((x) => x.id === id)!;
-  const k = p.minor === key.minor ? key : placed(keyFor(key.fifths, p.minor), 55);
-  return { steps: voicedChords(k.tonic, p.chords), pace: 1 };
+  return { steps: voicedChords(key.tonic, p.chords), pace: 1 };
 }
 
 function progressionQuestion(s: TopicSettings, itemId: string, rand: () => number): Question {
@@ -1255,7 +1280,7 @@ export function bluesSound(tonic: Note, id: string): Sound {
   return { steps: voiced, pace: bar, times, lengths, velocities: voiced.map(() => 0.5) };
 }
 
-/** Blues keys: F, B♭, C, G, E♭ (a minor blues on C, G, D, F, A as minor keys of the same signatures' relatives). */
+/** Blues signatures: F, B♭, C, G, E♭ major for the major forms, D, G, A, E, C minor for the minor blues. */
 const BLUES_FIFTHS = [-1, -2, 0, 1, -3];
 
 function bluesQuestion(s: TopicSettings, itemId: string, rand: () => number): Question {
@@ -1264,7 +1289,8 @@ function bluesQuestion(s: TopicSettings, itemId: string, rand: () => number): Qu
   const name = `${form.name} in ${noteText(key.tonic)}`;
   if (s.mode === "hear") {
     const choices = BLUES.filter((b) => s.items.includes(b.id)).map((b) => ({ id: b.id, label: b.name }));
-    const choiceSounds = Object.fromEntries(choices.map((c) => [c.id, bluesSound(placed(keyFor(key.fifths, BLUES.find((b) => b.id === c.id)!.minor), 48).tonic, c.id)]));
+    // Every form on the same tonic, so "Hear yours" compares like with like.
+    const choiceSounds = Object.fromEntries(choices.map((c) => [c.id, bluesSound(key.tonic, c.id)]));
     return { kind: "hear", staff: null, after: null, sound: bluesSound(key.tonic, itemId), choiceSounds, choices, answer: itemId, item: itemId, reveal: name };
   }
   // Name the bar: a bar's chord, from the right one and three others of the same form.

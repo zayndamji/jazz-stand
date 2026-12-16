@@ -97,7 +97,7 @@ const chordName = (root: Note, q: Quality) => noteText(root) + q.symbol;
 function chordCards(qs: Quality[]): LookCard[] {
   return qs.map((q) => {
     const notes = chordNotes(C4, q);
-    return { id: q.id, title: q.name, detail: `${chordName(C4, q)} · ${formula(q)}`, visual: { kind: "keys", marks: marksOf(notes) }, sound: chordSound(notes, "both") };
+    return { id: q.id, title: q.name, detail: `${chordName(C4, q)} · ${formula(q)}${q.voicing ? " · voicing" : ""}`, visual: { kind: "keys", marks: marksOf(notes) }, sound: chordSound(notes, "both") };
   });
 }
 
@@ -290,12 +290,18 @@ const scoreXml = (attributes: string, body: string) =>
   `<part id="P1"><measure number="1"><attributes>${attributes}</attributes>${body}<barline location="right"><bar-style>none</bar-style></barline></measure></part></score-partwise>`;
 
 /** The circle's keys, clockwise from C at the top: each major, its relative minor, and its signature. */
-export const CIRCLE = [0, 1, 2, 3, 4, 5, 6, -5, -4, -3, -2, -1].map((fifths) => ({
-  fifths,
-  major: noteText(keyFor(fifths, false).tonic) + (fifths === 6 ? " / G♭" : ""),
-  minor: `${noteText(keyFor(fifths, true).tonic)}m${fifths === 6 ? " / E♭m" : ""}`,
-  count: fifths === 0 ? "" : fifths > 0 ? `${fifths}♯` : `${-fifths}♭`,
-}));
+export const CIRCLE = [0, 1, 2, 3, 4, 5, 6, -5, -4, -3, -2, -1].map((fifths) => {
+  const count = (f: number) => (f === 0 ? "" : f > 0 ? `${f}♯` : `${-f}♭`);
+  // B and C♭, F♯ and G♭, D♭ and C♯ share a spot: the same keys on the piano, spelled from the other side.
+  const twin = fifths === 5 ? -7 : fifths === 6 ? -6 : fifths === -5 ? 7 : null;
+  const both = (f: number, minor: boolean) => noteText(keyFor(f, minor).tonic) + (minor ? "m" : "");
+  return {
+    fifths,
+    major: both(fifths, false) + (twin !== null ? ` / ${both(twin, false)}` : ""),
+    minor: both(fifths, true) + (twin !== null ? ` / ${both(twin, true)}` : ""),
+    count: count(fifths) + (twin !== null ? ` / ${count(twin)}` : ""),
+  };
+});
 
 /** A key's scale, to play when it's picked on the circle. */
 export const circleSound = (fifths: number): Sound => scaleSound(placed(keyFor(fifths, false), 55).tonic, SCALE_DEFS[0], "up");

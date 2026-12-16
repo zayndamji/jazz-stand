@@ -667,6 +667,11 @@
   fill: var(--ink);
 }
 
+.circle-key .twin {
+  font-size: 10px;
+  fill: var(--muted);
+}
+
 .circle-key .minor {
   font-size: 12px;
   fill: var(--muted);

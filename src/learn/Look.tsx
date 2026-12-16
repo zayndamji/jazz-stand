@@ -119,9 +119,14 @@ function Circle() {
               }}
             >
               <circle cx={o.x} cy={o.y} r={20} className="spot" />
-              <text x={o.x} y={o.y + 5} textAnchor="middle" className="major">
+              <text x={o.x} y={o.y + (k.major.includes(" / ") ? 0 : 5)} textAnchor="middle" className="major">
                 {k.major.split(" / ")[0]}
               </text>
+              {k.major.includes(" / ") && (
+                <text x={o.x} y={o.y + 12} textAnchor="middle" className="twin">
+                  {k.major.split(" / ")[1]}
+                </text>
+              )}
               <text x={n.x} y={n.y + 4} textAnchor="middle" className="minor">
                 {k.minor.split(" / ")[0]}
               </text>

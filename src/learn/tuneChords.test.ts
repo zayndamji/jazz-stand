@@ -12,5 +12,7 @@ describe("chords from tunes", () => {
     expect(found).toContain("21 Em7 2");
     // A7 (a secondary dominant), Fm7 (borrowed) and B♭7 aren't the key's own.
     expect(found.some((f) => /A7|Fm7|B♭7/.test(f))).toBe(false);
+    // C7 in C major is V7 of F (its B♭ isn't in C): not I.
+    expect(found.some((f) => / C7 /.test(f))).toBe(false);
   });
 });
