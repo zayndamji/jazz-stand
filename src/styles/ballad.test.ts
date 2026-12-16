@@ -12,14 +12,14 @@ const formBar = (chorus: number, section: number, bar: number) =>
   schedule.bars.find((b) => b.chorus === chorus && b.ref?.part === "form" && b.ref.section === section && b.ref.bar === bar)!;
 
 describe("ballad style", () => {
-  it("plays half notes in the first chorus's A sections and walks later", () => {
+  it("plays half notes through the first chorus, bridge included, and walks behind the solos", () => {
     const first = inBar(formBar(1, 0, 0).index, "bass"); // Ebmaj7, a whole bar
     expect(first.map((e) => Math.round(e.time % 4) % 4)).toEqual([0, 2]);
     expect(first[0].notes![0] % 12).toBe(3); // Eb
     // Walking: four quarters on the beats (a triplet skip may sit between them).
     const onBeats = (index: number) => inBar(index, "bass").filter((e) => Math.abs(e.time - Math.round(e.time)) < 0.05).length;
     expect(onBeats(formBar(2, 0, 0).index)).toBe(4);
-    expect(onBeats(formBar(1, 2, 0).index)).toBe(4); // the bridge walks
+    expect(onBeats(formBar(1, 2, 0).index)).toBe(2); // the bridge stays in two (Garner's Misty, Morgan's I Remember Clifford)
   });
 
   it("has no guitar", () => {
@@ -37,7 +37,8 @@ describe("ballad style", () => {
   it("sweeps on 1 and 3 and strokes 2 and 4 with brushes", () => {
     const drums = inBar(formBar(1, 0, 1).index, "drums");
     expect(drums.filter((e) => e.drum === "brush").map((e) => Math.round(e.time % 4) % 4)).toEqual([0, 2]);
-    expect(drums.filter((e) => e.drum === "brushTap").map((e) => Math.round(e.time % 4))).toEqual([1, 3]);
+    // On the beats (a swung tap on the last triplet of a beat now and then sits between them).
+    expect(drums.filter((e) => e.drum === "brushTap" && Math.abs(e.time - Math.round(e.time)) < 0.05).map((e) => Math.round(e.time % 4))).toEqual([1, 3]);
     expect(drums.some((e) => e.drum === "ride" || e.drum === "snare")).toBe(false);
   });
 

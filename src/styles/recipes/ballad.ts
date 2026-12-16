@@ -8,8 +8,11 @@ export { BASS_RELEASE, PIANO_RELEASE } from "../parts/ballad";
 /**
  * Jazz ballad, slow 4/4 (about 55 to 65 BPM), triplet feel. Modelled on three
  * ballad backing tracks (context/style-ballad.md):
- * - Bass: half notes (root, then the fifth or an approach to the next chord) in
- *   the first chorus's A sections; walks in quarters in the bridge and later choruses.
+ * - Bass: half notes (root, then the fifth or an approach to the next chord) through the whole
+ *   head, bridge included, and the out-head, with an approach on the last triplet before about a
+ *   quarter of changes; walks in quarters behind the solos (after Garner's Misty, 1954, and Morgan's
+ *   I Remember Clifford, 1957; Straight keeps the old rule: walking from the head's bridge).
+ * - The head builds: its first eight bars a little softer in the bass and 3 dB softer in the piano.
  * - Piano: the only chord instrument. Rolled rootless voicings held through each
  *   chord, a soft re-attack or a short triplet arpeggio in bars with one chord.
  * - Drums: brushes. A sweep every two beats, a brush stroke and the hi-hat foot
@@ -44,6 +47,8 @@ export const ballad = partStyle({
   state: { bassNote: 39 },
   moment: balladMoment(),
   ending: balladEnding(),
-  parts: [balladBass(), rolledPiano(), brushes()],
+  // The varied groove plays the record-based bass and piano (method B, after Garner's Misty and Morgan's I Remember
+  // Clifford) with the brushes as they were: the maintainer's pick from the style study's demo, 2026-12-16.
+  parts: [balladBass({ method: "B" }), rolledPiano({ method: "B" }), brushes()],
   finish: ({ kit }) => kit.events.sort((a, b) => a.time - b.time),
 });
