@@ -148,3 +148,25 @@ export function figuresAt(tempo: number): { figures: [number[], number][]; hold:
   const figures = [...merged].map(([k, w]): [number[], number] => [k === "" ? [] : k.split(",").map(Number), w]);
   return { figures, hold: KELLY_HOLD.map((h, k) => h + (GARLAND_HOLD[k] - h) * t) };
 }
+
+/**
+ * The steady comping figures (the maintainer, 2026-12-16: a groove of two different figures, two hits then one, left
+ * him waiting for the next hit and unable to tell which beats the piano plays; wanted predictable patterns and a piano
+ * that doesn't take over). A section repeats one figure every bar, two hits, as eighth slots (0 = beat 1 ... 7 = the
+ * and of 4), each a figure the records use: Garland's and of 2 and and of 4 (his commonest, 18% of his bars), Kelly's
+ * 1 and 3, the Charleston, 2 and 4. `push` is its phrase-end variation: the push on the and of 4 into the next phrase.
+ * `weight` by tempo: the offbeat figures from about 150 BPM, as Garland comps fast.
+ */
+export interface SteadyFigure {
+  id: string;
+  slots: number[];
+  push: number[];
+  weight: (tempo: number) => number;
+}
+export const STEADY_FIGURES: SteadyFigure[] = [
+  { id: "garland", slots: [3, 7], push: [3, 6, 7], weight: (t) => (t >= 150 ? 3 : 1) },
+  { id: "one-three", slots: [0, 4], push: [0, 4, 7], weight: (t) => (t < 150 ? 2 : 0.6) },
+  { id: "charleston", slots: [0, 3], push: [0, 3, 7], weight: () => 1.5 },
+  { id: "two-four", slots: [2, 6], push: [2, 7], weight: (t) => (t < 150 ? 1 : 0.5) },
+];
+

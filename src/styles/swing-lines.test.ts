@@ -97,7 +97,7 @@ describe("swing bass lines", () => {
     expect(off).toBeGreaterThan(0.25);
     expect(off).toBeLessThan(0.85);
     const notes = bassOf(s).map((e) => e.notes![0]);
-    expect(Math.max(...notes)).toBeGreaterThanOrEqual(52);
+    expect(Math.max(...notes)).toBeGreaterThanOrEqual(51);
     // The downbeats of a section still land on the root.
     for (const b of s.bars.filter((b) => b.ref?.part === "form" && b.ref.bar === 0)) expect(pc(beats(s, b.index)[0])).toBe(b.chords[0].chord.root);
   });

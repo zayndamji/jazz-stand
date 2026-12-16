@@ -110,26 +110,22 @@ describe("predictable comping", () => {
   }
 });
 
-describe("swing comping after Kelly (context/style-study.md)", () => {
-  it("lands on beat 1 and pushes on the and of 4 often, in a two-bar groove of their figures", () => {
+describe("swing comping in steady figures (context/piano-sound.md)", () => {
+  it("keeps one figure through a section, leaving it only now and then at a phrase end", () => {
     const s = buildSchedule(swingForm, swing, { choruses: 6, countIn: false, transpose: 0 });
-    const m = shape(swing, swingForm, false, 4);
-    let on1 = 0, and4 = 0, bars = 0;
-    for (const b of s.bars.filter((x) => x.ref?.part === "form" && !x.final)) {
-      const hits = s.events.filter((e) => e.track === "piano" && e.notes!.length > 1 && e.time >= b.startBeat - 0.1 && e.time < b.startBeat + 3.95).map((e) => e.time - b.startBeat);
-      bars++;
-      if (hits.some((t) => t < 0.1)) on1++;
-      if (hits.some((t) => t > 3.5)) and4++;
+    const figures = new Map<string, Map<string, number>>();
+    for (const b of s.bars.filter((x) => x.ref?.part === "form" && !x.final && x.ref.bar % 4 !== 3)) {
+      const hits = s.events.filter((e) => e.track === "piano" && e.notes!.length > 1 && e.time >= b.startBeat - 0.1 && e.time < b.startBeat + 3.95);
+      const fig = hits.map((e) => Math.round((e.time - b.startBeat) * 2)).join(",");
+      const key = `${b.chorus}:${b.label}`;
+      figures.set(key, (figures.get(key) ?? new Map()).set(fig, (figures.get(key)?.get(fig) ?? 0) + 1));
     }
-    // Kelly on the 1959 record: beat 1 in 40% of bars, the and of 4 in 44%, a rhythm two bars on 3%; Garland, blended in
-    // from 135 BPM, plays 1 in 23% of bars, and a push into the bar takes its 1.
-    expect(on1 / bars).toBeGreaterThan(0.15);
-    expect(and4 / bars).toBeGreaterThan(0.15);
-    // A section's two figures A B A B, varied now and then (the maintainer asked for predictable comping): bars two
-    // apart share more than neighbours.
-    expect(m.jac2).toBeGreaterThan(0.4);
-    expect(m.jac2).toBeGreaterThan(m.jac1);
-    expect(m.short).toBe(true);
+    // Away from phrase ends, a section plays one figure (a push into the bar takes its 1, so a second shape appears).
+    for (const [key, counts] of figures) {
+      const total = [...counts.values()].reduce((a, b) => a + b, 0);
+      expect(Math.max(...counts.values()) / total, key).toBeGreaterThan(0.6);
+    }
+    expect(shape(swing, swingForm, false, 4).short).toBe(true);
   });
 });
 

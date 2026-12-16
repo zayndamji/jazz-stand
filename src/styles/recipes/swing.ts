@@ -197,7 +197,8 @@ export const swing = partStyle({
   // Against Freddie Freeloader's stems (A-weighted, the horn solos) the piano sits 3 dB over the drums and 10 over the
   // bass, the drums 7 over the bass. Matched to that, the maintainer heard the drums too loud against the piano
   // (2026-12-16): the piano 3 dB and the bass 2 dB up against the drums, then the whole band 1.5 dB down.
-  mix: { bass: 5.5, guitar: -6, piano: -0.5, drums: 4.5 },
+  // The piano a further dB down so it doesn't take over, the bass a dB up (2026-12-16).
+  mix: { bass: 6.5, guitar: -6, piano: -1.5, drums: 4.5 },
   // The ride and closed hats 2 dB up: eleven swing backing tracks average -25.4 dB in the hat band, the site measured -28.5.
   setup: { cymbals: CYMBALS },
   state: { registerDrift: 0, strolling: false, pianoLow: null },

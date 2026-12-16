@@ -8,7 +8,7 @@ import { halfStep, landing, modalVamp, nearest, plane, planeScale, scalePcs, swi
 import type { Moment, Part, Run } from "../parts";
 import { shapeBars, steadyBars, weighted, type BarShape } from "../shape";
 import type { DrumSound, NoteEvent } from "../types";
-import { breath, chorusDb, chorusSnare, figuresAt, soloDb, soloPlaces, type Method, type SoloPlace } from "../study";
+import { breath, chorusDb, chorusSnare, figuresAt, soloDb, soloPlaces, STEADY_FIGURES, type Method, type SoloPlace, type SteadyFigure } from "../study";
 
 /**
  * The parts of swing in 4/4 (context/style-swing.md): a walking bass (in two when asked), rootless comping on
@@ -473,46 +473,31 @@ export function swingPiano(o: SwingPianoOptions): Part {
     const study = (o.method ?? "A") !== "A";
     let drift = 0;
     /**
-     * The record-based comping (B, C): a section's two-bar groove of a pianist's figures (study.ts `figuresAt`: Kelly's
-     * at medium tempos, Garland's short offbeat stabs from 170 BPM, each weighted by how often he played it, a little
-     * busier in the heads except under busy comping, sparse or busy as the chart's colour asks). The two figures belong
-     * together: the second shares hits with the first ([and of 2, and of 4] with [and of 2, 4, and of 4], [1, 3] with
-     * [1, 3, and of 4]), so the groove makes sense as one figure and its answer. It plays A B A B through each phrase
-     * and leaves the groove only by one small move (`grooveBar`: a hit dropped, added or moved an eighth), the last bar
-     * of a phrase most often: predictable, still varied (the maintainer, 2026-12-16). A section label keeps its groove
-     * into the next chorus half the time. A push on the and of 4 takes the next bar's 1 (left out below).
+     * The record-based comping (B, C): each section repeats one steady figure every bar (study.ts `STEADY_FIGURES`:
+     * Garland's ands of 2 and 4, Kelly's 1 and 3, the Charleston, 2 and 4; the offbeat ones more from about 150 BPM,
+     * the ands of 2 and 4 and the Charleston for the blues), so the beats the piano plays are always the same and easy to
+     * groove with (the maintainer, 2026-12-16). It leaves the figure only at a phrase's last bar: now and then the push
+     * on the and of 4 into the next phrase (busy comping more often), or a breath, the first chord held through the
+     * bar. A section label keeps its figure into the next chorus three times in four. A push takes the next bar's 1
+     * (left out below).
      */
     const vocab = figuresAt(feel.tempo);
-    const figureBook = new GrooveBook<Groove>(random, 0.5);
-    const shareOf = (a: number[], b: number[]) => a.filter((x) => b.includes(x)).length / new Set([...a, ...b]).size;
-    const pickFigure = (plan: ChorusPlan, like: number[] | null): number[] => {
-      const head = plan.role === "head" || plan.role === "outhead" || plan.role === "intro";
-      const perHit = (feel.comp === "sparse" ? 0.6 : feel.comp === "busy" ? 2.4 : 1) * (head ? (feel.comp === "busy" ? 0.85 : 1.15) : 1);
-      const options = vocab.figures
-        .filter(([slots]) => slots.length && (!like || slots.join(",") !== like.join(",")))
-        .map(([slots, n]) => {
-          let w = n * perHit ** (slots.length - 2);
-          if (feel.comp === "blues" && (slots.includes(3) || slots.includes(7))) w *= 1.4;
-          // The answer to a figure shares hits with it.
-          if (like) w *= (0.05 + shareOf(slots, like)) ** 2;
-          return { weight: w, value: slots };
-        });
-      return options.length ? weighted(options, random) : [3, 7];
-    };
-    const cellOf = (slots: number[]): CompHit[] => slots.map((slot): CompHit => [slot, vocab.hold[slot], 0.47]);
-    // Where a varied bar may add a hit: each eighth as often as the vocabulary plays it.
-    const figureAdds = [0, 1, 2, 3, 4, 5, 6, 7].map((slot) => ({ slot, weight: 0.05 + vocab.figures.reduce((w, [f, n]) => w + (f.includes(slot) ? n : 0), 0) }));
+    const steadyBook = new GrooveBook<SteadyFigure>(random, 0.75);
+    const pickSteady = (avoid?: SteadyFigure) =>
+      weighted(STEADY_FIGURES.filter((f) => f !== avoid).map((f) => ({ weight: f.weight(feel.tempo) * (feel.comp === "blues" && (f.id === "garland" || f.id === "charleston") ? 1.6 : 1), value: f })), random);
     let pending: { i: number; cell: CompHit[] } | null = null;
     const studyCell = (b: TimelineBar, shape: BarShape): CompHit[] => {
-      const groove = figureBook.grooveFor(b.chorus, b.label ?? "", (avoid) => {
-        const a = pickFigure(shape.plan, null);
-        const answer = pickFigure(shape.plan, a);
-        const g: Groove = { id: `${a}|${answer}`, weight: 1, bars: [cellOf(a), cellOf(answer)] };
-        return avoid && avoid.id === g.id ? { ...g, bars: [g.bars[1], g.bars[0]] } : g;
-      });
+      const figure = steadyBook.grooveFor(b.chorus, b.label ?? "", pickSteady);
       const head = shape.plan.role === "head" || shape.plan.role === "outhead" || shape.plan.role === "intro";
-      const chances = head ? { first: 0.04, middle: 0.14, last: 0.3 } : shape.plan.role === "peak" ? { first: 0.1, middle: 0.3, last: 0.5 } : { first: 0.08, middle: 0.24, last: 0.45 };
-      return grooveBar(groove, shape.inPhrase, random, chances, { adds: figureAdds, busier: 1, length: 0.4, velocity: 0.47 });
+      const busy = feel.comp === "busy" && !head;
+      // Sparse plays the figure's first chord alone, held, every bar; busy pushes on the and of 4 after a phrase's first bar.
+      let slots = feel.comp === "sparse" ? figure.slots.slice(0, 1) : busy && shape.inPhrase > 0 ? figure.push : figure.slots;
+      if (shape.inPhrase === 3 && !busy) {
+        const r = random();
+        if (r < (head ? 0.2 : 0.3)) slots = feel.comp === "sparse" ? [figure.slots[0], 7] : figure.push;
+        else if (r > 0.94) slots = [figure.slots[0]];
+      }
+      return slots.map((slot): CompHit => [slot, vocab.hold[slot], 0.47]);
     };
     return (m) => {
       help ??= harmony(run);
@@ -680,7 +665,7 @@ export function swingPiano(o: SwingPianoOptions): Part {
 }
 
 /** The most a record-based (B, C) comping chord is held before the key comes up, in beats; its ring carries it on. */
-const HOLD_MOST = 1.6;
+const HOLD_MOST = 2.4;
 
 /** Ride cells over one bar, as [beat, where in the beat, velocity]: 0 on the beat, 1 the swung skip, 2 the middle triplet. */
 export type RideCell = { id: string; hits: [number, 0 | 1 | 2, number][] };
