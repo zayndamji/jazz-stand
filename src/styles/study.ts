@@ -153,20 +153,23 @@ export function figuresAt(tempo: number): { figures: [number[], number][]; hold:
  * The steady comping figures (the maintainer, 2026-12-16: a groove of two different figures, two hits then one, left
  * him waiting for the next hit and unable to tell which beats the piano plays; wanted predictable patterns and a piano
  * that doesn't take over). A section repeats one figure every bar, two hits, as eighth slots (0 = beat 1 ... 7 = the
- * and of 4), each a figure the records use: Garland's and of 2 and and of 4 (his commonest, 18% of his bars), Kelly's
- * 1 and 3, the Charleston, 2 and 4. `push` is its phrase-end variation: the push on the and of 4 into the next phrase.
- * `weight` by tempo: the offbeat figures from about 150 BPM, as Garland comps fast.
+ * and of 4), each a figure the records use and each starting on a beat: Kelly's 1 and 3, the Charleston (1 and the and
+ * of 2), 2 and 4. `push` is its phrase-end variation: the push on the and of 4 into the next phrase. Garland's and of 2
+ * and and of 4 (his commonest, 18% of his bars) is left out: with no downbeat it sounded like 1 and 3 played early and
+ * was hard to follow while soloing (the maintainer on Nardis, 2026-12-16; it took about half the sections at 150 BPM up).
+ * `weight` by tempo: 1 and 3 most at slow tempos, the Charleston most from 150 BPM.
  */
 export interface SteadyFigure {
   id: string;
   slots: number[];
   push: number[];
+  /** The chart's busy comping, after a phrase's first bar: the push with one more inner hit (a push takes the next 1). */
+  busy: number[];
   weight: (tempo: number) => number;
 }
 export const STEADY_FIGURES: SteadyFigure[] = [
-  { id: "garland", slots: [3, 7], push: [3, 6, 7], weight: (t) => (t >= 150 ? 3 : 1) },
-  { id: "one-three", slots: [0, 4], push: [0, 4, 7], weight: (t) => (t < 150 ? 2 : 0.6) },
-  { id: "charleston", slots: [0, 3], push: [0, 3, 7], weight: () => 1.5 },
-  { id: "two-four", slots: [2, 6], push: [2, 7], weight: (t) => (t < 150 ? 1 : 0.5) },
+  { id: "one-three", slots: [0, 4], push: [0, 4, 7], busy: [0, 2, 4, 7], weight: (t) => (t < 150 ? 2 : 1.2) },
+  { id: "charleston", slots: [0, 3], push: [0, 3, 7], busy: [0, 3, 6, 7], weight: (t) => (t < 150 ? 1.5 : 2) },
+  { id: "two-four", slots: [2, 6], push: [2, 7], busy: [2, 4, 6, 7], weight: () => 1 },
 ];
 

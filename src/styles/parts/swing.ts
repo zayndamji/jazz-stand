@@ -484,14 +484,14 @@ export function swingPiano(o: SwingPianoOptions): Part {
     const vocab = figuresAt(feel.tempo);
     const steadyBook = new GrooveBook<SteadyFigure>(random, 0.75);
     const pickSteady = (avoid?: SteadyFigure) =>
-      weighted(STEADY_FIGURES.filter((f) => f !== avoid).map((f) => ({ weight: f.weight(feel.tempo) * (feel.comp === "blues" && (f.id === "garland" || f.id === "charleston") ? 1.6 : 1), value: f })), random);
+      weighted(STEADY_FIGURES.filter((f) => f !== avoid).map((f) => ({ weight: f.weight(feel.tempo) * (feel.comp === "blues" && f.id === "charleston" ? 1.6 : 1), value: f })), random);
     let pending: { i: number; cell: CompHit[] } | null = null;
     const studyCell = (b: TimelineBar, shape: BarShape): CompHit[] => {
       const figure = steadyBook.grooveFor(b.chorus, b.label ?? "", pickSteady);
       const head = shape.plan.role === "head" || shape.plan.role === "outhead" || shape.plan.role === "intro";
       const busy = feel.comp === "busy" && !head;
       // Sparse plays the figure's first chord alone, held, every bar; busy pushes on the and of 4 after a phrase's first bar.
-      let slots = feel.comp === "sparse" ? figure.slots.slice(0, 1) : busy && shape.inPhrase > 0 ? figure.push : figure.slots;
+      let slots = feel.comp === "sparse" ? figure.slots.slice(0, 1) : busy && shape.inPhrase > 0 ? figure.busy : figure.slots;
       if (shape.inPhrase === 3 && !busy) {
         const r = random();
         if (r < (head ? 0.2 : 0.3)) slots = feel.comp === "sparse" ? [figure.slots[0], 7] : figure.push;

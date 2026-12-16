@@ -311,7 +311,8 @@ describe("swing busy comping", () => {
     expect(busy.solo).toBeGreaterThan(2.4);
     expect(busy.solo).toBeLessThan(4.5);
     expect(busy.head).toBeLessThan(busy.solo);
-    expect(busy.head).toBeGreaterThan(plain.head);
+    // The heads keep the section figure (busy comping is for the solos), so about level with the default's.
+    expect(busy.head).toBeGreaterThan(plain.head - 0.1);
   });
 
   it("still breathes: a busy bar is more often followed by a lighter one", () => {
