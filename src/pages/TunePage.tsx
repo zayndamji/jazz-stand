@@ -32,6 +32,7 @@ import { hintsAt } from "./hints";
 import { chordHint } from "../chart/hints";
 import type { ChordView, LearnView, Session, SessionLoop } from "../learn/session";
 import { ChordStrip } from "../learn/ChordPanel";
+import { SectionNav, TopRow } from "../components/SectionNav";
 
 const MUTE_KEY = "jazz-stand.muted";
 const VOLUME_KEY = "jazz-stand.volume";
@@ -1624,9 +1625,15 @@ export function TunePage({
         Skip to player
       </a>
       <header className="head">
-        <a className="back" href={href(learn ? "/learn" : transcription ? "/solos" : "/")}>
-          {learn ? "Learn" : transcription ? "All solos" : "All tunes"}
-        </a>
+        <TopRow
+          back={
+            <a className="back" href={href(learn ? "/learn" : transcription ? "/solos" : "/")}>
+              {learn ? "Learn" : transcription ? "All solos" : "All tunes"}
+            </a>
+          }
+        >
+          <SectionNav section={learn ? "learn" : "play"} play={tuneHref(chart)} learn={learnHref(chart)} />
+        </TopRow>
         <h1>{chart.title}</h1>
         <p className="meta">
           {transcription && (
@@ -1656,9 +1663,6 @@ export function TunePage({
               {CHORDS_SHOWN_LABELS[chordsShown]} · show
             </button>
           )}
-          <a className="meta-link" href={learn ? tuneHref(chart) : learnHref(chart)}>
-            {learn ? "Tune page" : transcription ? "Study this solo" : "Learn this tune"}
-          </a>
         </p>
       </header>
 

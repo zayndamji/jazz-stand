@@ -6,6 +6,7 @@ import { STYLES } from "../styles";
 import { chartStyles } from "../engine/schedule";
 import { keyLabel, styleNames } from "./format";
 import { ImportPanel } from "./ImportPanel";
+import { SectionNav, TopRow } from "../components/SectionNav";
 import { href, navigate } from "../route";
 import { countLabel, listTunes, readOpened, readView, saveView, tuneHref } from "./tuneList";
 import type { Chart } from "../chart/types";
@@ -187,14 +188,14 @@ export function Library({ missing, section = "tracks" }: { /** A tune id in the 
   return (
     <div className="app library">
       <header className="head">
+        <TopRow>
+          <SectionNav section="play" play={href("/")} learn={href("/learn")} />
+        </TopRow>
         <h1>Jazz Stand</h1>
         <p className="lede">Jazz chord charts with a band that plays along. Pick a tune and press play.</p>
         <p className="meta">
-          <a className="meta-link first" href={href("/learn")}>
-            Learn
-          </a>
           <a
-            className="meta-link"
+            className="meta-link first"
             href="#import"
             onClick={(e) => {
               e.preventDefault();

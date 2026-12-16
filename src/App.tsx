@@ -1,8 +1,11 @@
 import { Component, Suspense, lazy, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
+import type { Chart } from "./chart/types";
 import { findChart } from "./charts/imported";
+import { SectionNav, TopRow } from "./components/SectionNav";
 import { LearnHub } from "./pages/LearnHub";
 import { Library } from "./pages/Library";
 import { parseLink } from "./pages/share";
+import { learnHref, tuneHref } from "./pages/tuneList";
 import { currentRoute, followRoute, href } from "./route";
 
 /**
@@ -20,13 +23,15 @@ if (typeof window !== "undefined") {
 }
 
 /** While a tune's page loads: its title where the page will put it, so the screen isn't blank; "Loading" shows only if it takes a moment. */
-function PageLoading({ title, back, learn }: { title: string; back: string; learn: boolean }) {
+function PageLoading({ chart, back, learn }: { chart: Chart; back: string; learn: boolean }) {
   return (
     // The learn page's width (learn.css isn't loaded yet), so the title doesn't move when the page comes.
     <div className="app" style={learn ? { maxWidth: 1320 } : undefined}>
       <header className="head">
-        <span className="back">{back}</span>
-        <h1>{title}</h1>
+        <TopRow back={<span className="back">{back}</span>}>
+          <SectionNav section={learn ? "learn" : "play"} play={tuneHref(chart)} learn={learnHref(chart)} />
+        </TopRow>
+        <h1>{chart.title}</h1>
         <p className="meta page-loading">Loading…</p>
       </header>
     </div>
@@ -138,7 +143,7 @@ export default function App() {
   const query = address.split("?")[1] ?? "";
   return chart ? (
     <LoadError key={chart.id}>
-      <Suspense fallback={<PageLoading title={chart.title} back={learning ? "Learn" : chart.transcription ? "All solos" : "All tunes"} learn={learning} />}>
+      <Suspense fallback={<PageLoading chart={chart} back={learning ? "Learn" : chart.transcription ? "All solos" : "All tunes"} learn={learning} />}>
         {learning ? <LearnPage key={`${chart.id}?${query}`} chart={chart} link={link} /> : <TunePage key={`${chart.id}?${query}`} chart={chart} link={link} />}
       </Suspense>
     </LoadError>

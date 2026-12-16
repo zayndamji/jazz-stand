@@ -5,6 +5,7 @@ import { forgetTune, lastPractised, readProgress } from "../learn/progress";
 import { progressWords, weakSpots } from "../learn/summary";
 import { styleNames } from "./format";
 import { href } from "../route";
+import { SectionNav, TopRow } from "../components/SectionNav";
 import { learnHref } from "./tuneList";
 import "./Library.css";
 import "../learn/learn.css";
@@ -48,9 +49,9 @@ export function LearnHub() {
   return (
     <div className="app library learn-hub">
       <header className="head">
-        <a className="back" href={href("/")}>
-          All tunes
-        </a>
+        <TopRow>
+          <SectionNav section="learn" play={href("/")} learn={href("/learn")} />
+        </TopRow>
         <h1>Learn</h1>
         <p className="meta">
           <span>Practise a tune's changes by ear and by heart, with the band. Your record stays in this browser.</span>

@@ -138,7 +138,7 @@ Keyboard shortcuts (press `?` on a tune for the full list):
 
 To loop any run of bars, click the first bar and Shift-click the last (on a touch screen, press and hold the last bar). Clicking a rehearsal letter plays that section on a loop.
 
-"Learn this tune" on a tune page (or Learn in the library) opens its learn page: the same band and settings, with a side panel and the drills below it. The panel shows the chord sounding and the next as rows of note names in pitch order, the chord's notes on blue tiles and the rest of each scale on grey ones, so a note both chords share sits in the same column; Chord tones in More shows them as note names, a keyboard, or the keyboard over the names, on this panel and on the tune page's strip alike. A drill changes the page only while it runs, and never the tune's settings.
+The site has two sections, Play and Learn, with a switch at the top right of every page. On a tune it opens the same tune in the other section. Learn on a tune opens its learn page: the same band and settings, with a side panel and the drills below it. The panel shows the chord sounding and the next as rows of note names in pitch order, the chord's notes on blue tiles and the rest of each scale on grey ones, so a note both chords share sits in the same column; Chord tones in More shows them as note names, a keyboard, or the keyboard over the names, on this panel and on the tune page's strip alike. A drill changes the page only while it runs, and never the tune's settings.
 
 | Drill | What you do |
 | --- | --- |

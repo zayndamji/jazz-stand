@@ -180,6 +180,44 @@ input:disabled {
   color: var(--ink);
 }
 
+/* The header's top row: the back link at the left, Play and Learn at the right, in the same place on every page. */
+.top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 8px;
+}
+
+.top-row .back {
+  margin-bottom: 0;
+}
+
+/* The two sections, like the library's style links: the one you're in in ink with the accent underline. */
+.section-nav {
+  display: flex;
+  gap: 20px;
+  font-size: 15px;
+}
+
+.section-nav a {
+  padding: 2px 0 4px;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.section-nav a:hover {
+  color: var(--ink);
+}
+
+.section-nav a[aria-current="page"] {
+  color: var(--ink);
+  font-weight: 600;
+  /* An underline, not a border, so it hugs the word when a phone makes the link a 44 px target. */
+  text-decoration: underline 2px var(--accent);
+  text-underline-offset: 7px;
+}
+
 /* Chord chart */
 .grid {
   display: flex;
@@ -1442,6 +1480,14 @@ kbd {
   .back {
     display: inline-flex;
     align-items: center;
+  }
+  .section-nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    min-width: 44px;
+    justify-content: center;
+    padding: 0;
   }
   /* A small readout link and the thin progress line keep their looks; the hit area is larger. */
   .from-top,
