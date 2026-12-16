@@ -173,3 +173,41 @@ export const STEADY_FIGURES: SteadyFigure[] = [
   { id: "two-four", slots: [2, 6], push: [2, 7], busy: [2, 4, 6, 7], weight: () => 1 },
 ];
 
+/**
+ * How comping pianists vary (the piano study, 2026-12-16, local/measure/piano-study/): Kelly behind the horns on Freddie
+ * Freeloader and Garland on Tenor Madness, from the piano model's notes. Bars come in two-bar units whose two bars do
+ * different jobs, and a bar's figure depends on whether the bar before pushed into it on the and of 4 (a push takes
+ * the next 1: after one Kelly plays beat 1 in 7% of bars, Garland 1%). The downbeat is marked, on 1 or by that push,
+ * in 79 (Kelly) and 89% (Garland) of bars; exact repeats are rare (5 to 8%), but the placement comes back two bars on.
+ * Kelly's first bar leans on 1 and 3 and pushes, his second answers off the beat; Garland's first is light, his second
+ * busy and pushing into the next unit. Figures as eighth slots (0 = beat 1 ... 7 = the and of 4) with their counts.
+ */
+export type PianistRole = "first" | "second" | "firstPushed" | "secondPushed";
+type Roles = Record<PianistRole, [number[], number][]>;
+export const KELLY_ROLES: Roles = {
+  first: [[[0, 4], 17], [[0, 4, 7], 10], [[0, 1, 4, 7], 5], [[0, 2, 4], 4], [[2, 7], 4], [[0, 2, 3], 3], [[0, 2, 3, 7], 3], [[4], 3], [[3], 3], [[2, 4], 2]],
+  second: [[[0, 1], 7], [[3], 5], [[2, 3], 5], [[0, 3, 4, 5], 4], [[0, 2], 3], [[2, 3, 5], 2], [[0, 1, 4, 7], 2], [[4], 2], [[0, 2, 3], 2]],
+  firstPushed: [[[3, 7], 7], [[2, 7], 5], [[1, 4, 7], 2], [[4, 7], 1], [[3, 4, 7], 1], [[2, 4, 7], 1], [[3, 4], 1], [[2], 1], [[3, 4, 6], 1], [[2, 3, 7], 1]],
+  secondPushed: [[[3, 7], 8], [[2], 5], [[3], 5], [[3, 4, 5], 4], [[5], 4], [[6], 4], [[1, 2, 3], 4], [[2, 3, 7], 2], [[1, 2], 2], [[2, 3], 2]],
+};
+export const GARLAND_ROLES: Roles = {
+  first: [[[0], 10], [[4], 4], [[7], 3], [[1, 4], 3], [[0, 7], 3], [[0, 3, 7], 3], [[0, 5], 2], [[0, 5, 7], 2], [[1], 2], [[5, 7], 2]],
+  second: [[[0, 3, 7], 12], [[0, 3, 6, 7], 11], [[0, 3, 5, 7], 5], [[0, 3], 4], [[0, 3, 5, 6, 7], 4], [[0, 6, 7], 3], [[0, 4, 7], 3], [[0, 5], 3], [[1, 4, 7], 3], [[1, 5, 7], 2]],
+  firstPushed: [[[5, 7], 23], [[7], 19], [[5], 17], [[3, 7], 15], [[6, 7], 13], [[3, 5, 7], 4], [[5, 6, 7], 4], [[4], 3], [[6], 3]],
+  secondPushed: [[[3, 7], 37], [[3, 6, 7], 10], [[3, 5, 7], 10], [[5, 7], 8], [[3], 7], [[3, 5], 6], [[5], 6], [[6, 7], 4], [[1, 5, 7], 3], [[7], 2]],
+};
+/** The role vocabulary at a tempo: Kelly's up to 135 BPM, Garland's from 170, blended between (as `figuresAt`). */
+export function rolesAt(tempo: number): Record<PianistRole, { weight: number; value: number[] }[]> {
+  const t = Math.max(0, Math.min(1, (tempo - 135) / 35));
+  const roles = {} as Record<PianistRole, { weight: number; value: number[] }[]>;
+  for (const role of ["first", "second", "firstPushed", "secondPushed"] as PianistRole[]) {
+    const merged = new Map<string, number>();
+    for (const [list, w] of [[KELLY_ROLES[role], 1 - t], [GARLAND_ROLES[role], t]] as [[number[], number][], number][]) {
+      const sum = list.reduce((x, [, n]) => x + n, 0);
+      for (const [f, n] of list) if (w > 0) merged.set(f.join(","), (merged.get(f.join(",")) ?? 0) + (n / sum) * w);
+    }
+    roles[role] = [...merged].map(([k, w]) => ({ weight: w, value: k === "" ? [] : k.split(",").map(Number) }));
+  }
+  return roles;
+}
+

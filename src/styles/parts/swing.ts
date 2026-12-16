@@ -8,7 +8,7 @@ import { halfStep, landing, modalVamp, nearest, plane, planeScale, scalePcs, swi
 import type { Moment, Part, Run } from "../parts";
 import { shapeBars, steadyBars, weighted, type BarShape } from "../shape";
 import type { DrumSound, NoteEvent } from "../types";
-import { breath, chorusDb, chorusSnare, figuresAt, soloDb, soloPlaces, STEADY_FIGURES, type Method, type SoloPlace, type SteadyFigure } from "../study";
+import { breath, chorusDb, chorusSnare, figuresAt, rolesAt, soloDb, soloPlaces, STEADY_FIGURES, type Method, type PianistRole, type SoloPlace, type SteadyFigure } from "../study";
 
 /**
  * The parts of swing in 4/4 (context/style-swing.md): a walking bass (in two when asked), rootless comping on
@@ -443,6 +443,11 @@ export interface SwingPianoOptions {
   adds: { slot: number; weight: number }[];
   /** A (default): the two-bar grooves; B and C the record-based placement (study.ts). */
   method?: Method;
+  /**
+   * With B or C, the pianists' rules instead of the steady figures (study.ts `rolesAt`): "rules" draws each bar from its
+   * role in the two-bar unit, "steady" keeps one two-bar pair through a section and changes its second bar at phrase ends.
+   */
+  pianist?: "rules" | "steady";
 }
 
 /** A groove's weight for the chorus: busier grooves when the band builds, sparser in the head. */
@@ -474,8 +479,7 @@ export function swingPiano(o: SwingPianoOptions): Part {
     let drift = 0;
     /**
      * The record-based comping (B, C): each section repeats one steady figure every bar (study.ts `STEADY_FIGURES`:
-     * Garland's ands of 2 and 4, Kelly's 1 and 3, the Charleston, 2 and 4; the offbeat ones more from about 150 BPM,
-     * the ands of 2 and 4 and the Charleston for the blues), so the beats the piano plays are always the same and easy to
+     * Kelly's 1 and 3, the Charleston, 2 and 4, each starting on a beat; the Charleston more from 150 BPM and for the blues), so the beats the piano plays are always the same and easy to
      * groove with (the maintainer, 2026-12-16). It leaves the figure only at a phrase's last bar: now and then the push
      * on the and of 4 into the next phrase (busy comping more often), or a breath, the first chord held through the
      * bar. A section label keeps its figure into the next chorus three times in four. A push takes the next bar's 1
@@ -486,7 +490,35 @@ export function swingPiano(o: SwingPianoOptions): Part {
     const pickSteady = (avoid?: SteadyFigure) =>
       weighted(STEADY_FIGURES.filter((f) => f !== avoid).map((f) => ({ weight: f.weight(feel.tempo) * (feel.comp === "blues" && f.id === "charleston" ? 1.6 : 1), value: f })), random);
     let pending: { i: number; cell: CompHit[] } | null = null;
+    // The pianists' rules: each bar's role in its two-bar unit, and whether the bar before pushed into it.
+    const roles = rolesAt(feel.tempo);
+    const pairBook = new GrooveBook<[number[], number[]]>(random, 0.75);
+    let pushedIn = false;
+    const roleOf = (inPhrase: number): PianistRole => (inPhrase % 2 === 0 ? (pushedIn ? "firstPushed" : "first") : pushedIn ? "secondPushed" : "second");
+    const draw = (role: PianistRole) =>
+      weighted(roles[role].map((f) => ({ weight: f.weight * (feel.comp === "busy" && f.value.length >= 3 ? 1.8 : 1), value: f.value })), random);
+    const ruleCell = (b: TimelineBar, shape: BarShape): CompHit[] => {
+      let slots: number[];
+      if (o.pianist === "steady") {
+        // A pair that marks both its barlines (each bar starts on 1 or is pushed into), so the pulse is never lost.
+        const pair = pairBook.grooveFor(b.chorus, b.label ?? "", () => {
+          let best: [number[], number[]] = [[0, 4], [0, 1]];
+          for (let tries = 0; tries < 30; tries++) {
+            const first = draw("first");
+            const second = draw(first.includes(7) ? "secondPushed" : "second");
+            best = [first, second];
+            if ((first.includes(7) || second.includes(0)) && (second.includes(7) || first.includes(0))) break;
+          }
+          return best;
+        });
+        slots = shape.inPhrase % 2 === 0 ? pair[0] : shape.inPhrase === 3 && random() < 0.5 ? draw(roleOf(shape.inPhrase)) : pair[1];
+      } else slots = draw(roleOf(shape.inPhrase));
+      if (feel.comp === "sparse") slots = slots.slice(0, 1);
+      pushedIn = slots.includes(7);
+      return slots.map((slot): CompHit => [slot, vocab.hold[slot], 0.47]);
+    };
     const studyCell = (b: TimelineBar, shape: BarShape): CompHit[] => {
+      if (o.pianist) return ruleCell(b, shape);
       const figure = steadyBook.grooveFor(b.chorus, b.label ?? "", pickSteady);
       const head = shape.plan.role === "head" || shape.plan.role === "outhead" || shape.plan.role === "intro";
       const busy = feel.comp === "busy" && !head;
