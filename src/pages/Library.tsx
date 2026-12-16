@@ -192,7 +192,6 @@ export function Library({ missing, section = "tracks" }: { /** A tune id in the 
           <SectionNav section="play" play={href("/")} learn={href("/learn")} />
         </TopRow>
         <h1>Jazz Stand</h1>
-        <p className="lede">Jazz chord charts with a band that plays along. Pick a tune and press play.</p>
         <p className="meta">
           <a
             className="meta-link first"

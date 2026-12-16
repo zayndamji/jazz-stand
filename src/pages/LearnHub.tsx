@@ -53,9 +53,6 @@ export function LearnHub() {
           <SectionNav section="learn" play={href("/")} learn={href("/learn")} />
         </TopRow>
         <h1>Learn</h1>
-        <p className="meta">
-          <span>Practise a tune's changes by ear and by heart, with the band. Your record stays in this browser.</span>
-        </p>
       </header>
 
       {learning.length > 0 && (
