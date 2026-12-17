@@ -33,6 +33,7 @@ import { chordHint } from "../chart/hints";
 import type { ChordView, LearnView, Session, SessionLoop } from "../learn/session";
 import { ChordStrip } from "../learn/ChordPanel";
 import { SectionNav, TopRow } from "../components/SectionNav";
+import { defaultTwoFeel } from "../chart/twoFeel";
 
 const MUTE_KEY = "jazz-stand.muted";
 const VOLUME_KEY = "jazz-stand.volume";
@@ -141,6 +142,9 @@ export function TunePage({
   const [error, setError] = useState<string | null>(null);
   const [tempo, setTempo] = useState(initial.tempo);
   const [twoFeel, setTwoFeel] = useState(initial.twoFeel);
+  // Passed to the schedule only when changed from the tune's default, so Steady keeps walking the heads unless the tune
+  // itself asks for two (src/chart/twoFeel.ts; the default in two is the Varied band's, picked 2026-12-16).
+  const twoFeelOpt = twoFeel === defaultTwoFeel(chart) ? undefined : twoFeel;
   const [variation, setVariation] = useState<Variation>(initial.variation);
   const [transposeSetting, setTranspose] = useState(initial.transpose);
   /** What a drill on the learn page changes for as long as it runs; never stored. */
@@ -416,7 +420,7 @@ export function TunePage({
       });
       const bars = (shortCountIn.current ? Math.min(1, countInBars) : countInBars) as 0 | 1 | 2;
       shortCountIn.current = false;
-      const full: PlaybackOptions = { ...opts, countInBars: opts.countIn ? bars : 0, intro, ending, keyStep, trade, melody: melodyOpts(), performance: perfOpts(), guide: guideMode === "played", choruses, transpose, tempo, twoFeel, variation };
+      const full: PlaybackOptions = { ...opts, countInBars: opts.countIn ? bars : 0, intro, ending, keyStep, trade, melody: melodyOpts(), performance: perfOpts(), guide: guideMode === "played", choruses, transpose, tempo, twoFeel: twoFeelOpt, variation };
       const schedule = buildSchedule(chart, style, full);
       current.current = { opts: full, schedule, style, repeat };
       p.metronomeOn = metronome;
@@ -459,7 +463,7 @@ export function TunePage({
     const p = perfOpts();
     const samePerf = c.opts.performance?.data === p?.data && c.opts.performance?.timing === p?.timing && c.opts.performance?.dynamics === p?.dynamics && c.opts.performance?.leftHand === p?.leftHand && c.opts.performance?.band === p?.band;
     const sameForm = (c.opts.intro !== false) === intro && (c.opts.ending !== false) === ending;
-    const sameShape = sameForm && samePerf && c.opts.melody?.mode === m?.mode && c.opts.melody?.measures === m?.measures && c.opts.transpose === transpose && c.opts.keyStep === keyStep && c.opts.trade === trade && !!c.opts.guide === (guideMode === "played") && c.style === style && c.opts.twoFeel === twoFeel && c.opts.variation === variation && c.repeat === repeat;
+    const sameShape = sameForm && samePerf && c.opts.melody?.mode === m?.mode && c.opts.melody?.measures === m?.measures && c.opts.transpose === transpose && c.opts.keyStep === keyStep && c.opts.trade === trade && !!c.opts.guide === (guideMode === "played") && c.style === style && c.opts.twoFeel === twoFeelOpt && c.opts.variation === variation && c.repeat === repeat;
     if (sameShape && c.opts.tempo === tempo) return;
     const rebuild = () => {
       const now = current.current;
@@ -501,7 +505,7 @@ export function TunePage({
       }
       // A different key step changes how many choruses a loop lays out, so the loop starts over from this bar.
       if (now.schedule.loop && now.opts.keyStep !== keyStep && keyCycle(now.opts.keyStep ?? 0) !== keyCycle(keyStep) && restart(now.opts.choruses)) return;
-      const opts = { ...now.opts, choruses, transpose, keyStep, trade, melody: melodyOpts(), performance: perfOpts(), guide: guideMode === "played", tempo, twoFeel, variation };
+      const opts = { ...now.opts, choruses, transpose, keyStep, trade, melody: melodyOpts(), performance: perfOpts(), guide: guideMode === "played", tempo, twoFeel: twoFeelOpt, variation };
       const schedule = buildSchedule(chart, style, opts);
       current.current = { opts, schedule, style, repeat };
       player.current.swapTo(schedule);
@@ -878,7 +882,7 @@ export function TunePage({
       guide: guideMode === "played",
       transpose,
       tempo,
-      twoFeel,
+      twoFeel: twoFeelOpt,
       variation,
     };
     return buildSchedule(chart, style, opts);

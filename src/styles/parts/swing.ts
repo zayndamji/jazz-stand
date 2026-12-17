@@ -732,7 +732,7 @@ export interface SwingDrumsOptions {
   fills: (sw: number, fast: boolean) => { small: Fill[]; medium: Fill[]; big: Fill[] };
   /** A (default): the band as it was; B and C the record-based drummer (study.ts). */
   method?: Method;
-  /** B, C: dB more under the band in the heads (on Autumn Leaves and Remember the drums sit about 6 dB under the bass and piano there). */
+  /** B, C: dB more under the band in heads played in two (on Autumn Leaves and Remember the drums sit about 6 dB under the bass and piano there). */
   headDb?: number;
 }
 
@@ -806,7 +806,7 @@ export function swingDrums(o: SwingDrumsOptions): Part {
         // Solos build about half as much again (the maintainer, 2026-12-16: the drums grew into the centerpiece in the
         // solos; a record's soloist sits on top of that build, the site has none): A-weighted against bass and piano the
         // solos now sit 1 to 3 dB over the head (before 3 to 5, peaks about 5).
-        const db = (place.solo ? 0.25 * soloDb(place, together) + 0.6 * chorusDb(place) - 2.5 : -3 + 0.5 * chorusDb(place) - (head ? (o.headDb ?? 0) : 0)) + (together ? 0.4 * breath(run.seed, i, inPhrase) : 0);
+        const db = (place.solo ? 0.25 * soloDb(place, together) + 0.6 * chorusDb(place) - 2.5 : -3 + 0.5 * chorusDb(place) - (head && feel.twoFeel ? (o.headDb ?? 0) : 0)) + (together ? 0.4 * breath(run.seed, i, inPhrase) : 0);
         kit.drumLevel = 10 ** (db / 20);
       }
       const inTwo = m.inTwo as boolean;

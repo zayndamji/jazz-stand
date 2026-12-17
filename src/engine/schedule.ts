@@ -7,6 +7,7 @@ import { fitUnderMelody, melodyEvents, melodySwing, type MelodyMode, type Melody
 import { inSpan, partEvents, performanceEvents, recordParts, restsIn, type Performance } from "./performance";
 import { applyTrading, markTrading, type TradeMode } from "./trading";
 import { barAtBeat, barBeats, buildTimeline, keyCycle, loopedChoruses, playOrder, rangeOrder, sameRef, sectionOrder, tonicItem, type BarRange, type BarRef, type PlayItem, type TimelineBar } from "./timeline";
+import { defaultTwoFeel } from "../chart/twoFeel";
 
 export type Repeat = number | "loop";
 
@@ -48,7 +49,7 @@ export interface PlaybackOptions {
   intro?: boolean;
   /** Play the chart's ending after the last chorus (default true). */
   ending?: boolean;
-  /** Play the intro, first chorus and out-head in two; the chart's `twoFeel` when left out. */
+  /** Play the intro, first chorus and out-head in two; when left out, the chart's `twoFeel`, else in two for a standard (`defaultTwoFeel`). */
   twoFeel?: boolean;
   /** Trade fours or eights with the drums in the solo choruses (off when left out). */
   trade?: TradeMode;
@@ -241,7 +242,8 @@ export function buildSchedule(chart: Chart, style: Style, opts: PlaybackOptions)
   const tempo = opts.tempo ?? chart.tempo;
   const feel: Feel = {
     tempo,
-    twoFeel: opts.twoFeel ?? chart.twoFeel ?? false,
+    // The default in two is the Varied band's: Steady (straight) keeps walking the heads unless the tune asks for two.
+    twoFeel: opts.twoFeel ?? ((opts.variation ?? "varied") === "straight" ? (chart.twoFeel ?? false) : defaultTwoFeel(chart)),
     comp: chart.comp,
     pedal,
     variation: opts.variation ?? "varied",

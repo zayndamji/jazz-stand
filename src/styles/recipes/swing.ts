@@ -49,7 +49,9 @@ export { straightCell } from "../parts/swing";
  *   the end of the form.
  * - Two-feel (`Feel.twoFeel`): the intro, the first chorus and the out-head with the
  *   bass in half notes (with a pickup now and then), cross-stick on 4 and sparse
- *   comping; the last bar of a chorus in two walks into the next.
+ *   comping; the last bar of a chorus in two walks into the next. On by default for a standard in 4/4
+ *   below up tempo, off for a blues (src/chart/twoFeel.ts, after the five swing records); the drums 3 dB
+ *   further down in a head in two.
  */
 
 const g = (id: string, weight: number, a: CompHit[], b: CompHit[]): Groove => ({ id, weight, bars: [a, b] });
@@ -214,7 +216,8 @@ export const swing = partStyle({
     // BPM up his own up-tempo bars (Remember, 1960) take over rather than Garland's, whose offbeats are his way at any
     // tempo: the maintainer's pick from the tempo demo, 2026-12-16.
     swingPiano({ grooves: { main: GROOVES, fast: GROOVES_FAST, busy: GROOVES_BUSY, two: GROOVES_TWO }, adds: ADDS, method: "C", pianist: "rules", upTempo: "kelly" }),
-    swingDrums({ spang: SPANG, rides: RIDE, double: DOUBLE, long: LONG, snare: SNARE_COMP, fills, method: "C" }),
+    // A head in two 3 dB further down (the maintainer's pick from the head demo, 2026-12-16).
+    swingDrums({ spang: SPANG, rides: RIDE, double: DOUBLE, long: LONG, snare: SNARE_COMP, fills, method: "C", headDb: 3 }),
   ],
   finish: ({ kit }) => kit.events.sort((a, b) => a.time - b.time),
 });

@@ -676,7 +676,7 @@ export interface BossaDrumsOptions {
   jazz?: Method;
   /** The out-head as strong as the solos, with or without a guitar (Ipanema and Blue Bossa both end loudest). */
   outheadUp?: boolean;
-  /** Varied: the out-head back at the first head's level instead (So Danco Samba, 1964: up about 5 dB into Getz's solo, down again for the end). */
+  /** Varied, with a guitar: the out-head back at the first head's level instead (So Danco Samba, 1964: up about 5 dB into Getz's solo, down again for the end). */
   outheadSettle?: boolean;
   /** The cross-stick's velocity (0.5 unless given). */
   rimLevel?: number;
@@ -715,7 +715,7 @@ export function bossaDrums(o: BossaDrumsOptions): Part {
       // The out-head as strong as the solos (both records' loudest part).
       if ((jazz || (o.outheadUp && !straight)) && plan.role === "outhead") kit.drumLevel = Math.max(kit.drumLevel, (m.soloDrums as number | undefined) ?? 1.05);
       // As loud as the first head: its plan is 4 dB under the solos, and the out-head's fuller hats and ride take 4 dB more to match.
-      if (o.outheadSettle && !straight && plan.role === "outhead") kit.drumLevel = Math.min(kit.drumLevel, 10 ** (-8 / 20));
+      if (o.outheadSettle && !straight && !jazz && plan.role === "outhead") kit.drumLevel = Math.min(kit.drumLevel, 10 ** (-8 / 20));
       const head = plan.role === "head" || plan.role === "outhead" || plan.role === "intro";
       if (study && bar.ref?.part !== "ending" && !bar.tonic) kit.drumLevel = 10 ** (bossaDrumDb(m.place as SoloPlace, plan.role, bar.chorus, together, seed, i, inPhrase) / 20);
       const cycle = m.cycle as number;
@@ -755,7 +755,7 @@ export function bossaDrums(o: BossaDrumsOptions): Part {
       const kickLevel = study && head && plan.role !== "outhead" ? (plan.role === "head" && bar.chorus <= 1 ? 0.35 : 0.65) : 1;
       for (const k of o.kick) if (!(bigFill && k.beat >= 3) && kickAt(k.beat)) drum(t + k.beat, "kick", k.velocity * lift * Math.sqrt(bassGain / ((m.room as number | undefined) ?? 1)) * kickLevel);
       // B, C keep the cross-stick into the out-head, so it stays as strong as the solos (the record's loudest part).
-      if (!sparse || solo || ((study || (o.outheadUp && !straight)) && plan.role === "outhead")) for (const beat of o.rim) if (beat < (bigFill ? 3 : fill ? 3.5 : 4)) drum(t + beat, "rim", (straight ? 0.5 : (o.rimLevel ?? 0.5)) * lift);
+      if (!sparse || solo || ((study || jazz || (o.outheadUp && !straight)) && plan.role === "outhead")) for (const beat of o.rim) if (beat < (bigFill ? 3 : fill ? 3.5 : 4)) drum(t + beat, "rim", (straight ? 0.5 : (o.rimLevel ?? 0.5)) * lift);
       if (o.shaker) o.shaker.forEach((v, k) => v && k / 4 < hatEnd / 2 && drum(t + k / 4, "shaker", v * lift * hatLevel, 0.08));
       if (i > 0 && prev && marksSection(prev, bar) && (isFormEnd(prev, bar) || (!straight && random() < (solo ? 0.5 : 0.35)))) drum(t, "crash", isFormEnd(prev, bar) ? 0.6 : 0.46, 0.05);
       if (bigFill) {

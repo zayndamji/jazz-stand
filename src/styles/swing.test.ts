@@ -5,7 +5,8 @@ import { endsSection, isFormEnd } from "./context";
 import { EVEN_SWING, swing, swingRatio } from "./recipes/swing";
 
 const chart = swingForm;
-const schedule = buildSchedule(chart, swing, { choruses: 2, countIn: false, transpose: 0 });
+// Walking from the first bar (a standard plays its heads in two by default; the two-feel has its own test).
+const schedule = buildSchedule(chart, swing, { choruses: 2, countIn: false, transpose: 0, twoFeel: false });
 const inBar = (index: number, track: string) =>
   schedule.events.filter((e) => e.track === track && e.time >= index * 4 - 0.05 && e.time < index * 4 + 3.95);
 /** Bass notes on the beat (leaving out ghosted notes between beats). */
@@ -84,7 +85,7 @@ describe("swing style", () => {
 
   it("arcs over the choruses: a lighter head, a peak in the solos, the head again at the end", () => {
     // The ride's level is its velocity times its gain (the chorus level rides on the gain, swing.ts `rideDb`).
-    const four = buildSchedule(chart, swing, { choruses: 4, countIn: false, transpose: 0 });
+    const four = buildSchedule(chart, swing, { choruses: 4, countIn: false, transpose: 0, twoFeel: false });
     const ride = (chorus: number) => {
       const bars = new Set(four.bars.filter((b) => b.chorus === chorus).map((b) => b.index));
       const v = four.events.filter((e) => (e.drum === "ride" || e.drum === "hat") && bars.has(Math.floor(e.time / 4))).map((e) => e.velocity * (e.gain ?? 1));
@@ -237,5 +238,27 @@ describe("sparse comping", () => {
     const bars = changes.bars.filter((b) => b.ref?.part === "form");
     const out = bars.filter((b) => !changes.events.some((e) => e.track === "piano" && e.time >= b.startBeat - 0.3 && e.time < b.startBeat + 3.9));
     expect(out.length / bars.length).toBeLessThan(0.08);
+  });
+});
+
+describe("swing heads by default", () => {
+  const walksHead = (c: typeof chart, variation?: "straight") => {
+    const s = buildSchedule(c, swing, { choruses: 3, countIn: false, transpose: 0, ...(variation && { variation }) });
+    const head = s.bars.filter((b) => b.chorus === 1 && b.ref?.part === "form").slice(0, -1);
+    const solo = s.bars.filter((b) => b.chorus === 2 && b.ref?.part === "form").slice(0, -1);
+    const per = (bars: typeof head) => bars.reduce((n, b) => n + s.events.filter((e) => e.track === "bass" && e.time >= b.startBeat - 0.05 && e.time < b.startBeat + 3.95 && Math.abs(e.time - Math.round(e.time)) < 0.05).length, 0) / bars.length;
+    return { head: per(head), solo: per(solo) };
+  };
+  it("plays a standard's head in two and walks the solos (Bye Bye Blackbird, Autumn Leaves, Remember)", () => {
+    const { head, solo } = walksHead(chart);
+    expect(head).toBeLessThan(3);
+    expect(solo).toBeGreaterThan(3.5);
+  });
+  it("walks a blues head, an up-tempo head and a Steady head", () => {
+    const blues: typeof chart = { ...chart, id: "two-blues", form: [{ label: "A", bars: ["F7", "Bb7", "F7", "F7", "Bb7", "Bb7", "F7", "F7", "Gm7", "C7", "F7", "C7"] }] };
+    // Walking puts about four notes a bar on the beats, two-feel about two.
+    expect(walksHead(blues).head).toBeGreaterThan(3);
+    expect(walksHead({ ...chart, tempo: 220 }).head).toBeGreaterThan(3);
+    expect(walksHead(chart, "straight").head).toBeGreaterThan(3);
   });
 });

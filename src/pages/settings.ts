@@ -10,6 +10,7 @@ import { KEY_STEPS, type KeyStep } from "../engine/timeline";
 import { STYLES, playableStyle } from "../styles";
 import { VARIATIONS, type Variation } from "../styles/types";
 import { forget, readStored, store } from "./storage";
+import { defaultTwoFeel } from "../chart/twoFeel";
 
 /** The numbers of choruses the Choruses setting offers. */
 export const REPEATS: Repeat[] = [1, 2, 3, 4, 5, 6, 8, "loop"];
@@ -114,7 +115,7 @@ export function defaultSettings(chart: Chart): TuneSettings {
     choruses: 3,
     live: false,
     countIn: "auto",
-    twoFeel: chart.twoFeel ?? false,
+    twoFeel: defaultTwoFeel(chart),
     variation: "varied",
     intro: (chart.intro?.bars.length ?? 0) <= LONG_INTRO_BARS,
     ending: true,

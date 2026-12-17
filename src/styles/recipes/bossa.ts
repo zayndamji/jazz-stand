@@ -227,8 +227,10 @@ export const bossa = partStyle({
     bossaBass(),
     bossaGuitar({ figures: GUITAR_FIGURES }),
     bossaPiano({ grooves: PIANO_GROOVES, adds: ADDS, method: "B", sparse: PIANO_SPARSE }),
-    // Without a guitar La Roca's cymbal (1 2 &2 3 4 &4, steady); in every bossa the out-head as strong as the solos.
-    bossaDrums({ hat: HAT, hats: HAT_FIGURES, ands: ANDS, kick: KICK, rim: RIM, jazz: "C", outheadUp: true, rimLevel: 0.4 }),
+    // Without a guitar La Roca's cymbal (1 2 &2 3 4 &4, steady) and the out-head as strong as the solos (Blue Bossa);
+    // with a guitar the out-head settles back to the first head's level, as on So Danco Samba (the maintainer's pick
+    // from the drum arc demo, 2026-12-16; before, it stayed up as on Ipanema).
+    bossaDrums({ hat: HAT, hats: HAT_FIGURES, ands: ANDS, kick: KICK, rim: RIM, jazz: "C", outheadSettle: true, rimLevel: 0.4 }),
   ],
   finish: ringGuitar,
 });
