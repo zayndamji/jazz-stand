@@ -676,6 +676,8 @@ export interface BossaDrumsOptions {
   jazz?: Method;
   /** The out-head as strong as the solos, with or without a guitar (Ipanema and Blue Bossa both end loudest). */
   outheadUp?: boolean;
+  /** Varied: the out-head back at the first head's level instead (So Danco Samba, 1964: up about 5 dB into Getz's solo, down again for the end). */
+  outheadSettle?: boolean;
   /** The cross-stick's velocity (0.5 unless given). */
   rimLevel?: number;
 }
@@ -712,6 +714,8 @@ export function bossaDrums(o: BossaDrumsOptions): Part {
       const { bar, t, next, prev, i, lift, solo, plan, shout, phraseEnd, inPhrase } = m;
       // The out-head as strong as the solos (both records' loudest part).
       if ((jazz || (o.outheadUp && !straight)) && plan.role === "outhead") kit.drumLevel = Math.max(kit.drumLevel, (m.soloDrums as number | undefined) ?? 1.05);
+      // As loud as the first head: its plan is 4 dB under the solos, and the out-head's fuller hats and ride take 4 dB more to match.
+      if (o.outheadSettle && !straight && plan.role === "outhead") kit.drumLevel = Math.min(kit.drumLevel, 10 ** (-8 / 20));
       const head = plan.role === "head" || plan.role === "outhead" || plan.role === "intro";
       if (study && bar.ref?.part !== "ending" && !bar.tonic) kit.drumLevel = 10 ** (bossaDrumDb(m.place as SoloPlace, plan.role, bar.chorus, together, seed, i, inPhrase) / 20);
       const cycle = m.cycle as number;

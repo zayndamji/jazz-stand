@@ -196,13 +196,29 @@ export const GARLAND_ROLES: Roles = {
   firstPushed: [[[5, 7], 23], [[7], 19], [[5], 17], [[3, 7], 15], [[6, 7], 13], [[3, 5, 7], 4], [[5, 6, 7], 4], [[4], 3], [[6], 3]],
   secondPushed: [[[3, 7], 37], [[3, 6, 7], 10], [[3, 5, 7], 10], [[5, 7], 8], [[3], 7], [[3, 5], 6], [[5], 6], [[6, 7], 4], [[1, 5, 7], 3], [[7], 2]],
 };
-/** The role vocabulary at a tempo: Kelly's up to 135 BPM, Garland's from 170, blended between (as `figuresAt`). */
-export function rolesAt(tempo: number): Record<PianistRole, { weight: number; value: number[] }[]> {
-  const t = Math.max(0, Math.min(1, (tempo - 135) / 35));
+/**
+ * Kelly up tempo, behind Mobley on Remember (1960, about 170 BPM; the piano study, 2026-12-16): still on 1 and 3 in half
+ * his bars and pushing on the and of 4 (57%), where Garland at that tempo plays beat 1 in 16%. His first bar of a
+ * unit lighter (a push alone, 2 and its and), the second 1 3 with a push. Bars of five or more hits (fills) left out.
+ */
+export const KELLY_UP_ROLES: Roles = {
+  first: [[[7], 2], [[2, 4, 7], 2], [[2, 3], 2], [[2, 3, 7], 2], [[0, 3, 4, 7], 1], [[0, 3, 5], 1], [[0, 1, 4], 1], [[1, 2, 3, 5], 1], [[0, 2, 3], 1]],
+  second: [[[0, 4, 7], 6], [[0, 4], 2], [[4], 2], [[4, 7], 1], [[0, 3, 4, 7], 1], [[0, 3, 7], 1], [[2], 1], [[2, 3], 1], [[0, 1, 2, 7], 1]],
+  firstPushed: [[[1, 2, 3, 7], 2], [[3, 7], 1], [[0, 1, 5], 1], [[5], 1], [[0, 3], 1], [[4], 1], [[3, 4], 1], [[2, 4, 5], 1], [[0, 1, 4, 5], 1]],
+  secondPushed: [[[4, 7], 3], [[0, 4, 7], 3], [[4], 2], [[0, 1, 4, 7], 2], [[1, 2, 4], 1], [[3, 4], 1], [[0, 3, 4, 7], 1], [[0, 4], 1], [[0, 3, 7], 1]],
+};
+/**
+ * The role vocabulary at a tempo: Kelly's up to 135 BPM, then toward the up-tempo player from 170, blended between (as
+ * `figuresAt`): Garland by default, Kelly himself on Remember with `up: "kelly"`, or Kelly's Freddie bars at every tempo
+ * with `up: "none"`.
+ */
+export function rolesAt(tempo: number, up: "garland" | "kelly" | "none" = "garland"): Record<PianistRole, { weight: number; value: number[] }[]> {
+  const t = up === "none" ? 0 : Math.max(0, Math.min(1, (tempo - 135) / 35));
+  const fast = up === "kelly" ? KELLY_UP_ROLES : GARLAND_ROLES;
   const roles = {} as Record<PianistRole, { weight: number; value: number[] }[]>;
   for (const role of ["first", "second", "firstPushed", "secondPushed"] as PianistRole[]) {
     const merged = new Map<string, number>();
-    for (const [list, w] of [[KELLY_ROLES[role], 1 - t], [GARLAND_ROLES[role], t]] as [[number[], number][], number][]) {
+    for (const [list, w] of [[KELLY_ROLES[role], 1 - t], [fast[role], t]] as [[number[], number][], number][]) {
       const sum = list.reduce((x, [, n]) => x + n, 0);
       for (const [f, n] of list) if (w > 0) merged.set(f.join(","), (merged.get(f.join(",")) ?? 0) + (n / sum) * w);
     }
